@@ -7,7 +7,7 @@ import com.qualcomm.robotcore.hardware.DcMotor;
 @Autonomous
 public class TestAutonomousMovement extends OpMode {
 
-    DcMotor backLeft,backRight,frontRight,frontLeft;
+    DcMotor backLeft,frontLeft,backRight,frontRight;
 
     RobotMovement robotMovement;//declare the object of class RobotMovement
 
@@ -15,8 +15,8 @@ public class TestAutonomousMovement extends OpMode {
     public void init() {
         //Get hardware mapping for the motors
         backLeft = hardwareMap.get(DcMotor.class, "backLeft");
-        backRight = hardwareMap.get(DcMotor.class, "backRight");
         frontLeft = hardwareMap.get(DcMotor.class, "frontLeft");
+        backRight = hardwareMap.get(DcMotor.class, "backRight");
         frontRight = hardwareMap.get(DcMotor.class, "frontRight");
 
         //Instantiate robotMovement object and pass the motor reference
