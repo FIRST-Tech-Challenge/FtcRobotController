@@ -20,8 +20,8 @@ import org.firstinspires.ftc.teamcode.Mechanisms.RobotHardware;
 public class BioBuzzStarterbotTeleopMecanum extends OpMode {
     private final RobotHardware robot = new RobotHardware();
 
-    public final int LAUNCHER_TARGET_VELOCITY = 1250;
-    public final int LAUNCHER_MIN_VELOCITY = 1240;
+    public final int LAUNCHER_TARGET_VELOCITY = 1400;
+    public final int LAUNCHER_MIN_VELOCITY = LAUNCHER_TARGET_VELOCITY - 40;
 
     double leftFrontPower;
     double rightFrontPower;
