@@ -44,16 +44,8 @@ public class TestAuto extends OpMode {
 
 
         //moves the robot forward
-        robot.mecanumDrive(-1.0, 0.0, 0.0, 0.5, 0.5);
-        robot.setDrivePower(-1.0, -1.0, -1.0, -1.0);
-        sleep(500);
-        robot.setDrivePower(0, 0, 0, 0);
-        sleep(500);
+        robot.mecanumDrive(1.0, 0.0, 0.0, 0.5, 0.5);
 
-        //moves the robot back to park
-        robot.setDrivePower(1.0, 1.0, 1.0, 1.0);
-        sleep(700);
-        robot.setDrivePower(0, 0, 0, 0);
     }
 
     @Override
