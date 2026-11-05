@@ -232,17 +232,29 @@ public class RobotHardware {
     }
 
     /**
-     * Move in any direction for a mecanum drivetrain continuously without stopping automatically.
+     * Move in any direction for a mecanum drivetrain continuously at maximum power (1.0).
      *
      * @param forward move the robot forward or backward (-1.0 to 1.0)
      * @param strafe  strafe the robot left or right (-1.0 to 1.0)
      * @param rotate  rotate the robot clockwise or anti-clockwise (-1.0 to 1.0)
      */
     public void mecanumDrive(double forward, double strafe, double rotate) {
-        double leftFrontPower = forward + strafe + rotate;
-        double rightFrontPower = forward - strafe - rotate;
-        double leftBackPower = forward - strafe + rotate;
-        double rightBackPower = forward + strafe - rotate;
+        mecanumDrive(forward, strafe, rotate, 1.0);
+    }
+
+    /**
+     * Move in any direction for a mecanum drivetrain continuously with an overall power multiplier.
+     *
+     * @param forward move the robot forward or backward (-1.0 to 1.0)
+     * @param strafe  strafe the robot left or right (-1.0 to 1.0)
+     * @param rotate  rotate the robot clockwise or anti-clockwise (-1.0 to 1.0)
+     * @param power   overall power scaling factor (0.0 to 1.0)
+     */
+    public void mecanumDrive(double forward, double strafe, double rotate, double power) {
+        double leftFrontPower = (forward + strafe + rotate) * power;
+        double rightFrontPower = (forward - strafe - rotate) * power;
+        double leftBackPower = (forward - strafe + rotate) * power;
+        double rightBackPower = (forward + strafe - rotate) * power;
 
         double max = Math.max(Math.abs(leftFrontPower), Math.abs(rightFrontPower));
         max = Math.max(max, Math.abs(leftBackPower));
@@ -259,35 +271,49 @@ public class RobotHardware {
     }
 
     /**
-     * Move in any direction for a mecanum drivetrain for a set duration.
+     * Move in any direction for a mecanum drivetrain for a set duration with an overall power multiplier.
      *
      * @param forward move the robot forward or backward (-1.0 to 1.0)
      * @param strafe  strafe the robot left or right (-1.0 to 1.0)
      * @param rotate  rotate the robot clockwise or anti-clockwise (-1.0 to 1.0)
+     * @param power   overall power scaling factor (0.0 to 1.0)
      * @param time    time to run motors (in seconds or milliseconds)
      */
-    public void mecanumDrive(double forward, double strafe, double rotate, double time) {
-        mecanumDrive(forward, strafe, rotate);
+    public void mecanumDrive(double forward, double strafe, double rotate, double power, double time) {
+        mecanumDrive(forward, strafe, rotate, power);
         sleep((long) (time > 10 ? time : time * 1000));
         setDrivePower(0, 0, 0, 0);
     }
 
     /**
-     * Move in any direction with a string control command (e.g., "stop" to stop motors).
+     * Move in any direction with a string control command (e.g., "rotate180") with an overall power multiplier.
      *
      * @param forward       move the robot forward or backward (-1.0 to 1.0)
      * @param strafe        strafe the robot left or right (-1.0 to 1.0)
      * @param rotate        rotate the robot clockwise or anti-clockwise (-1.0 to 1.0)
-     * @param stopCondition String condition command (e.g. "stop" to stop motors)
+     * @param power         overall power scaling factor (0.0 to 1.0)
+     * @param stopCondition String condition command (e.g. "rotate180")
      */
-    public void mecanumDrive(double forward, double strafe, double rotate, String stopCondition) {
+    public void mecanumDrive(double forward, double strafe, double rotate, double power, String stopCondition) {
         if ("rotate180".equalsIgnoreCase(stopCondition)) {
             while (getHeading() < 180) {
-                mecanumDrive(forward, strafe, rotate);
+                mecanumDrive(forward, strafe, rotate, power);
             }
-            mecanumDrive(0.0, 0.0, 0.0);
+            mecanumDrive(0.0, 0.0, 0.0, 0.0);
         } else {
-            mecanumDrive(forward, strafe, rotate);
+            mecanumDrive(forward, strafe, rotate, power);
         }
+    }
+
+    /**
+     * Move in any direction with a string control command (e.g., "rotate180") at default power 1.0.
+     *
+     * @param forward       move the robot forward or backward (-1.0 to 1.0)
+     * @param strafe        strafe the robot left or right (-1.0 to 1.0)
+     * @param rotate        rotate the robot clockwise or anti-clockwise (-1.0 to 1.0)
+     * @param stopCondition String condition command (e.g. "rotate180")
+     */
+    public void mecanumDrive(double forward, double strafe, double rotate, String stopCondition) {
+        mecanumDrive(forward, strafe, rotate, 1.0, stopCondition);
     }
 }
