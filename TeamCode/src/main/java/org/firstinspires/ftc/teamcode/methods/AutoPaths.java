@@ -32,7 +32,7 @@ public final class AutoPaths {
         public static final Pose cornerCollect =
                 poseFactory.of(9, 8.5, 180);
 
-        public static final Pose waitCorner =
+        public static final Pose parkCorner =
                 poseFactory.of(12, 10, 180);
 
         public static final Pose parkUp =
@@ -62,10 +62,6 @@ public final class AutoPaths {
 
         public static final Pose parkFar =
                 poseFactory.of(26, 130, 90);
-
-        public static final Pose shootFar2 =
-                poseFactory.of(30, 130, 0);
-
     }
 
     // GENERAL PATHS (shared by more than one auto)
@@ -120,10 +116,7 @@ public final class AutoPaths {
                     .linear(GeneralPoints.flowerFar, GeneralPoints.midBack);
         }
 
-        public static Path jiggleHalf() {
-            return Paths.line(GeneralPoints.midBack, GeneralPoints.flowerFar)
-                    .linear(GeneralPoints.midBack, GeneralPoints.flowerFar);
-        }
+
 
         public static Path flowerJiggleC() {
             return Paths.line(GeneralPoints.flowerClose, GeneralPoints.jiggleC)
@@ -134,12 +127,6 @@ public final class AutoPaths {
             return Paths.line(GeneralPoints.jiggleC, GeneralPoints.flowerClose)
                     .linear(GeneralPoints.jiggleC, GeneralPoints.flowerClose);
         }
-
-        public static Path flower2shootFar() {
-            return Paths.line(GeneralPoints.flowerWaitFar, GeneralPoints.shootFar2)
-                    .linear(GeneralPoints.flowerWaitFar, GeneralPoints.shootFar2);
-        }
-
     }
 
     // TIP (2Tip)
@@ -163,7 +150,7 @@ public final class AutoPaths {
                 poseFactory.of(49, 112, 0);
 
         public static final Pose park =
-                poseFactory.of(10, 122, 90);
+                poseFactory.of(61, 131, 0);
 
         public static final Pose parkControl =
                 poseFactory.of(5, 135, 0);
@@ -202,9 +189,32 @@ public final class AutoPaths {
         // far flower wait -> park (was path5, unchanged)
         public static Path park() {
             return Paths.line(
-                    GeneralPoints.shootFar2,
+                    GeneralPoints.flowerWaitFar,
+                    //parkControl,
                     park
-            ).linear(GeneralPoints.shootFar2, park);
+            ).linear(GeneralPoints.flowerWaitFar, park);
+        }
+    }
+
+    // CORNER (1Tip)
+    public static final class Corner {
+
+        private Corner() {}
+
+        public static Path park() {
+            return Paths.line(GeneralPoints.shootClose, GeneralPoints.parkCorner)
+                    .linear(GeneralPoints.shootClose, GeneralPoints.parkCorner);
+        }
+    }
+
+    // FLOWER (1Tip + Flower)
+    public static final class Flower {
+
+        private Flower() {}
+
+        public static Path park() {
+            return Paths.line(GeneralPoints.flowerWaitClose, GeneralPoints.parkCorner)
+                    .linear(GeneralPoints.flowerWaitClose, GeneralPoints.parkCorner);
         }
     }
 

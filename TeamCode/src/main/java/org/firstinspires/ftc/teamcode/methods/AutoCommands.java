@@ -88,19 +88,16 @@ public class AutoCommands {
         return sequential(
                 intakeTogg,
                 follow(follower, AutoPaths.GeneralPaths.flowerFarTo()),
-                shooterTogg,
-                Commands.waitMs(200),
-                shooterTogg,
-                Commands.waitMs(300),
+                //shooterTogg,
+                Commands.waitMs(1000),
+                //shooterTogg,
                 flowerFarJiggle(follower),
-                Commands.waitMs(200),
+                Commands.waitMs(500),
                 flowerFaHalfJiggle(follower),
-                follow(follower, AutoPaths.GeneralPaths.flowerFarFro()),
-                follow(follower, AutoPaths.GeneralPaths.flower2shootFar()),
-                shooterTogg,
-                Commands.waitMs(2000),
-                shooterTogg
-                );
+                //shooterTogg,
+                Commands.waitMs(1000),
+                follow(follower, AutoPaths.GeneralPaths.flowerFarFro())
+        );
     }
 
     //(.)(.)    <-- titties hehe
@@ -113,9 +110,7 @@ public class AutoCommands {
 
     public Command flowerFaHalfJiggle(Follower follower) {
         return sequential(
-                follow(follower, AutoPaths.GeneralPaths.halfJiggle()),
-                follow(follower, AutoPaths.GeneralPaths.jiggleHalf())
-
+                follow(follower, AutoPaths.GeneralPaths.halfJiggle())
         );
     }
 
