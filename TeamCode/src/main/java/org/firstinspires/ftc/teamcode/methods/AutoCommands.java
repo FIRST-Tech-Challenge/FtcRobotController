@@ -108,7 +108,7 @@ public class AutoCommands {
                 follow(follower, AutoPaths.GeneralPaths.flowerFarFro())
         );
     }
-//iwas here
+
     //(.)(.)    <-- titties hehe
     public Command flowerFarJiggle(Follower follower) {
         return sequential(
@@ -160,7 +160,7 @@ public class AutoCommands {
     /** Opt in before shooting: same feed speed and recovery defaults as MainTeleOp. */
     public void enablePacedShooting() {
         shooting.setFeedMode(SynchronizedFeed.Mode.PACED);
-        shooting.setTransferSetpoint(SynchronizedFeed.TRANSFER_TARGET);
+        shooting.setTransferSetpoint(1440);
     }
 
     /** Preserve a short full-speed pulse instead of cancelling it during readiness/ramp. */
