@@ -5,18 +5,13 @@ import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.DcMotorSimple;
 import com.qualcomm.robotcore.hardware.HardwareMap;
 import com.qualcomm.robotcore.hardware.VoltageSensor;
-import java.util.function.LongSupplier;
 
 public class Launcher {
     // Copy validated VOLTAGE-MODEL gains from LauncherAutoTuning here.
     // These are not REV Hub PIDFCoefficients. KV must be positive before use.
-    // Two-wheel hooded flywheel, retune 1796688492924 (fit 1137-1872, validated 1200/1500/1750).
-    // Previous single wheel (run 1796428414312): KS 2.2785126, KV 0.004237564, same KP/KI.
-    // Tightened chain, auto-tune 1796850801064 (closed-loop trim): KS clamped to 0, fit good 1200-1750 ticks/s.
-    // Looser chain: Dec 7 retune 1796688492924 was KS 0.5957102, KV 0.005430395, KP 0.032, KI 0.030;
-    // Dec 11 retune 1797023576194 measured KS 0.8344972, KV 0.005805086, KP 0.048, KI 0.030 (lumpy friction).
-    public static double KS = 0.0, KV = 0.005873325;
-    public static double KP = 0.048, KI = 0.010;
+    // Gains validated in the 12-ball PI recovery test.
+    public static double KS = 0.605774, KV = 0.00533013;
+    public static double KP = 0.032, KI = 0.060;
     public static double SHOOTING_VELOCITY = 1480;
 
     /**
@@ -42,9 +37,6 @@ public class Launcher {
 
     private final BatteryVoltage battery;
     private final DcMotorEx fWheel;
-    private final LongSupplier clock;
-    private final FlywheelFeedback velocityFeedback = new FlywheelFeedback();
-    private double controlVelocity = Double.NaN;
     private final FlywheelIntegralControl flywheelController = new FlywheelIntegralControl();
     private boolean flywheelsOn = false;
     private boolean outtaking;
@@ -75,15 +67,6 @@ public class Launcher {
     }
 
     Launcher(DcMotorEx motor, BatteryVoltage battery) {
-        this(motor, battery, System::nanoTime);
-    }
-
-    Launcher(DcMotorEx motor, Iterable<VoltageSensor> sensors, LongSupplier clock) {
-        this(motor, new BatteryVoltage(sensors), clock);
-    }
-
-    Launcher(DcMotorEx motor, BatteryVoltage battery, LongSupplier clock) {
-        this.clock = clock;
         this.battery = battery;
         fWheel = motor;
         configureFlywheel(fWheel);
@@ -116,7 +99,7 @@ public class Launcher {
             readySince = 0;
             feedStarted = false;
             firing = false;
-            if (fireRequested) fireRequestedAt = clock.getAsLong();
+            if (fireRequested) fireRequestedAt = System.nanoTime();
         }
         targetVelocity = ticksPerSecond;
         flywheelsOn = true;
@@ -124,7 +107,7 @@ public class Launcher {
 
     // Safe to call repeatedly from a held trigger; does not reset the timeout.
     public void fire() {
-        if (!fireRequested) fireRequestedAt = clock.getAsLong();
+        if (!fireRequested) fireRequestedAt = System.nanoTime();
         fireRequested = true;
         ejecting = false;
     }
@@ -210,30 +193,23 @@ public class Launcher {
     // Same as above but without pose: keeps the current target velocity.
     public void update() {
         if (outtaking) { outtake(); return; }
-        long readStart = clock.getAsLong();
-        int position = fWheel.getCurrentPosition();
-        long readEnd = clock.getAsLong();
-        long now = clock.getAsLong();
-        velocityFeedback.update((readStart / 2.0 + readEnd / 2.0) / 1e9,
-                position, fWheel.getVelocity(), ENCODER_SIGN_0);
-        measuredVelocity = velocityFeedback.smooth();
-        controlVelocity = velocityFeedback.controlVelocity(targetVelocity);
+        long now = System.nanoTime();
+        double velocity = ENCODER_SIGN_0 * fWheel.getVelocity();
+        if (Double.isFinite(velocity)) measuredVelocity = velocity;
         batteryVoltage = readBatteryVoltage();
 
         requestedVolts = motorPower = 0.0;
-        if (flywheelsOn && Double.isFinite(controlVelocity)) {
+        if (flywheelsOn) {
             double error = targetVelocity - measuredVelocity;
             double dt = lastControlTime == 0 ? 0.02 : (now - lastControlTime) / 1e9;
             if (!Double.isFinite(dt) || dt <= 0 || dt > 0.1) {
                 flywheelController.reset();
                 dt = 0.02;
             }
-            requestedVolts = flywheelController.volts(targetVelocity, controlVelocity,
+            requestedVolts = flywheelController.volts(targetVelocity, measuredVelocity,
                     dt, batteryVoltage, KS, KV, KP, KI);
             motorPower = FlywheelVelocityControl.power(requestedVolts, batteryVoltage);
-            if (Math.abs(error) <= VELOCITY_TOLERANCE
-                    && Math.abs(targetVelocity - velocityFeedback.fast()) <= VELOCITY_TOLERANCE
-                    && !velocityFeedback.recovering()) {
+            if (Math.abs(error) <= VELOCITY_TOLERANCE) {
                 if (readySince == 0) readySince = now;
             } else readySince = 0;
 
@@ -252,11 +228,11 @@ public class Launcher {
         firing = fireRequested && flywheelsOn && feedStarted && !ejecting;
 
         //ball just shot logic (signed-corrected speed; the raw encoder reads negative)
-        if (velocityFeedback.fast() >= flywheelThreshold) {
+        if (measuredVelocity >= flywheelThreshold) {
             flywheelReady = true;
             flywheelDropped = false;
             ballJustShot = false;
-        } else if (Double.isFinite(velocityFeedback.fast()) && flywheelReady && !flywheelDropped) {
+        } else if (flywheelReady && !flywheelDropped) {
             flywheelDropped = true;
             ballJustShot = true;
         } else
@@ -288,9 +264,8 @@ public class Launcher {
 
     public boolean flywheelAtSpeed() {
         return flywheelsOn && targetVelocity > 0.0
-                && lastControlTime != 0 && clock.getAsLong() - lastControlTime <= 100_000_000L
                 && readySince != 0 && Math.abs(targetVelocity - measuredVelocity) <= VELOCITY_TOLERANCE
-                && (clock.getAsLong() - readySince) / 1e9 >= READY_HOLD_SECONDS;
+                && (System.nanoTime() - readySince) / 1e9 >= READY_HOLD_SECONDS;
     }
 
     public boolean isFlywheelsOn() { return flywheelsOn; }
@@ -301,11 +276,6 @@ public class Launcher {
     /** Signed-corrected flywheel speed from the last update() (positive when shooting). */
     public double getFlywheelVelo() { return measuredVelocity; }
     public double getMeasuredVelocity() { return measuredVelocity; }
-    public double getFastVelocity() { return velocityFeedback.fast(); }
-    public double getControlVelocity() { return controlVelocity; }
-    public double getVelocityWindowSeconds() { return velocityFeedback.spanSeconds(); }
-    public double getVelocityCenterAgeSeconds() { return velocityFeedback.centerAgeSeconds(); }
-    public double getVelocityWindowStartSeconds() { return velocityFeedback.windowStartSeconds(); }
     public double getMotorPower() { return motorPower; }
     /** Unclipped controller demand, before conversion to available battery power. */
     public double getRequestedVolts() { return requestedVolts; }
