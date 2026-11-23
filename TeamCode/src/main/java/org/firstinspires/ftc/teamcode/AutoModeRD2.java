@@ -1,5 +1,6 @@
 package org.firstinspires.ftc.teamcode;
 
+
 import com.qualcomm.robotcore.eventloop.opmode.OpMode;
 import com.qualcomm.robotcore.eventloop.opmode.Autonomous;
 import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
@@ -13,6 +14,7 @@ import org.firstinspires.ftc.robotcore.external.navigation.Pose2D;
 @Autonomous
 public class AutoModeRD2 extends OpMode {
 
+    private List<PathPoint> pathList;
     private ElapsedTime clock = new ElapsedTime();
     private State currentState;
     private MecanumDrive drive;
@@ -26,17 +28,14 @@ public class AutoModeRD2 extends OpMode {
     private enum State{
         TURNON,
         DELAY,
-        MOVE1,
-        MOVE2,
-        MOVE3,
-        MOVE4,
-        MOVE5,
+        READPATH,
         STOP
     }
 
     @Override 
     public void init(){
         currentState = State.TURNON;
+        pathList = PathPoint.addPathR2();
         loc = new Localizer(hardwareMap, "gbpoc");
         drive = new MecanumDrive(hardwareMap, loc);
         intake = new IntakeDriver(hardwareMap, "intake");
@@ -68,57 +67,31 @@ public class AutoModeRD2 extends OpMode {
             turret.resetTurretPos();
             transfer.collect();
             intake.run();
-            if(clock.seconds() >= .1){
+            if(clock.seconds() >= .5){
                 turret.resetTurretPos();
                 clock.reset();
-                currentState = State.DELAY;
+                currentState = State.READPATH;
             }
         }
         if(currentState==State.DELAY){
             if(clock.seconds()>DELAY_TIME){
                 clock.reset();
-                currentState = State.MOVE1;
+                currentState = State.READPATH;
             }
         }
-        if(currentState==State.MOVE1){
-            intake.run();
-            transfer.collect();
-
-            if(drive.moveTo(50,-1000,0)||clock.seconds()>2){
-                clock.reset();
-                currentState = State.MOVE2;
+        if(currentState==State.READPATH){
+            if(pathList.size() == 0){
+                currentState=State.STOP;
             }
-        }
-        if(currentState==State.MOVE2){
-            intake.run();
-            transfer.collect();
-            turret.turn(0.002);
-            if(drive.moveTo(50,-2380,0)||clock.seconds()>1){
-                turret.startFlywheel();
+            PathPoint next = pathList.get(0);
+            double nextX = next.giveX();
+            double nextY = next.giveY();
+            double nextH = next.giveH();
+            double nextT = next.giveTimeLim();
+            if(drive.moveTo(nextX, nextY, nextH) || clock.seconds()>nextT){
                 clock.reset();
-                currentState = State.MOVE3;
-            }
-        }
-        if(currentState==State.MOVE3){
-            intake.run();
-            turret.startFlywheel();
-            tranfser.loadTurret();
-            if(drive.moveTo(1320,-2380,0)||clock.seconds()>1){
-                clock.reset();
-                currentState = State.MOVE4;
-            }
-        }
-        if(currentState==State.MOVE4){
-            if(drive.moveTo(50,-2380,0)||clock.seconds()>2.5){ // Goes to parking area
-                clock.reset();
-                currentState = State.MOVE5;
-            }
-        }
-        if(currentState==State.MOVE5){
-            if(drive.moveTo(0,-1000,0)||clock.seconds()>2.5){ // Goes to parking area
-                clock.reset();
-                currentState = State.STOP;
-            }
+                pathList.remove(0);
+            }           
         }
         if(currentState==State.STOP){
             intake.stop();
