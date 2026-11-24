@@ -79,10 +79,10 @@ public class BuzzBotConfiguration {
 	public static String SHOOTER_GATE_SERVO_RIGHT_NAME = "gate_servo_right";
 
 	public static double SHOOTER_GATE_SERVO_LEFT_POSITION_BLOCK = 0.475;
-	public static double SHOOTER_GATE_SERVO_LEFT_POSITION_SHOOT = 1;
+	public static double SHOOTER_GATE_SERVO_LEFT_POSITION_SHOOT = 0.65;
 	public static double SHOOTER_GATE_SERVO_LEFT_POSITION_OUTTAKE = 0;
 
-	public static double SHOOTER_GATE_SERVO_RIGHT_POSITION_SHOOT = 0;
+	public static double SHOOTER_GATE_SERVO_RIGHT_POSITION_SHOOT = 0.35;
 	public static double SHOOTER_GATE_SERVO_RIGHT_POSITION_BLOCK = 0.475;
 	public static double SHOOTER_GATE_SERVO_RIGHT_POSITION_OUTTAKE = 1;
 
@@ -95,7 +95,7 @@ public class BuzzBotConfiguration {
 	public static double SHOOTER_AGITATOR_SERVO_LEFT_POSITION_PUSH = 0.4;
 	public static double SHOOTER_AGITATOR_SERVO_RIGHT_POSITION_PUSH = 0.6;
 
-	public static long SHOOTER_AGITATOR_CYCLE_LENGTH = 750;
+	public static long SHOOTER_AGITATOR_CYCLE_LENGTH = 250;
 
 	/* VISION -------------------------------------------------------- */
 
@@ -154,7 +154,7 @@ public class BuzzBotConfiguration {
 /* PRESETS -------------------------------------------------------- */
 
 /* ALL AUTONOMOUS -------------------------------------------------------- */
-	public static double DRIVETRAIN_POWER_MAX_AUTONOMOUS = 0.25;
+	public static double DRIVETRAIN_POWER_MAX_AUTONOMOUS = 0.6;
 	public static long SHOOTER_SHOOT_TIME_AUTONOMOUS = 3000;
 	public static long VISION_WAIT_FOR_READY_TIME_AUTONOMOUS = 3000;
 	public static long VISION_WAIT_FOR_HIVE_TIP_TIME_AUTONOMOUS = 10000;
