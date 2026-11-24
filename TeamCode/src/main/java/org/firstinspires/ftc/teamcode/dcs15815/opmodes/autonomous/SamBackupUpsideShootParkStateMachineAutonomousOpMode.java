@@ -29,11 +29,11 @@ public class SamBackupUpsideShootParkStateMachineAutonomousOpMode extends BuzzBo
                     .setLabel("MOVE AWAY FROM THE WALL")
             ).andThen(
                 TimedDriveState
-                    .moving(DefenderBotMotion.make(0, -.6, 0), 1300)
+                    .moving(DefenderBotMotion.make(0, -0.6, 0), 1300)
                     .setLabel("STRAFE")
             ).andThen(
                 TimedDriveState
-                    .moving(DefenderBotMotion.make(-0.40, 0, 0), 2500)
+                    .moving(DefenderBotMotion.make(-0.4, 0, 0), 2500)
                     .setLabel("GO PARK")
             );
     }

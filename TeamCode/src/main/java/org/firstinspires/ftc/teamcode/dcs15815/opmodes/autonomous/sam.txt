@@ -4,6 +4,7 @@ update main
 (in tracked branch origin/main)  merge origin/main into main
 checkout sam
 (in main) merge main into sam
+(smart merge)
 
 HOW TO PUSH:
 commit
