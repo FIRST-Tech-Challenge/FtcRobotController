@@ -1,4 +1,5 @@
 package org.firstinspires.ftc.teamcode.OpModes.Auto;
+import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.eventloop.opmode.OpMode;
 import com.qualcomm.robotcore.eventloop.opmode.Autonomous;
 import com.qualcomm.robotcore.util.ElapsedTime;
@@ -24,11 +25,17 @@ public class ScrimAuto extends OpMode {
     };
 
     @Override
-    public void init() {
+    public void init() { //runs ONLY once
         dt = new Drivetrain(hardwareMap);
         i = new Intake(hardwareMap);
         f = new Flywheel(hardwareMap);
-        time = new ElapsedTime(0);
+        while(time.seconds() < 1)
+            dt.robotOrientedDrive(-0.5,0,0);
+    }
+
+    @Override
+    public void init_loop() { //runs during initialization multiple times while its running (im so sorry benjamin)
+        time.reset();
     }
 
     @Override

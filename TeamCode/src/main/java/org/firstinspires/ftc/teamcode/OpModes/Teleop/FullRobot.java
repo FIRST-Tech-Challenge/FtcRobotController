@@ -68,7 +68,6 @@ public class FullRobot extends OpMode  {
             i.transferReset();
             transferring = false;
         }
-
         if(gamepad1.circleWasPressed())
             runWheel = !runWheel;
 
