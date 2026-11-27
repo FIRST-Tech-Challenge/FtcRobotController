@@ -5,6 +5,8 @@ import static android.os.SystemClock.sleep;
 import com.qualcomm.robotcore.eventloop.opmode.Autonomous;
 import com.qualcomm.robotcore.eventloop.opmode.OpMode;
 
+import org.firstinspires.ftc.teamcode.Mechanisms.RobotHardware;
+
 /**
  * Basic robot autonomous code.
  * Moves forward, moves backward, and shoots balls.
@@ -15,8 +17,8 @@ import com.qualcomm.robotcore.eventloop.opmode.OpMode;
 public class ShooterAutonomous extends OpMode {
     private final RobotHardware robot = new RobotHardware();
 
-    public final int LAUNCHER_TARGET_VELOCITY = 1250; //2678 RPM
-    public final int LAUNCHER_MIN_VELOCITY = 800; //2571 RPM //1200
+    public final int LAUNCHER_TARGET_VELOCITY = 1400;
+    public final int LAUNCHER_MIN_VELOCITY = LAUNCHER_TARGET_VELOCITY - 40;
     public double intakePower = 1.0;
 
     @Override

@@ -6,7 +6,7 @@ import com.qualcomm.robotcore.eventloop.opmode.Autonomous;
 import com.qualcomm.robotcore.eventloop.opmode.Disabled;
 import com.qualcomm.robotcore.eventloop.opmode.OpMode;
 
-import org.firstinspires.ftc.teamcode.RobotHardware;
+import org.firstinspires.ftc.teamcode.Mechanisms.RobotHardware;
 
 /**
  * Basic robot autonomous code.
@@ -14,7 +14,7 @@ import org.firstinspires.ftc.teamcode.RobotHardware;
  * Gains 8 scoring points
  */
 
-@Disabled
+
 @Autonomous (name = "MoveForwardAndBack")
 public class StarterAutonomous extends OpMode {
     private final RobotHardware robot = new RobotHardware();
@@ -33,13 +33,9 @@ public class StarterAutonomous extends OpMode {
     @Override
     public void start() {
 
-        robot.setDrivePower(1.0, 1.0, 1.0, 1.0);
+        robot.mecanumDrive(0.3, 0.0, 0.0, 1.0);
         sleep(1000);
-        robot.setDrivePower(0, 0, 0, 0);
-        sleep(1000);
-        robot.setDrivePower(-1.0, -1.0, -1.0, -1.0);
-        sleep(1000);
-        robot.setDrivePower(0, 0, 0, 0);
+        robot.mecanumDrive(0.0, 1.0, 0.0, 0.5);
 
     }
 
