@@ -3,6 +3,7 @@ package org.firstinspires.ftc.teamcode;
 import static android.os.SystemClock.sleep;
 
 import com.qualcomm.robotcore.eventloop.opmode.Autonomous;
+import com.qualcomm.robotcore.eventloop.opmode.Disabled;
 import com.qualcomm.robotcore.eventloop.opmode.OpMode;
 
 import org.firstinspires.ftc.teamcode.Mechanisms.RobotHardware;
@@ -13,6 +14,7 @@ import org.firstinspires.ftc.teamcode.Mechanisms.RobotHardware;
  * Shoots 4 balls into the hive and gains 8 scoring points
  */
 
+@Disabled
 @Autonomous(name = "Scrimmage Auto")
 public class ShooterAutonomous extends OpMode {
     private final RobotHardware robot = new RobotHardware();
