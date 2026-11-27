@@ -112,8 +112,8 @@ public final class MecanumDrive {
 
     public final DcMotorEx leftFront, leftBack, rightBack, rightFront;
     public final DcMotorEx launcherOne,/*launcherTwo,*/ turret;
-    public final CRServo intakeOne, intakeTwo;
-    public final Servo hood;
+    public final CRServo intakeOne, intakeTwo, intakeThree;
+    //public final Servo hood;
 
     //public final RevBlinkinLedDriver blinkin;
 
@@ -243,8 +243,9 @@ public final class MecanumDrive {
 
         intakeOne = hardwareMap.get(CRServo.class,"intakeOne");
         intakeTwo = hardwareMap.get(CRServo.class,"intakeTwo");
+        intakeThree = hardwareMap.get(CRServo.class,"intakeThree");
         turret = hardwareMap.get(DcMotorEx.class, "turret");
-        hood = hardwareMap.get(Servo.class,"hood");
+        //hood = hardwareMap.get(Servo.class,"hood");
 
 
         launcherOne = hardwareMap.get(DcMotorEx.class,"launcherOne");
