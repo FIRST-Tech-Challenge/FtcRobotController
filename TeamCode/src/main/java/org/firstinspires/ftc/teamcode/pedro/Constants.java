@@ -34,14 +34,14 @@ public class Constants {
         c.leftEncoderName.set("frontLeft");
         c.rightEncoderName.set("frontRight");
         c.strafeEncoderName.set("backLeft");
-        c.leftPodY.set(6.0);
-        c.rightPodY.set(-6.0);
-        c.strafePodX.set(-6.75); // flipped 2026-11-13: sign was backwards, caused arc during in-place spin
-        c.forwardTicksToInches.set(0.0021440409972891573);
-        c.strafeTicksToInches.set(0.00198); // 12 from tuning.... sign via strafeEncoderDirection; positive so left-strafe reads +y
-        c.turnTicksToRadians.set(0.002200094356695412);
-        c.leftEncoderDirection.set(Encoder.REVERSE);
-        c.rightEncoderDirection.set(Encoder.REVERSE);
+        c.leftPodY.set(6.18);
+        c.rightPodY.set(-6.18);
+        c.strafePodX.set(-6.7); // flipped 2026-11-13: sign was backwards, caused arc during in-place spin
+        c.forwardTicksToInches.set(0.0019610046063181117);
+        c.strafeTicksToInches.set(0.0019661051661461265); // 12 from tuning.... sign via strafeEncoderDirection; positive so left-strafe reads +y
+        c.turnTicksToRadians.set(0.0019818008777664087);
+        c.leftEncoderDirection.set(Encoder.FORWARD);
+        c.rightEncoderDirection.set(Encoder.FORWARD);
         c.strafeEncoderDirection.set(Encoder.FORWARD);
     });
     // 6 inches L and R; -6 3/4 strafe

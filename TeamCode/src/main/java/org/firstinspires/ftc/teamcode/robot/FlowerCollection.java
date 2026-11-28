@@ -10,7 +10,8 @@ public class FlowerCollection {
     private final Servo collectServo2;
 
     double collectUpPos = 0.8;
-    double collectDownPos = 0.3;
+    double collectDownPos = 0.425;
+
 
     public FlowerCollection(Servo collectServo, Servo collectServo2) {
         this.collectServo = collectServo;
@@ -32,7 +33,7 @@ public class FlowerCollection {
 
     private void init(TelemetryMirror telemetryMirror) {
         collectServo.setPosition(collectUpPos);
-        collectServo2.setPosition(collectUpPos);
+        collectServo2.setPosition(collectDownPos);
         initialized = true;
     }
 
