@@ -169,6 +169,7 @@ public class MecanumDrivetrainTeleop extends LinearOpMode {
             telemetry.addData("Input  - ", "Drive: (%.2f), Turn: (%.2f), Strafe: (%.2f)", drive, turn, strafe);
             telemetry.addData("Movement Mode: ", movementMode);
             telemetry.addData("Motors - ", "Front Left: (%.2f), Front Right: (%.2f), Back Left: (%.2f), Back Right: (%.2f)", frontLeftPower, frontRightPower, backLeftPower, backRightPower );
+            telemetry.addData("Hub Temp", "%.1f °C (Overheat: %s)", temp, Overheat);
             telemetry.update();
         }
         // When OpMode Deactive Park Motors
