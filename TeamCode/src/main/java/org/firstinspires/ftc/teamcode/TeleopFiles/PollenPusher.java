@@ -11,7 +11,6 @@ public class PollenPusher {
     // Map to hardware
     public void init(HardwareMap hwMap){
         pusherServo = hwMap.get(Servo.class, "pusherServo");
-        pusherServo.setPosition(0.0);   // Start at Normal Position
 
     }
 

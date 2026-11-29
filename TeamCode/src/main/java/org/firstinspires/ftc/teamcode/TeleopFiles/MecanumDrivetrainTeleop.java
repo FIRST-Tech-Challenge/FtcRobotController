@@ -25,6 +25,10 @@ public class MecanumDrivetrainTeleop extends LinearOpMode {
     // Define the Pollen Pusher
     private PollenPusher pusher = new PollenPusher();
 
+    // Pollen Pusher states when the button is being held and when it is being release
+    private static final double INACTIVE_PUSHER_STATE = 0.0;
+    private static final double ACTIVE_PUSHER_STATE = 1.0;
+
     public void runOpMode() {
         // Map the Motors to there respective Hardware 
         frontLeftDrive = hardwareMap.get(DcMotor.class, "front_left_motor");
@@ -88,8 +92,8 @@ public class MecanumDrivetrainTeleop extends LinearOpMode {
                 // Set Motor Speed Based off Strafe Values for Fron Pivot Mode
                 frontLeftPower = 0;
                 frontRightPower = 0;
-                backLeftPower = -turn;
-                backRightPower = turn;
+                backLeftPower = turn;
+                backRightPower = -turn;
             } else if (BackPivotMode) {
                 // Set Movment Mode for Telemetry
                 movementMode = "Back Pivot";
@@ -139,9 +143,9 @@ public class MecanumDrivetrainTeleop extends LinearOpMode {
 
             // Pollen Pusher Activation
             if (PusherPressed){
-                pusher.setPusherServo(1.0); // When holding the button  (0.0 -> 1.0)
+                pusher.setPusherServo(ACTIVE_PUSHER_STATE); // When holding the button  (0.0 -> 1.0)
             } else {
-                pusher.setPusherServo(0.0); // When not holding the button
+                pusher.setPusherServo(INACTIVE_PUSHER_STATE); // When not holding the button
             }
 
 
