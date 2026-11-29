@@ -187,9 +187,6 @@ public class BioBuzzStarterbotTeleop extends OpMode {
     public void init_loop() {
     }
 
-    /*
-     * Code to run ONCE when the driver hits START
-     */
     @Override
     public void start() {
     }

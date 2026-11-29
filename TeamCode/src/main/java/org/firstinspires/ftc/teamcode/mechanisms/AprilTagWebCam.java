@@ -14,7 +14,6 @@ import org.firstinspires.ftc.vision.apriltag.AprilTagDetection;
 import org.firstinspires.ftc.vision.apriltag.AprilTagGameDatabase;
 import org.firstinspires.ftc.vision.apriltag.AprilTagPoseFtc;
 import org.firstinspires.ftc.vision.apriltag.AprilTagProcessor;
-import org.firstinspires.ftc.vision.apriltag.AprilTagSingleDetection;
 
 import java.util.Collections;
 import java.util.List;
@@ -56,7 +55,7 @@ public class AprilTagWebCam {
                 // Only the BIOBUZZ hive clusters (the default library also adds sample test tags).
                 .setTagLibrary(AprilTagGameDatabase.getBioBuzzTagLibrary())
                 .setOutputUnits(DistanceUnit.CM, AngleUnit.DEGREES)
-                .setDrawTagID(true)
+                .setDrawTagID(false)   // hives are clusters: no per-tag IDs on the preview
                 .setDrawTagOutline(true)
                 .setDrawAxes(true)
                 .build();
@@ -82,7 +81,7 @@ public class AprilTagWebCam {
                 && visionPortal.getCameraState() == VisionPortal.CameraState.STREAMING;
     }
 
-    /** Everything seen in the latest frame (hive clusters, plus any unknown single tags). */
+    /** Everything seen in the latest frame. With the BIOBUZZ library these are all hive clusters. */
     public List<AprilTagDetection> getDetectedTags() {
         return detectedTags;
     }
@@ -146,6 +145,7 @@ public class AprilTagWebCam {
 
         int hives = 0;
         for (AprilTagDetection detection : detectedTags) {
+            // Only hive clusters are reported. Hives are named, never shown by tag ID.
             if (detection instanceof AprilTagClusterDetection) {
                 AprilTagClusterDetection hive = (AprilTagClusterDetection) detection;
                 AprilTagPoseFtc pose = hive.ftcPose;
@@ -156,10 +156,6 @@ public class AprilTagWebCam {
                         pose.range, pose.bearing, pose.yaw));
                 telemetry.addLine(String.format("  XYZ %6.1f %6.1f %6.1f (cm)   Elev %6.1f deg",
                         pose.x, pose.y, pose.z, pose.elevation));
-            } else {
-                // Not a hive tag: unknown size, so the SDK gives no pose for it.
-                AprilTagSingleDetection tag = (AprilTagSingleDetection) detection;
-                telemetry.addLine(String.format("\n  Ignored tag ID %d (not a hive tag)", tag.id));
             }
         }
 
