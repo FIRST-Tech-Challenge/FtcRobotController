@@ -12,6 +12,9 @@ import com.qualcomm.robotcore.util.ElapsedTime;
 import org.firstinspires.ftc.robotcore.external.navigation.CurrentUnit;
 import org.firstinspires.ftc.teamcode.subsystems.Intake;
 import org.firstinspires.ftc.teamcode.subsystems.Launcher;
+import org.firstinspires.ftc.teamcode.subsystems.Power;
+
+import java.util.Arrays;
 
 /**
  * TEST: spin the launcher flywheel (goBILDA 5203 Series Yellow Jacket) at different powers, and dial in
@@ -36,6 +39,8 @@ import org.firstinspires.ftc.teamcode.subsystems.Launcher;
  *   X                   Intake + water wheel ON / OFF, the shooting way (intake IN, water wheel UP), to feed balls
  *   HOLD Left Bumper    SHOOT: trigger servo to FIRE AND intake + water wheel ON, so the balls are fed in.
  *                       Let go = trigger back to REST, intake back to what X set. Also measures the shot ("Last shot")
+ *   HOLD RIGHT STICK    (press it down) VELOCITY mode: SLOW STEP, the flywheel holds Launcher.SLOW_STEP_RPM (500) instead
+ *                       of the target. Let go = back to the target. Watch the "Speed graph" (hard braking, see Launcher)
  *   POWER mode (starts at Launcher.DEFAULT_SPIN_POWER, the power Main TeleOp uses):
  *     Dpad UP / DOWN or R2 / L2   test power +/- POWER_STEP (2.5%)
  *     Y                           100% power
@@ -63,6 +68,11 @@ import org.firstinspires.ftc.teamcode.subsystems.Launcher;
  *   3. Write the P, I, D, F and target speed on the worksheet. Hit-rate test at that target
  * The gains are NOT saved: they reset to the hub's own values every time this test starts. Write them down!
  *
+ * Loop speed (11/29): the trigger gate is handled FIRST in each loop, the gains are only sent to the hub when they change,
+ * and fast reads are on (Power.useFastReads()), so LB opens the gate as soon as possible. "Loop time" shows how long one
+ * loop takes. The rest of the delay is the servo itself travelling from REST to FIRE (less travel = quicker).
+ * "Speed graph" = the flywheel speed over the last 3 seconds (newest bar on the right).
+ *
  * Speed stuck at 0? Check the flywheel's encoder cable (11/25: the cables' pinout was wrong). Don't use VELOCITY
  * mode until the speed reads right: with no encoder, the hub thinks the flywheel is stopped and pushes it at FULL power.
  *
@@ -88,12 +98,18 @@ public class TestLauncher extends LinearOpMode {
 
     private DcMotorEx directMotor;  // test-only direct motor access (code-structure rule 8)
     private final double[] gains = new double[4];  // P, I, D, F
+    private double[] sentGains = null;             // the gains last sent to the hub (null = none sent yet)
+    private double sentTicksPerSecond = Double.NaN; // the speed last sent to the hub (NaN = must send it)
     private boolean velocityMode = false;
 
     @Override
     public void runOpMode() {
         Launcher launcher = new Launcher(hardwareMap);
         Intake intake = new Intake(hardwareMap);  // X feeds balls to the launcher
+        Power hubs = new Power(hardwareMap);   // the REV hubs: used here only for fast reads
+        // Fast reads: every loop below MUST start with hubs.clearReadCache(), or the encoder looks frozen
+        hubs.useFastReads();
+        ElapsedTime loopTimer = new ElapsedTime();
 
         try {
             directMotor = hardwareMap.get(DcMotorEx.class, Launcher.FLYWHEEL_NAME);
@@ -131,6 +147,7 @@ public class TestLauncher extends LinearOpMode {
 
         // INIT loop: nothing moves (G304.H)
         while (opModeInInit()) {
+            hubs.clearReadCache();
             telemetry.addLine("=== LAUNCHER TEST (power + PIDF velocity) ===");
             if (launcher.isConnected()) {
                 telemetry.addData("Hardware Status", "CONNECTED ('%s')", Launcher.FLYWHEEL_NAME);
@@ -144,8 +161,23 @@ public class TestLauncher extends LinearOpMode {
             telemetry.update();
         }
         launcher.resetTrigger();   // START: trigger CLOSED (blocks the balls) until LB opens it
+        loopTimer.reset();
 
         while (opModeIsActive()) {
+            hubs.clearReadCache();   // fresh encoder readings for this loop (fast reads)
+            double loopMs = loopTimer.milliseconds();
+            loopTimer.reset();
+
+            // ---------- Trigger servo FIRST, so LB opens the gate with as little delay as possible ----------
+            // Held = FIRE, not held = REST, checked every loop (the servo only gets a new command when it changes).
+            double speed = Math.abs(launcher.getRpm());  // RPM, size only, so a flipped direction still measures
+            if (gamepad1.left_bumper) {
+                launcher.fire();
+            } else {
+                launcher.resetTrigger();
+            }
+            boolean shotStarted = gamepad1.leftBumperWasPressed();  // starts the shot measuring below
+
             // ---------- Gamepad 1: mode, speed, spin ----------
             if (gamepad1.rightBumperWasPressed()) {
                 velocityMode = !velocityMode;
@@ -248,9 +280,11 @@ public class TestLauncher extends LinearOpMode {
             }
 
             // ---------- Run the flywheel ----------
+            boolean slowStep = gamepad1.right_stick_button;  // held = SLOW STEP (VELOCITY mode only)
             if (velocityMode && directMotor != null) {
                 if (isSpinning) {
-                    useVelocityMode(targetRpm);  // sends the gains and the target every loop: changes apply at once
+                    // Sends new gains / a new target as soon as they change
+                    useVelocityMode(slowStep ? Launcher.SLOW_STEP_RPM : targetRpm);
                 } else {
                     usePowerMode();                   // off = coast down, like POWER mode (no hard braking)
                 }
@@ -260,10 +294,8 @@ public class TestLauncher extends LinearOpMode {
                 launcher.stop();
             }
 
-            // ---------- Trigger servo + shot measuring ----------
-            double speed = Math.abs(launcher.getRpm());  // RPM, size only, so a flipped direction still measures
-            if (gamepad1.leftBumperWasPressed()) {
-                launcher.fire();
+            // ---------- Shot measuring (the trigger was already moved at the top of the loop) ----------
+            if (shotStarted) {
                 watchingShot = true;
                 shotInVelocityMode = velocityMode;
                 shotSetting = velocityMode
@@ -273,8 +305,6 @@ public class TestLauncher extends LinearOpMode {
                 lowestSpeed = speed;
                 lowestAtSeconds = 0.0;
                 shotTimer.reset();
-            } else if (gamepad1.leftBumperWasReleased()) {
-                launcher.resetTrigger();
             }
             if (watchingShot) {
                 if (speed < lowestSpeed) {
@@ -310,6 +340,7 @@ public class TestLauncher extends LinearOpMode {
             telemetry.addLine("GP1: A spin | B stop | RB switch mode | X intake | hold LB SHOOT (gate + intake)");
             if (velocityMode) {
                 telemetry.addLine("GP1: R2/L2 target | dpad L/R pick gain | dpad U/D change | Y step size");
+                telemetry.addLine("GP1: hold RIGHT STICK (press) = SLOW STEP to " + (int) Launcher.SLOW_STEP_RPM + " RPM");
                 telemetry.addLine("GP2 (optional): dpad = same | RB/LB step x10 / 10");
             } else {
                 telemetry.addLine("GP1: dpad U/D or R2/L2 power | Y = 100% | dpad R = copy speed to VELOCITY target");
@@ -319,6 +350,8 @@ public class TestLauncher extends LinearOpMode {
             telemetry.addData("Intake + water wheel", intakeOn ? "ON (feeding)"
                     : gamepad1.left_bumper ? "ON while shooting (LB)" : "off   (X to start, or hold LB to shoot)");
             telemetry.addData("Speed", "%.0f RPM", speed);
+            launcher.addSpeedGraph(telemetry);
+            telemetry.addData("Loop time", "%.0f ms", loopMs);
             if (directMotor != null) {
                 // Not changing when you turn the flywheel BY HAND (motor off)? The hub gets nothing from the encoder:
                 // check the cable, the port (same number as the motor port), or try another cable
@@ -326,8 +359,10 @@ public class TestLauncher extends LinearOpMode {
                         directMotor.getCurrentPosition());
             }
             if (velocityMode) {
-                telemetry.addData("Target", "%.0f RPM", targetRpm);
-                telemetry.addData("Speed error", "%.0f RPM", targetRpm - speed);
+                boolean slowNow = slowStep && isSpinning;
+                double holding = slowNow ? Launcher.SLOW_STEP_RPM : targetRpm;
+                telemetry.addData("Target", "%.0f RPM%s", holding, slowNow ? "  (SLOW STEP, right stick held)" : "");
+                telemetry.addData("Speed error", "%.0f RPM", holding - speed);
                 telemetry.addData("PIDF", gainText());
                 telemetry.addData("Changing", "%s, step %s", GAIN_NAMES[pickedGain], trim(GAIN_STEPS[stepIndex]));
             } else {
@@ -361,15 +396,27 @@ public class TestLauncher extends LinearOpMode {
         usePowerMode();
         launcher.stop();
         intake.stop();
+        hubs.useNormalReads();
     }
 
-    /** VELOCITY mode: the hub holds this speed (RPM) with our gains. */
+    /**
+     * VELOCITY mode: the hub holds this speed (RPM) with our gains. The gains and the speed are only sent when they
+     * changed: every message to the hub takes a few milliseconds and makes the loop slower.
+     */
     private void useVelocityMode(double rpm) {
         if (directMotor.getMode() != DcMotor.RunMode.RUN_USING_ENCODER) {
             directMotor.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
+            sentTicksPerSecond = Double.NaN;   // new mode: send the speed again
         }
-        directMotor.setVelocityPIDFCoefficients(gains[0], gains[1], gains[2], gains[3]);
-        directMotor.setVelocity(rpmToTicksPerSecond(rpm));  // the hub works in ticks per second
+        if (sentGains == null || !Arrays.equals(sentGains, gains)) {
+            directMotor.setVelocityPIDFCoefficients(gains[0], gains[1], gains[2], gains[3]);
+            sentGains = gains.clone();
+        }
+        double ticksPerSecond = rpmToTicksPerSecond(rpm);  // the hub works in ticks per second
+        if (ticksPerSecond != sentTicksPerSecond) {
+            directMotor.setVelocity(ticksPerSecond);
+            sentTicksPerSecond = ticksPerSecond;
+        }
     }
 
     /** RPM to encoder ticks per second (the hub's own unit): ticks per turn x turns per second. */
@@ -383,6 +430,7 @@ public class TestLauncher extends LinearOpMode {
             return;
         }
         directMotor.setPower(0.0);
+        sentTicksPerSecond = Double.NaN;   // the speed must be sent again next time VELOCITY mode starts
         if (directMotor.getMode() != DcMotor.RunMode.RUN_WITHOUT_ENCODER) {
             directMotor.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
         }

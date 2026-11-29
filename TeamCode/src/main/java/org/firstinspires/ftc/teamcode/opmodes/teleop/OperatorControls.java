@@ -6,6 +6,7 @@ import com.qualcomm.robotcore.util.ElapsedTime;
 import org.firstinspires.ftc.robotcore.external.Telemetry;
 import org.firstinspires.ftc.teamcode.Robot;
 import org.firstinspires.ftc.teamcode.subsystems.Intake;
+import org.firstinspires.ftc.teamcode.subsystems.Launcher;
 
 /**
  * The ONE place that turns the OPERATOR's buttons (gamepad 2) into mechanism commands (decisions 029, 035).
@@ -34,7 +35,10 @@ import org.firstinspires.ftc.teamcode.subsystems.Intake;
  *                 Moving the left stick cancels it, so you can always take over.
  *   Left stick    push LEFT / RIGHT to turn the turret by hand (further = faster). Let go = stop.
  *                 Slow until the turret is homed (turn it past the home switch, at forward, once). Stops at its limits.
- * The flywheel (launcherMotor) isn't on a button: Main TeleOp runs it the whole match.
+ *   Right bumper  HOLD for the flywheel SLOW STEP (11/29, decision 074): the flywheel holds Launcher.SLOW_STEP_RPM (500)
+ *                 instead of its normal speed. Let go = back to the normal speed (Launcher.TARGET_RPM). A test of how the
+ *                 speed control reacts to a step; watch the speed graph. SLOW_STEP_ENABLED = false turns it off.
+ * The flywheel (launcherMotor) is not started or stopped by a button: Main TeleOp runs it the whole match.
  *
  * Printable diagram: TeamCode/docs/worksheets/controller-layout.pdf
  *
@@ -62,6 +66,10 @@ public class OperatorControls {
     // at START either (MainTeleOp checks this too). Set true to turn the turret controls back on (decision 050).
     public static final boolean TURRET_ENABLED = false;
 
+    // Can the operator's RIGHT BUMPER drop the flywheel to Launcher.SLOW_STEP_RPM while held? (decision 074)
+    // A tuning tool; set false to switch it off (e.g. before a competition, so it can't be pressed by accident).
+    public static final boolean SLOW_STEP_ENABLED = true;
+
     // Turret stick: ignore tiny stick movement, and the fastest the stick can turn it (0 to 1).
     public static final double TURRET_STICK_DEADZONE = 0.05;
     public static final double TURRET_MAX_STICK_SPEED = 1.0;
@@ -80,6 +88,7 @@ public class OperatorControls {
     private boolean waterWheelOn = WATER_WHEEL_ON_AT_START;  // A toggle (the intake too if INTAKE_ALWAYS_ON is false)
     private boolean directionOut = false;    // false = IN (intake in, water wheel up), true = OUT (balls leave)
     private boolean ejecting = false;
+    private boolean slowStep = false;        // right bumper held: flywheel at Launcher.SLOW_STEP_RPM
 
     /** Read the operator's buttons and run the mechanisms. Call this once per loop. */
     public void update(Robot robot, Gamepad gamepad) {
@@ -147,6 +156,22 @@ public class OperatorControls {
         }
         autoFiring = AUTO_FIRE_NECTAR && !ejecting && nectarSeen && sinceNectar.seconds() < AUTO_FIRE_HOLD_S;
 
+        // --- Flywheel SLOW STEP (hold right bumper) ---
+        // Only on the press and the let-go, so the flywheel isn't sent a new command every loop.
+        // Read both every loop: reading "was pressed" / "was released" clears it.
+        boolean rbPressed = gamepad.rightBumperWasPressed();
+        boolean rbReleased = gamepad.rightBumperWasReleased();
+        if (SLOW_STEP_ENABLED) {
+            if (rbPressed) {
+                slowStep = true;
+                robot.launcher.spinAtRpm(Launcher.SLOW_STEP_RPM);
+            }
+            if (rbReleased) {
+                slowStep = false;
+                robot.launcher.spinUp();    // back to the normal speed, the same way Main TeleOp started it
+            }
+        }
+
         // --- Launch (hold Y, or a NECTAR on its way) ---
         if (gamepad.y || autoFiring) {
             robot.launcher.fire();          // trigger out of the way: balls can reach the flywheel
@@ -172,6 +197,9 @@ public class OperatorControls {
                 : String.format("intake %s, water wheel %s (A), direction %s",
                 INTAKE_ALWAYS_ON || waterWheelOn ? "ON" : "off", waterWheelOn ? "ON" : "off",
                 directionOut ? "OUT (balls leave)" : "IN"));
+        if (slowStep) {
+            telemetry.addData("Flywheel SLOW STEP", "%.0f RPM (let go of RB = back to normal)", Launcher.SLOW_STEP_RPM);
+        }
         if (Intake.NECTAR_DETECTOR_ENABLED) {
             telemetry.addData("NECTAR auto-launch", !AUTO_FIRE_NECTAR ? "OFF (AUTO_FIRE_NECTAR = false)"
                     : autoFiring ? "FIRING (trigger open)" : "on, waiting for a NECTAR");
