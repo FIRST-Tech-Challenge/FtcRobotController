@@ -55,6 +55,11 @@ public class MecanumDrivetrainTeleop extends LinearOpMode {
         List<LynxModule> allHubs = hardwareMap.getAll(LynxModule.class);
         LynxModule controlHub = allHubs.get(0);
 
+        // Get the control 'parent' hub from All Hubs
+        for (LynxModule hub : allHubs){
+            if (hub.isParent()) controlHub = hub;
+        }
+
         // Update Telemetry With Intialization Status
         telemetry.addData("Status: ", "Intialized And Awating Game Start");
         telemetry.update();
