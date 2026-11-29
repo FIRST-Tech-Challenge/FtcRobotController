@@ -17,6 +17,7 @@ import com.qualcomm.robotcore.hardware.Servo;
 import com.qualcomm.robotcore.util.ElapsedTime;
 
 import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
+import org.firstinspires.ftc.robotcore.external.navigation.CurrentUnit;
 import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
 import org.firstinspires.ftc.robotcore.external.navigation.UnnormalizedAngleUnit;
 
@@ -76,20 +77,22 @@ public abstract class MainTeleOpBase extends LinearOpMode {
 
     // Launcher
     public static PIDFCoefficients Pidf =
-            new PIDFCoefficients(28, 1, 0, 13);
+            new PIDFCoefficients(35, 1, 2.5, 13);
 
     private String order(int rank, String label) {
         StringBuilder prefix = new StringBuilder();
         for (int i = 0; i < rank; i++) {
-            prefix.append('\u200C'); // Zero-Width Space
+            prefix.append('e'); // Zero-Width Space
         }
         return prefix.toString() + label;
     }
     //This function allows FTC Dashboard to order the telemetry correctly
 
-    public static double vel = 2000;
+    public static double vel = 1900;
     public static double LAUNCH_INTAKE_SPEED = 0.7;
-    public static double LAUNCH_VELOCITY_TOLERANCE = 40;
+    public static double LAUNCH_VELOCITY_TOLERANCE = 41;
+    public static double intakePower = -0.8;
+    public static double transferPower = 0.7;
 
     public static int CORRECT_READINGS_BEFORE_SHOOT = 10;
 
@@ -107,10 +110,10 @@ public abstract class MainTeleOpBase extends LinearOpMode {
     public static double MAX_AUTO_AXIAL = 0.35;
 
     public static double AXIAL_ERROR_TOL = 1.5;
-    public static double YAW_ERROR_TOL = 1.5;
+    public static double YAW_ERROR_TOL = 2;
 
     // Automatic yaw
-    public static double yawGain = 0.025;
+    public static double yawGain = 0.05;
     public static double rotationVelocityGain = 0.12;
     public static double maxAutoYaw = 0.35;
 
@@ -124,7 +127,8 @@ public abstract class MainTeleOpBase extends LinearOpMode {
     // =========================================================
 
     private DcMotorEx launcher;
-    private DcMotor intake;
+    private DcMotorEx intake;
+    private DcMotorEx transfer;
 
     private DcMotor FL;
     private DcMotor BL;
@@ -176,6 +180,7 @@ public abstract class MainTeleOpBase extends LinearOpMode {
     private boolean launcherReady;
     private boolean axialAligned;
     private boolean yawAligned;
+    private boolean AUTOLAUNCH = false;
 
     // Drive commands
     private double axial;
@@ -247,6 +252,8 @@ public abstract class MainTeleOpBase extends LinearOpMode {
             launcherAndIntake();
             // Calculate automatic and manual drive. (includes auto aiming)
             drive();
+            //nball count
+            updateBallCount();
             // Send robot information to the Limelight HUD.
             updateLimelightHUD();
             //update leds
@@ -268,7 +275,8 @@ public abstract class MainTeleOpBase extends LinearOpMode {
 
         // Hardware mapping
         launcher = hardwareMap.get(DcMotorEx.class, "launcher");
-        intake = hardwareMap.get(DcMotor.class, "intake");
+        intake = hardwareMap.get(DcMotorEx.class, "intake");
+        transfer = hardwareMap.get(DcMotorEx.class, "transfer");
 
         FL = hardwareMap.get(DcMotor.class, "FL");
         BL = hardwareMap.get(DcMotor.class, "BL");
@@ -386,7 +394,7 @@ public abstract class MainTeleOpBase extends LinearOpMode {
         // D-pad = Fine adjustment
         // -------------------------
 
-        if ((gamepad1.left_trigger >= 0.3) || (goodReadings >= CORRECT_READINGS_BEFORE_SHOOT)){
+        if ((gamepad1.left_trigger >= 0.3) || (AUTOLAUNCH)){
             feeder.setPosition(0.04);
         } else {
             feeder.setPosition(0.3);
@@ -415,17 +423,17 @@ public abstract class MainTeleOpBase extends LinearOpMode {
             intakeActive = !intakeActive;
         }
 
-        double intakePower = 0;
-
         if (intakeActive) {
-            intakePower =
-                    (gamepad1.right_trigger >= 0.5 ||
-                            gamepad1.left_trigger >= 0.3)
-                            ? LAUNCH_INTAKE_SPEED
-                            : 0.8;
+            intake.setPower(intakePower);
+            transfer.setPower(transferPower);
+        } else {
+            intake.setPower(0);
+            transfer.setPower(0);
         }
 
-        intake.setPower(intakePower);
+        if (gamepad1.left_bumper) {
+            intake.setPower(-intakePower);
+        }
     }
 
 
@@ -524,6 +532,7 @@ public abstract class MainTeleOpBase extends LinearOpMode {
         selectedCluster = cluster;
         targetFound = true;
 
+
         aimYaw = py[1];
         aimAxial = py[5] * 39.37;
 
@@ -543,6 +552,7 @@ public abstract class MainTeleOpBase extends LinearOpMode {
         if (gamepad1.right_trigger < 0.5) {
             launchBlockReason = LaunchBlockReason.AUTO_AIM_OFF;
             goodReadings = 0;
+            AUTOLAUNCH = false;
             return;
         }
 
@@ -603,6 +613,9 @@ public abstract class MainTeleOpBase extends LinearOpMode {
             launchBlockReason = LaunchBlockReason.READY;
             aimLocked = true;
             goodReadings += 1;
+            if (goodReadings >= CORRECT_READINGS_BEFORE_SHOOT) {
+                AUTOLAUNCH = true;
+            }
         }
     }
 
@@ -685,6 +698,74 @@ public abstract class MainTeleOpBase extends LinearOpMode {
         limelightServo.setPosition(position);
     }
 
+// =========================================================
+// BALL COUNTING
+// =========================================================
+
+    public static double BALL_0_TO_1 = 450;
+    public static double BALL_1_TO_2 = 1100;
+    public static double BALL_2_TO_3 = 1750;
+    public static double BALL_3_TO_4 = 2300;
+
+    // Lower thresholds prevent count fluctuations
+    public static double BALL_HYSTERESIS = 50;
+
+    // Current smoothing
+    public static double CURRENT_SMOOTHING = 0.3;
+
+    private int ballCount = 0;
+
+    private double transferCurrent = 0;
+    private double filteredTransferCurrent = 0;
+
+    private boolean currentInitialized = false;
+
+
+    private void updateBallCount() {
+
+        // Don't update the count when the transfer is stopped.
+        if (transfer.getPower() <= 0.05) {
+            return;
+        }
+
+        // Read transfer motor current in milliamps.
+        transferCurrent = transfer.getCurrent(CurrentUnit.MILLIAMPS);
+
+        // Smooth current readings.
+        if (!currentInitialized) {
+            filteredTransferCurrent = transferCurrent;
+            currentInitialized = true;
+        } else {
+            filteredTransferCurrent =
+                    CURRENT_SMOOTHING * transferCurrent
+                            + (1 - CURRENT_SMOOTHING) * filteredTransferCurrent;
+        }
+
+        // Increasing ball count thresholds.
+        double[] increaseThresholds = {
+                BALL_0_TO_1,
+                BALL_1_TO_2,
+                BALL_2_TO_3,
+                BALL_3_TO_4
+        };
+
+        // Allow multiple count changes if current jumps significantly.
+        while (ballCount < 4 &&
+                filteredTransferCurrent >= increaseThresholds[ballCount]) {
+
+            ballCount++;
+        }
+
+        // Decreasing ball count thresholds.
+        while (ballCount > 0 &&
+                filteredTransferCurrent <
+                        increaseThresholds[ballCount - 1] - BALL_HYSTERESIS) {
+
+            ballCount--;
+        }
+    }
+
+
 
     // =========================================================
     // LIMELIGHT HUD COMMUNICATION
@@ -719,7 +800,8 @@ public abstract class MainTeleOpBase extends LinearOpMode {
                 flags,                                   // [4] Status flags
                 forwardVelocity,                         // [5] Forward velocity
                 sidewaysVelocity,                        // [6] Sideways velocity
-                getAlliance()                            // [7] Alliance
+                getAlliance(),                            // [7] Alliance
+                Math.min(4, Math.max(0, ballCount))        // [8] Ball count
         });
     }
 
@@ -728,49 +810,122 @@ public abstract class MainTeleOpBase extends LinearOpMode {
     // TELEMETRY
     // =========================================================
 
+
+// =========================================================
+// LED SYSTEM
+// =========================================================
+
+    // LED timing
+    private ElapsedTime ledTimer = new ElapsedTime();
+
+    // LED colors (goBILDA servo positions)
+    private static final double LED_OFF = 0.000;
+    private static final double LED_RED = 0.28;
+    private static final double LED_ORANGE = 0.32;
+    private static final double LED_YELLOW = 0.35;
+    private static final double LED_GREEN = 0.500;
+    private static final double LED_CYAN = 0.555;
+    private static final double LED_BLUE = 0.611;
+    private static final double LED_VIOLET = 0.722;
+    private static final double LED_WHITE = 1.000;
+
+
+    // Smoothly interpolate between two colors
+    private double blendColor(double a, double b, double amount) {
+        amount = Math.max(0, Math.min(1, amount));
+        return a + (b - a) * amount;
+    }
+
+
+// =========================================================
+// LED UPDATE
+// =========================================================
+
     private void updateLEDS() {
 
-        /**
-         * goBILDA RGB Indicator Light (3118-0808-0002) PWM / FTC Servo Values:
-         *
-         * Off    : 0.000 (500µs  - < 1100µs turns off)
-         * Red    : 0.277 (1100µs)
-         * Orange : 0.333 (1200µs)
-         * Yellow : 0.388 (1300µs)
-         * Sage   : 0.444 (1400µs)
-         * Green  : 0.500 (1500µs)
-         * Azure  : 0.555 (1600µs)
-         * Blue   : 0.611 (1700µs)
-         * Indigo : 0.666 (1800µs)
-         * Violet : 0.722 (1900µs)
-         * White  : 1.000 (2500µs - > 1900µs turns solid white)
-         */
+        double time = ledTimer.seconds();
 
+        // -----------------------------------------------------
+        // LEFT LED: ROBOT STATUS
+        // -----------------------------------------------------
 
+        switch (launchBlockReason) {
 
-        if (blinkTimer.seconds() > 0.5) {
-            blinkTimer.reset();
+            case AUTO_AIM_OFF:
+                lightLeft.setPosition(
+                        Math.sin(time * Math.PI) > 0
+                                ? LED_RED : LED_OFF
+                );
+                break;
+
+            case NO_TARGET_DETECTED:
+                // Slow red pulse
+                lightLeft.setPosition(
+                        Math.sin(time * Math.PI * 2) > 0
+                                ? LED_RED : LED_OFF
+                );
+                break;
+
+            case INCORRECT_TARGET:
+                // Fast orange blink
+                lightLeft.setPosition(
+                        ((int)(time * 4) % 2 == 0)
+                                ? LED_ORANGE : LED_RED
+                );
+                break;
+
+            case YAW_NOT_ALIGNED:
+                // Blue indicates rotational alignment needed
+                lightLeft.setPosition(LED_BLUE);
+                break;
+
+            case AXIAL_NOT_ALIGNED:
+                // Cyan indicates distance alignment needed
+                lightLeft.setPosition(LED_CYAN);
+                break;
+
+            case LAUNCHER_SPINNING_UP:
+                if (AUTOLAUNCH) {
+                    lightLeft.setPosition(
+                            ((int)(time * 3) % 2 == 0)
+                                    ? LED_GREEN : LED_WHITE
+                    );
+                    break;
+                }
+                // Pulsing yellow
+                double pulse = (Math.sin(time * Math.PI * 4) + 1) / 2;
+
+                lightLeft.setPosition(
+                        blendColor(LED_YELLOW, LED_GREEN, pulse)
+                );
+                break;
+
+            case READY:
+                if (AUTOLAUNCH) {
+                    // Alternating green and white
+                    lightLeft.setPosition(
+                            ((int)(time * 3) % 2 == 0)
+                                    ? LED_GREEN : LED_WHITE
+                    );
+                } else {
+                    lightLeft.setPosition(LED_GREEN);
+                }
+                break;
         }
-        //Left
-        if (launchBlockReason == LaunchBlockReason.READY) {
-            lightLeft.setPosition(0.5);
-
-        } else if (launchBlockReason == LaunchBlockReason.AUTO_AIM_OFF) {
-            lightLeft.setPosition(0);
-
-        } else if (launchBlockReason == LaunchBlockReason.LAUNCHER_SPINNING_UP) {
-            lightLeft.setPosition(0.377);
-
-        } else if (launchBlockReason == LaunchBlockReason.NO_TARGET_DETECTED) {
-            if (blinkTimer.seconds() >= 0.25) {
-                lightLeft.setPosition(0.277);
-            } else {
-                lightLeft.setPosition(0);
-            }
-        } else {
-            lightLeft.setPosition(0.333);
+        if (ballCount == 0) {
+            lightRight.setPosition(LED_OFF);
+        } else if (ballCount == 1) {
+            lightRight.setPosition(LED_RED);
+        }  else if (ballCount == 2) {
+            lightRight.setPosition(LED_ORANGE);
+        }  else if (ballCount == 3) {
+            lightRight.setPosition(LED_YELLOW);
+        }  else if (ballCount == 4) {
+            lightRight.setPosition(LED_GREEN);
+            intake.setPower(-intakePower);
         }
     }
+
     private void updateTelemetry() {
 
 
@@ -843,6 +998,9 @@ public abstract class MainTeleOpBase extends LinearOpMode {
         telemetry.addData(
                 "Good readings",goodReadings
         );
+        telemetry.addData("Intakecurrent", intake.getCurrent(CurrentUnit.MILLIAMPS));
+        telemetry.addData("Transfer", transfer.getCurrent(CurrentUnit.MILLIAMPS));
+        telemetry.addData("Ballcount", ballCount);
 
         telemetry.update();
     }
