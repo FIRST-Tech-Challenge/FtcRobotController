@@ -10,7 +10,9 @@ public class MainTeleOp extends LinearOpMode {
         Robot robot = new Robot(hardwareMap);
         waitForStart();
         while (opModeIsActive()) {
-            robot.intake.power(1.0, gamepad1.b);
+            robot.intake.power(0.3, gamepad1.b);
+            robot.transfer.power(-0.3, gamepad1.x);
+            robot.outtake.power(0.5, gamepad1.y);
 
             if (gamepad1.aWasPressed())
                 robot.drivetrain.resetIMU();
