@@ -14,6 +14,7 @@ import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.PIDFCoefficients;
 import com.qualcomm.robotcore.hardware.Servo;
+import com.qualcomm.robotcore.util.ElapsedTime;
 
 import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
 import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
@@ -132,6 +133,8 @@ public abstract class MainTeleOpBase extends LinearOpMode {
 
     private Servo feeder;
     private Servo limelightServo;
+    private Servo lightRight;
+    private Servo lightLeft;
 
     private Limelight3A limelight;
     private GoBildaPinpointDriver pinpoint;
@@ -146,7 +149,29 @@ public abstract class MainTeleOpBase extends LinearOpMode {
     private boolean launcherActive = false;
     private boolean intakeActive = false;
     // Launch diagnostics
-    private String launchBlockReason = "AUTO AIM OFF";
+    private enum LaunchBlockReason {
+        READY("READY"),
+        AUTO_AIM_OFF("AUTO AIM OFF"),
+        NO_TARGET_DETECTED("NO TARGET DETECTED"),
+        YAW_NOT_ALIGNED("YAW NOT ALIGNED"),
+        AXIAL_NOT_ALIGNED("AXIAL NOT ALIGNED"),
+        LAUNCHER_SPINNING_UP("LAUNCHER SPINNING UP"),
+        INCORRECT_TARGET("INCORRECT TARGET");
+
+        public final String label;
+
+        LaunchBlockReason(String label) {
+            this.label = label;
+        }
+
+        @Override
+        public String toString() {
+            return label;
+        }
+    }
+
+    // Launch diagnostics
+    private LaunchBlockReason launchBlockReason = LaunchBlockReason.AUTO_AIM_OFF;
 
     private boolean launcherReady;
     private boolean axialAligned;
@@ -188,6 +213,8 @@ public abstract class MainTeleOpBase extends LinearOpMode {
 
     private int goodReadings = 0;
 
+    private ElapsedTime blinkTimer = new ElapsedTime();
+
 
     // =========================================================
     // MAIN OP MODE
@@ -222,6 +249,8 @@ public abstract class MainTeleOpBase extends LinearOpMode {
             drive();
             // Send robot information to the Limelight HUD.
             updateLimelightHUD();
+            //update leds
+            updateLEDS();
             // Display robot information.
             updateTelemetry();
         }
@@ -248,6 +277,9 @@ public abstract class MainTeleOpBase extends LinearOpMode {
 
         feeder = hardwareMap.get(Servo.class, "feeder");
         limelightServo = hardwareMap.get(Servo.class, "limelightservo");
+
+        lightLeft = hardwareMap.get(Servo.class, "lightLeft");
+        lightRight = hardwareMap.get(Servo.class, "lightRight");
 
         limelight = hardwareMap.get(Limelight3A.class, "limelight");
 
@@ -432,7 +464,6 @@ public abstract class MainTeleOpBase extends LinearOpMode {
         yawError = 0;
         axialError = 0;
 
-        launchBlockReason = "AUTO AIM OFF";
 
         axialAligned = false;
         yawAligned = false;
@@ -445,7 +476,7 @@ public abstract class MainTeleOpBase extends LinearOpMode {
         LLResult result = limelight.getLatestResult();
 
         if (result == null) {
-            launchBlockReason = "NO LIMELIGHT RESULT";
+            launchBlockReason = LaunchBlockReason.AUTO_AIM_OFF;
             aimYaw = 0;
             aimAxial = 0;
             return;
@@ -457,21 +488,21 @@ public abstract class MainTeleOpBase extends LinearOpMode {
                 result.getStaleness() < maxStalenessMs;
 
         if (!fresh) {
-            launchBlockReason = "STALE LIMELIGHT DATA";
+            launchBlockReason = LaunchBlockReason.NO_TARGET_DETECTED;
             aimYaw = 0;
             aimAxial = 0;
             return;
         }
 
         if (py == null || py.length < 7) {
-            launchBlockReason = "INVALID PYTHON OUTPUT";
+            launchBlockReason = LaunchBlockReason.NO_TARGET_DETECTED;
             aimYaw = 0;
             aimAxial = 0;
             return;
         }
 
         if (py[0] < 0.5) {
-            launchBlockReason = "NO TARGET DETECTED";
+            launchBlockReason = LaunchBlockReason.NO_TARGET_DETECTED;
             aimYaw = 0;
             aimAxial = 0;
             return;
@@ -484,7 +515,7 @@ public abstract class MainTeleOpBase extends LinearOpMode {
                 cluster >= CLUSTERS.length ||
                 !clusterAllowed(cluster)) {
 
-            launchBlockReason = "INVALID / WRONG ALLIANCE TARGET";
+            launchBlockReason = LaunchBlockReason.INCORRECT_TARGET;
             aimYaw = 0;
             aimAxial = 0;
             return;
@@ -510,7 +541,7 @@ public abstract class MainTeleOpBase extends LinearOpMode {
 
         // Auto aim disabled: still report target information.
         if (gamepad1.right_trigger < 0.5) {
-            launchBlockReason = "AUTO AIM OFF";
+            launchBlockReason = LaunchBlockReason.AUTO_AIM_OFF;
             goodReadings = 0;
             return;
         }
@@ -558,18 +589,18 @@ public abstract class MainTeleOpBase extends LinearOpMode {
 
         // Determine why the robot cannot launch.
         if (!yawAligned) {
-            launchBlockReason = "YAW NOT ALIGNED";
+            launchBlockReason = LaunchBlockReason.YAW_NOT_ALIGNED;
             goodReadings = 0;
 
         } else if (!axialAligned) {
-            launchBlockReason = "DISTANCE NOT ALIGNED";
+            launchBlockReason = LaunchBlockReason.AXIAL_NOT_ALIGNED;
             goodReadings = 0;
 
         } else if (!launcherReady) {
-            launchBlockReason = "LAUNCHER NOT AT SPEED";
+            launchBlockReason = LaunchBlockReason.LAUNCHER_SPINNING_UP;
             goodReadings -= 1;
         } else {
-            launchBlockReason = "READY TO LAUNCH";
+            launchBlockReason = LaunchBlockReason.READY;
             aimLocked = true;
             goodReadings += 1;
         }
@@ -697,7 +728,49 @@ public abstract class MainTeleOpBase extends LinearOpMode {
     // TELEMETRY
     // =========================================================
 
+    private void updateLEDS() {
 
+        /**
+         * goBILDA RGB Indicator Light (3118-0808-0002) PWM / FTC Servo Values:
+         *
+         * Off    : 0.000 (500µs  - < 1100µs turns off)
+         * Red    : 0.277 (1100µs)
+         * Orange : 0.333 (1200µs)
+         * Yellow : 0.388 (1300µs)
+         * Sage   : 0.444 (1400µs)
+         * Green  : 0.500 (1500µs)
+         * Azure  : 0.555 (1600µs)
+         * Blue   : 0.611 (1700µs)
+         * Indigo : 0.666 (1800µs)
+         * Violet : 0.722 (1900µs)
+         * White  : 1.000 (2500µs - > 1900µs turns solid white)
+         */
+
+
+
+        if (blinkTimer.seconds() > 0.5) {
+            blinkTimer.reset();
+        }
+        //Left
+        if (launchBlockReason == LaunchBlockReason.READY) {
+            lightLeft.setPosition(0.5);
+
+        } else if (launchBlockReason == LaunchBlockReason.AUTO_AIM_OFF) {
+            lightLeft.setPosition(0);
+
+        } else if (launchBlockReason == LaunchBlockReason.LAUNCHER_SPINNING_UP) {
+            lightLeft.setPosition(0.377);
+
+        } else if (launchBlockReason == LaunchBlockReason.NO_TARGET_DETECTED) {
+            if (blinkTimer.seconds() >= 0.25) {
+                lightLeft.setPosition(0.277);
+            } else {
+                lightLeft.setPosition(0);
+            }
+        } else {
+            lightLeft.setPosition(0.333);
+        }
+    }
     private void updateTelemetry() {
 
 
