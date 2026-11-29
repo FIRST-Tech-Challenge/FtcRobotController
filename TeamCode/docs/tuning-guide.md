@@ -66,6 +66,7 @@ Test with **Main TeleOp**. Decisions 029, 030.
 | `TURRET_ENABLED` | `false` | `OperatorControls.java`: can the turret move in Main TeleOp? `false` = left stick and X do nothing, and no move at START (decision 050) | Set `true` to turn the turret controls back on | 🔧 |
 | `TRIGGER_HELD` | `0.5` | How far the left trigger must be pressed to EJECT | Rarely changed | ✅ |
 | `AUTO_FIRE_NECTAR` | `true` | A NECTAR on a nectar detector switch opens the launcher trigger by itself (decision 059). `false` = only Y opens it. Does nothing while `Intake.NECTAR_DETECTOR_ENABLED` is `false` (065) | Operator's preference. Turn it off if it fires when it shouldn't | 🔧 |
+| `SLOW_STEP_ENABLED` | `true` | Can the RIGHT BUMPER drop the flywheel to `Launcher.SLOW_STEP_RPM` while held? (decision 074) | Set `false` before a competition so it can't be pressed by accident | 🔧 |
 | `AUTO_FIRE_HOLD_S` | `0.5` | Seconds the trigger stays open after the switch lets go, so it doesn't close on the ball | Intake + Launcher Test: NECTAR gets clipped by the gate? longer. A POLLEN right behind it also gets launched? shorter | 🔧 |
 
 ## Main TeleOp start-up: `opmodes/teleop/MainTeleOp.java`
@@ -195,22 +196,26 @@ Worksheet: `launcher-test.pdf`. Test with **Launcher Test**. Issue #5, decision 
 | `DEFAULT_SPIN_POWER` | `0.70` | Flywheel power (0 to 1). Runs the whole match. 0.70 since 11/23 (set on the robot, after 0.75 and 0.73 earlier that day); 0.83 on 11/15 ("the sweet spot arc" after more testing); 0.70 on 11/14 (shots overshot in the competition matches; was 0.75 on 11/12, 1.0 from 11/8 testing, 0.45 before, decision 041) | Hit-rate test at a few powers; pick the most accurate | 🔧 |
 | `MOTOR_REVERSED` | `true` | Flywheel direction | Launcher Test: balls must go OUT | 🔧 |
 | `ENCODER_TICKS_PER_REV` | `28.0` | Encoder ticks per turn of the flywheel motor's shaft, to show the speed in RPM. Depends on the motor: 6000 RPM = 28.0, 1620 RPM = 103.8, 1150 RPM = 145.1, 435 RPM = 384.5 | Read the RPM on the motor's label. Check: at 100% power "Launcher Speed" should be a bit under the label's RPM | ✅ 5203-2402-0001 = 6000 RPM, 1:1 (11/23) |
-| `READY_RPM` | `3040.0` | The flywheel counts as READY at this speed (RPM). About 95% of `TARGET_RPM`: change them together. Was a 2000 placeholder until 11/26 (and `READY_VELOCITY_THRESHOLD`, 1000 ticks/s, until 11/23) | 95% of `TARGET_RPM` | ✅ 11/26 |
+| `READY_RPM` | `2755.0` | The flywheel counts as READY at this speed (RPM). About 95% of `TARGET_RPM`: change them together. 2755 since 11/29 (95% of 2900); 3040 on 11/26; a 2000 placeholder before (and `READY_VELOCITY_THRESHOLD`, 1000 ticks/s, until 11/23) | 95% of `TARGET_RPM` | ✅ 11/29 |
 | `TRIGGER_REST_POSITION` | `0.0` | Trigger gate position that **blocks** the balls (0 to 1) | Launcher Test, left bumper | 🔧 |
 | `TRIGGER_FIRE_POSITION` | `1.0` | Trigger gate position that **lets balls through** | Launcher Test, left bumper | 🔧 |
 
-**Steady speed (velocity control, PIDF), decision 071. ON since 11/26.** With fixed power (decision 032) the flywheel spins slower on a tired battery and right after each ball. With `USE_VELOCITY_CONTROL = true` the hub holds `TARGET_RPM` instead, and `DEFAULT_SPIN_POWER` is only used if it's switched off. Tuned 11/26 in Launcher Test with 4 balls per test: the lowest speed was 2914 on fixed power (70%), 3130 with these gains. Landings judged by eye: **hit-rate test on the field Sunday 11/29**.
+**Steady speed (velocity control, PIDF), decision 071. ON since 11/26.** With fixed power (decision 032) the flywheel spins slower on a tired battery and right after each ball. With `USE_VELOCITY_CONTROL = true` the hub holds `TARGET_RPM` instead, and `DEFAULT_SPIN_POWER` is only used if it's switched off. Tuned 11/26 in Launcher Test with 4 balls per test: the lowest speed was 2914 on fixed power (70%), 3130 with the 11/26 gains (P 20, F 15.5). **11/29: the team set P 15, I 4, D 2, F 2 with a 2900 RPM target** for Main TeleOp. With F that small, I does most of the holding, so after a big change (spin-up, the slow step) the speed may overshoot before it settles: watch the **Speed graph**.
 
 ⚠️ **The encoder must count the right way.** POWER mode, spinning so balls go out: "Launcher Speed" (Subsystem Telemetry) must be **positive**. Negative = swap the A and B wires on the encoder cable (11/26). A backwards encoder makes P push the speed **above** the target.
 
 | Setting | Now | What it does | How to find it | Status |
 |---|---|---|---|---|
 | `USE_VELOCITY_CONTROL` | `true` | `false` = fixed power (`DEFAULT_SPIN_POWER`). `true` = hold `TARGET_RPM` with the gains below (Main TeleOp and Shoot Auton). Set `false` if the flywheel encoder stops working | | ✅ 11/26 |
-| `TARGET_RPM` | `3200.0` | The speed the hub holds (RPM). Change `READY_RPM` with it (95%) | Step 1: about what 70% power gave (3171–3214). Then a hit-rate test. Shots short with the speed steady? Raise it (3300 needs F about 16) | 🔧 by eye 11/26; field test 11/29 |
-| `VELOCITY_F` | `15.5` | Feedforward: the power for the target speed. Does most of the work | Step 2: "F estimate" said 15.3; 15.5 held 3200 alone (P = 0) | ✅ 11/26 |
-| `VELOCITY_P` | `20.0` | Pushes harder the further the speed is below the target: brings it back after a shot | Step 3: lowest speed over 4 balls: P 0 → 3000, 10 → 3100, 20 → 3130, 30 → about the same | ✅ 11/26 |
-| `VELOCITY_I` | `0.0` | Fixes a small error that never goes away. Not needed | Step 3 | ✅ 11/26 |
-| `VELOCITY_D` | `0.0` | Damps wobble. Not needed | Step 3 | ✅ 11/26 |
+| `TARGET_RPM` | `2900.0` | The speed the hub holds (RPM). Change `READY_RPM` with it (95%) | Hit-rate test. 2900 since 11/29 (with the 11/29 gains); 3200 on 11/26 (about what 70% power gave) | 🔧 11/29 |
+| `VELOCITY_F` | `2.0` | Feedforward: the power for the target speed | 11/29: set by the team. Was 15.5 on 11/26 ("F estimate" said 15.3; 15.5 held 3200 alone) | 🔧 11/29 |
+| `VELOCITY_P` | `15.0` | Pushes harder the further the speed is below the target: brings it back after a shot | 11/29: set by the team. Was 20 on 11/26 (lowest speed over 4 balls: P 0 → 3000, 10 → 3100, 20 → 3130) | 🔧 11/29 |
+| `VELOCITY_I` | `4.0` | Fixes an error that stays. With a small F it does most of the holding; too much = the speed overshoots and swings | 11/29: set by the team (was 0) | 🔧 11/29 |
+| `VELOCITY_D` | `2.0` | Damps wobble | 11/29: set by the team (was 0) | 🔧 11/29 |
+| `SLOW_STEP_RPM` | `500.0` | SLOW STEP: the speed held while the button is held (Main TeleOp: gamepad 2 right bumper; Launcher Test: press the right stick), then back to normal. Slowing this fast = the hub pushes the motor backwards (hard braking); `stop()` only coasts (decision 074) | Pick the step you want to watch on the Speed graph | 🔧 11/29 |
+| `GRAPH_SAMPLES` | `30` | Bars on the Speed graph line | Line wraps on the Driver Station? fewer | 🔧 11/29 |
+| `GRAPH_SAMPLE_S` | `0.1` | Seconds per bar (30 × 0.1 = the last 3 s) | Longer history: bigger | 🔧 11/29 |
+| `GRAPH_MIN_SPAN_RPM` | `300.0` | The graph is at least this many RPM tall, so the ±40 RPM jitter doesn't look like big jumps | | 🔧 11/29 |
 
 The speed reading jumps about ±40 RPM at rest. That's the encoder (only 28 ticks per turn), not P bouncing: it was the same at P 20 and 30.
 
@@ -282,6 +287,7 @@ Test with **Camera Test** / **Red/Blue Camera Test**. Issue #7 (the other mentor
 | Setting | File | Now | What it does | Status |
 |---|---|---|---|---|
 | `LOW_BATTERY_VOLTS` | `subsystems/Power.java` | `11.5` | Below this, telemetry says the battery is LOW | ✅ |
+| `READ_INTERVAL_S` | `subsystems/Power.java` | `0.5` | Battery voltage and hub currents are read at most this often (each reading slows the loop) | ✅ |
 | `REST_POSITION`, `POSITION_A`, `POSITION_B`, `SWITCH_SECONDS` | `subsystems/FlowerFlipper.java` | `0.5`, `0.4`, `0.6`, `0.15` | Flower flipper shake (on hold: may not be on the build) | 🔧 |
 
 **Not settings:** the hardware **config names** (`..._NAME = "..."`) must match the Driver Station config. Change them only

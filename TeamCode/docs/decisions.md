@@ -708,3 +708,10 @@ Issue: #4
 Context: Decision 072 made the lights purple while shooting. The team also wants to see when balls are being pushed OUT (the operator holds the left trigger: water wheel DOWN + intake OUT, decision 067). GREEN meant "the turret is turning to its rest spot", but the turret is off (decision 050), so green never shows.
 Decision: New `MainTeleOp.EJECTING_COLOR = Light.Color.GREEN`. Both lights are green while `OperatorControls.isEjecting()` is true: the left trigger is held (or the B direction toggle is set to OUT, which is switched off for now). Shooting purple (072) wins if both happen at once. It shares green with `TURRET_MOVING_COLOR`; if the turret comes back, one of the two gets a new color.
 Who: Mentor (11/26)
+
+## 074 – Operator SLOW STEP button for the flywheel  (2026-11-29)
+Status: Accepted (a tuning tool; can be switched off)
+Issue: #5
+Context: To tune the flywheel's speed control the team wants to see how it reacts to a sudden change: drop the speed, then go back. `stop()` (B in Launcher Test) only cuts the power, so the flywheel coasts down slowly; that isn't a step.
+Decision: Holding the operator's RIGHT BUMPER (gamepad 2) in Main TeleOp makes the flywheel hold `Launcher.SLOW_STEP_RPM` (500); letting go = back to its normal speed (`spinUp()`). In Launcher Test the same step is on gamepad 1's right stick button (VELOCITY mode). The new speed graph (`Launcher.addSpeedGraph()`) shows the result. Slowing down that fast makes the hub push the motor backwards (hard braking), so use it for tuning, not in every match. `OperatorControls.SLOW_STEP_ENABLED = false` switches it off (e.g. before a competition).
+Who: Mentor (11/29)

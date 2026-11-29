@@ -1,6 +1,7 @@
 package org.firstinspires.ftc.teamcode.opmodes.teleop;
 
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
+import com.qualcomm.robotcore.util.ElapsedTime;
 
 import org.firstinspires.ftc.teamcode.Alliance;
 import org.firstinspires.ftc.teamcode.Robot;
@@ -30,6 +31,10 @@ import org.firstinspires.ftc.teamcode.subsystems.Power;
  * turns to its rest spot, the home magnet (if it is homed). The lights turn GREEN while the turret is homed and turning there.
  * Camera (only if CAMERA_ENABLED), Light and Power are created here, not in Robot.java, until they're configured on every robot
  * (see code-structure.md).
+ *
+ * Loop speed (11/29): fast reads are on (Power.useFastReads(): all encoder and switch readings of a hub in one go), so
+ * the robot reacts to buttons sooner. "Loop time" on the screen shows how long one loop takes (lower = quicker reactions).
+ * The launcher's "Speed graph" shows the flywheel speed over the last 3 seconds.
  */
 public abstract class MainTeleOp extends LinearOpMode {
 
@@ -75,11 +80,16 @@ public abstract class MainTeleOp extends LinearOpMode {
         // It was FLOAT (decision 023). To go back to coasting, change true to false.
         robot.drivetrain.setBrakeOnStop(true);
 
+        // Fast reads: every loop below MUST start with power.clearReadCache(), or encoders and switches look frozen
+        power.useFastReads();
+        ElapsedTime loopTimer = new ElapsedTime();
+
         // ---------- INIT ----------
         leftLight.setColor(allianceColor(alliance));
         rightLight.setColor(allianceColor(alliance));
 
         while (opModeInInit()) {
+            power.clearReadCache();
             robot.turret.update(); // homes the turret if it passes the magnet; never moves it during INIT
             telemetry.addData("ALLIANCE", "%s  (lights are %s)", alliance, allianceColor(alliance));
             telemetry.addLine("Wrong color? Stop and pick the other Main TeleOp.");
@@ -97,6 +107,7 @@ public abstract class MainTeleOp extends LinearOpMode {
             }
             leftLight.off();
             rightLight.off();
+            power.useNormalReads();
             return;
         }
 
@@ -110,7 +121,12 @@ public abstract class MainTeleOp extends LinearOpMode {
             robot.turret.goToRestAngle();
         }
 
+        loopTimer.reset();
         while (opModeIsActive()) {
+            power.clearReadCache();   // fresh encoder + switch readings for this loop (fast reads)
+            double loopMs = loopTimer.milliseconds();
+            loopTimer.reset();
+
             // Driving always goes through DriverControls, so every TeleOp drives the same way.
             DriverControls.DriveSpeed speed = driver.drive(robot.drivetrain, gamepad1);
             // Mechanisms always go through OperatorControls (gamepad 2).
@@ -149,6 +165,8 @@ public abstract class MainTeleOp extends LinearOpMode {
             robot.drivetrain.addMatchTelemetry(telemetry);
             robot.intake.addMatchTelemetry(telemetry);
             robot.launcher.addMatchTelemetry(telemetry);
+            robot.launcher.addSpeedGraph(telemetry);
+            telemetry.addData("Loop time", "%.0f ms", loopMs);
             if (OperatorControls.TURRET_ENABLED) {
                 robot.turret.addTelemetry(telemetry);   // only while the turret is used (decision 050)
             }
@@ -167,6 +185,7 @@ public abstract class MainTeleOp extends LinearOpMode {
         }
         leftLight.off();
         rightLight.off();
+        power.useNormalReads();
     }
 
     /** The light color for an alliance: the OpMode decides what colors mean (decision 018). */

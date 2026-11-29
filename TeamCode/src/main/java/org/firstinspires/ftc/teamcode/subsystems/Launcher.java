@@ -5,6 +5,7 @@ import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.DcMotorSimple;
 import com.qualcomm.robotcore.hardware.HardwareMap;
 import com.qualcomm.robotcore.hardware.Servo;
+import com.qualcomm.robotcore.util.ElapsedTime;
 
 import org.firstinspires.ftc.robotcore.external.Telemetry;
 import org.firstinspires.ftc.robotcore.external.navigation.CurrentUnit;
@@ -61,7 +62,8 @@ public class Launcher {
 
     // The flywheel counts as READY once it spins at least this fast (RPM). About 95% of TARGET_RPM.
     // Note 11/26: 3040 = 95% of 3200. Was a 2000 placeholder. Change it together with TARGET_RPM.
-    public static final double READY_RPM = 3040.0;
+    // Note 11/29: 2755 = 95% of 2900 (the new target).
+    public static final double READY_RPM = 2755.0;
 
     // Steady speed (decision 071). Tuned in "Launcher Test" VELOCITY mode (tuning guide, Launcher section).
     // false = back to fixed power (DEFAULT_SPIN_POWER), e.g. if the flywheel encoder stops working.
@@ -70,17 +72,32 @@ public class Launcher {
     public static final boolean USE_VELOCITY_CONTROL = true;
     // The speed the hub holds (RPM). Note 11/26: 3200 = about what 70% power gave (3171-3214).
     // Landings looked consistent by eye; TODO(#5): hit-rate test on the field (Sunday 11/29).
-    // Shots short with the speed steady? Raise this (e.g. 3300, with F about 16) and READY_RPM with it.
-    public static final double TARGET_RPM = 3200.0;
-    // The hub's PIDF gains for speed. F does most of the work, P brings the speed back after a shot,
-    // I and D stay 0 for our flywheel.
-    // Note 11/26: F 15.5 holds 3200 alone (Launcher Test's "F estimate" said 15.3; about 16 holds 3300).
-    // P: 0 -> lowest 3000 during 4 balls, 10 -> 3100, 20 -> 3130, 30 -> about the same, so 20.
-    // (Fixed power 70% dropped to 2914.) The speed reading jumps about 40 RPM at rest: encoder noise, not P.
-    public static final double VELOCITY_P = 20.0;
-    public static final double VELOCITY_I = 0.0;
-    public static final double VELOCITY_D = 0.0;
-    public static final double VELOCITY_F = 15.5;
+    // Shots short with the speed steady? Raise this and READY_RPM with it.
+    // Note 11/29: 2900 with the new gains below (was 3200).
+    public static final double TARGET_RPM = 2900.0;
+    // The hub's PIDF gains for speed. F = the power needed for the speed, P brings the speed back after a shot,
+    // I fixes an error that stays, D damps wobble.
+    // Note 11/29: set by the team to P 15, I 4, D 2, F 2, for about 2900 RPM in Main TeleOp.
+    //   With F this small, I does most of the holding: after a big change (spin-up, the slow step) the speed may
+    //   overshoot the target before it settles. Watch the speed graph.
+    // Note 11/26 (old gains): F 15.5 alone held 3200; P 20 (lowest 3130 during 4 balls), I 0, D 0.
+    public static final double VELOCITY_P = 15.0;
+    public static final double VELOCITY_I = 4.0;
+    public static final double VELOCITY_D = 2.0;
+    public static final double VELOCITY_F = 2.0;
+
+    // SLOW STEP (11/29): while the operator holds the button (Main TeleOp: gamepad 2 RIGHT BUMPER; Launcher Test:
+    // press the RIGHT STICK on gamepad 1), the flywheel holds this speed instead; let go = back to its normal speed.
+    // A step down and back up, to see how the speed control reacts. Careful: to slow down this fast the hub pushes
+    // the motor BACKWARDS (hard braking), unlike stop(), which only cuts the power and lets it coast.
+    public static final double SLOW_STEP_RPM = 500.0;
+
+    // Speed graph on the Driver Station (addSpeedGraph): one bar per GRAPH_SAMPLE_S, GRAPH_SAMPLES bars,
+    // so the line shows the last GRAPH_SAMPLES x GRAPH_SAMPLE_S seconds (30 x 0.1 = 3 s). Newest bar on the right.
+    public static final int GRAPH_SAMPLES = 30;
+    public static final double GRAPH_SAMPLE_S = 0.1;
+    // The graph is at least this many RPM tall, so the small speed jitter (about 40 RPM) doesn't look like big jumps.
+    public static final double GRAPH_MIN_SPAN_RPM = 300.0;
 
     private final DcMotorEx launcherMotor;
     private final Servo launcherTriggerServo;  // null if not in the Driver Station config
@@ -88,6 +105,15 @@ public class Launcher {
     private double targetPower = 0.0;
     private boolean velocityMode = false;   // true while holding a speed (spinAtRpm)
     private double targetRpm = 0.0;
+    // The motor's run mode, remembered here so we don't ask the hub every loop (each question takes a few ms)
+    private DcMotor.RunMode motorMode = DcMotor.RunMode.RUN_WITHOUT_ENCODER;
+
+    // Speed graph: the last GRAPH_SAMPLES speeds, oldest first once full (a ring: graphNext is where the next one goes)
+    private final double[] graphRpm = new double[GRAPH_SAMPLES];
+    private int graphCount = 0;
+    private int graphNext = 0;
+    private final ElapsedTime graphTimer = new ElapsedTime();
+    private static final char[] GRAPH_BARS = {'▁', '▂', '▃', '▄', '▅', '▆', '▇', '█'};  // low to high
 
     public Launcher(HardwareMap hardwareMap) {
         DcMotorEx motor;
@@ -127,9 +153,7 @@ public class Launcher {
         velocityMode = false;
         targetPower = power;
         if (launcherMotor != null) {
-            if (launcherMotor.getMode() != DcMotor.RunMode.RUN_WITHOUT_ENCODER) {
-                launcherMotor.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
-            }
+            setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
             launcherMotor.setPower(power);
         }
     }
@@ -139,12 +163,23 @@ public class Launcher {
         velocityMode = true;
         targetRpm = rpm;
         if (launcherMotor != null) {
-            if (launcherMotor.getMode() != DcMotor.RunMode.RUN_USING_ENCODER) {
-                launcherMotor.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
-            }
+            setMode(DcMotor.RunMode.RUN_USING_ENCODER);
             // The hub works in ticks per second: RPM / 60 seconds x ticks per turn
             launcherMotor.setVelocity(rpm / 60.0 * ENCODER_TICKS_PER_REV);
         }
+    }
+
+    /** Change the motor's run mode, only if it isn't in that mode already (by what we remember: no hub reading). */
+    private void setMode(DcMotor.RunMode mode) {
+        if (motorMode != mode) {
+            launcherMotor.setMode(mode);
+            motorMode = mode;
+        }
+    }
+
+    /** The speed being held (RPM), 0 if running on plain power (not holding a speed). */
+    public double getTargetRpm() {
+        return velocityMode ? targetRpm : 0.0;
     }
 
     /** Set launcher motor power directly. */
@@ -236,7 +271,7 @@ public class Launcher {
     public void addTelemetry(Telemetry telemetry) {
         addMatchTelemetry(telemetry);
         if (launcherMotor != null
-                && (velocityMode ? targetRpm > 0 : Math.abs(getPower()) > 0.2) && getRpm() == 0.0) {
+                && (velocityMode ? targetRpm > 0 : Math.abs(targetPower) > 0.2) && getRpm() == 0.0) {
             // Powered but EXACTLY 0: the hub isn't getting encoder pulses. The speed can't be measured.
             telemetry.addLine("  ⚠️ Speed 0 while powered: check the flywheel ENCODER cable (same port number as the motor)");
         }
@@ -245,13 +280,15 @@ public class Launcher {
     /** The short version for Main TeleOp's match screen: status, speed, current, trigger. */
     public void addMatchTelemetry(Telemetry telemetry) {
         if (launcherMotor != null) {
-            boolean spinning = velocityMode ? targetRpm != 0 : getPower() != 0;
-            telemetry.addData("Launcher Status", isReady() ? "READY" : (spinning ? "SPINNING UP (not ready)" : "STOPPED"));
+            double rpm = getRpm();   // read once, used 3 times
+            boolean ready = Math.abs(rpm) >= READY_RPM;
+            boolean spinning = velocityMode ? targetRpm != 0 : targetPower != 0;
+            telemetry.addData("Launcher Status", ready ? "READY" : (spinning ? "SPINNING UP (not ready)" : "STOPPED"));
             if (velocityMode) {
-                telemetry.addData("Launcher Speed", "%.0f RPM (holding %.0f)", getRpm(), targetRpm);
+                telemetry.addData("Launcher Speed", "%.0f RPM (holding %.0f)", rpm, targetRpm);
             } else {
-                telemetry.addData("Launcher Power", "%.2f", getPower());
-                telemetry.addData("Launcher Speed", "%.0f RPM", getRpm());
+                telemetry.addData("Launcher Power", "%.2f", targetPower);
+                telemetry.addData("Launcher Speed", "%.0f RPM", rpm);
             }
             telemetry.addData("Launcher Current", "%.2f A", getCurrentAmps());
         } else {
@@ -262,5 +299,47 @@ public class Launcher {
         } else {
             telemetry.addData("Launcher trigger", "OFFLINE ('%s' not in DS config)", TRIGGER_SERVO_NAME);
         }
+    }
+
+    /**
+     * A live graph of the flywheel speed on the Driver Station: one line of bars, the newest on the RIGHT, covering the
+     * last GRAPH_SAMPLES x GRAPH_SAMPLE_S seconds. Taller bar = faster. Call it every loop (it adds a bar every
+     * GRAPH_SAMPLE_S). The graph stretches to fit the speeds on it (at least GRAPH_MIN_SPAN_RPM tall), and the line
+     * under it says what the top and bottom of the bars mean.
+     */
+    public void addSpeedGraph(Telemetry telemetry) {
+        if (launcherMotor == null) {
+            return;
+        }
+        if (graphCount == 0 || graphTimer.seconds() >= GRAPH_SAMPLE_S) {
+            graphTimer.reset();
+            graphRpm[graphNext] = Math.abs(getRpm());
+            graphNext = (graphNext + 1) % GRAPH_SAMPLES;
+            graphCount = Math.min(graphCount + 1, GRAPH_SAMPLES);
+        }
+
+        // Lowest and highest speed on the graph
+        int oldest = (graphNext - graphCount + GRAPH_SAMPLES) % GRAPH_SAMPLES;
+        double low = Double.MAX_VALUE;
+        double high = 0.0;
+        for (int i = 0; i < graphCount; i++) {
+            double rpm = graphRpm[(oldest + i) % GRAPH_SAMPLES];
+            low = Math.min(low, rpm);
+            high = Math.max(high, rpm);
+        }
+        // The top is the fastest speed (or the target, if higher), the bottom at least GRAPH_MIN_SPAN_RPM below it
+        double top = Math.max(high, getTargetRpm());
+        double bottom = Math.max(0.0, Math.min(low, top - GRAPH_MIN_SPAN_RPM));
+        double span = Math.max(1.0, top - bottom);
+
+        StringBuilder bars = new StringBuilder();
+        for (int i = 0; i < graphCount; i++) {
+            double rpm = graphRpm[(oldest + i) % GRAPH_SAMPLES];
+            int level = (int) Math.round((rpm - bottom) / span * (GRAPH_BARS.length - 1));
+            bars.append(GRAPH_BARS[Math.max(0, Math.min(GRAPH_BARS.length - 1, level))]);
+        }
+        telemetry.addData("Speed graph", bars.toString());
+        telemetry.addData("  graph", "top %.0f, bottom %.0f RPM | last %.1f s: low %.0f, high %.0f",
+                top, bottom, graphCount * GRAPH_SAMPLE_S, low, high);
     }
 }
