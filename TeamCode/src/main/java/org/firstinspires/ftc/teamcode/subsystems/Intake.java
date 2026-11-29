@@ -13,6 +13,7 @@ public class Intake {
             intakeMotor.setPower(Math.max(-1.0, Math.min(1.0, power)));
         } else {
             intakeMotor.setPower(0);
+
         }
     }
 }
