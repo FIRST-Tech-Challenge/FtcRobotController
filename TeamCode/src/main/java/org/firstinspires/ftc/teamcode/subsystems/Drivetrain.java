@@ -15,6 +15,12 @@ public class Drivetrain {
 
     private IMU imu;
 
+    /**
+     *
+     * @param hardwareMap - Parameter of hardware map to pass into
+     */
+
+    // Constructor
     public Drivetrain(HardwareMap hardwareMap) {
         frontLeftDrive = hardwareMap.get(DcMotor.class, "FrontLeftDrive");
         frontRightDrive = hardwareMap.get(DcMotor.class, "FrontRightDrive");
@@ -33,6 +39,13 @@ public class Drivetrain {
         imu.initialize(new IMU.Parameters(orientationOnRobot));
     }
 
+    // Sample code
+
+    /**
+     * @param forward - left joystick vertical for driving forward or backward
+     * @param right - left joystick horizontal for strafing
+     * @param rotate - right joystick horizontal for turning
+     */
     public void driveFieldRelative(double forward, double right, double rotate) {
         // First, convert direction being asked to drive to polar coordinates
         // Angle of joystick relative to field
@@ -81,6 +94,7 @@ public class Drivetrain {
         backLeftDrive.setPower(maxSpeed * (backLeftPower / maxPower));
         backRightDrive.setPower(maxSpeed * (backRightPower / maxPower));
     }
+    // method to reset IMU
     public void resetIMU() {
         imu.resetYaw();
     }
