@@ -75,10 +75,10 @@ public class Drivetrain {
         Xmov2 = (spot.x * Math.cos(Math.toRadians(theta)) - (spot.y * Math.sin(Math.toRadians(theta))));
         Ymov2 = (spot.x * Math.sin(Math.toRadians(theta)) + (spot.y * Math.cos(Math.toRadians(theta))));
 
-        double leftFrontPower = Ymov2 + Xmov2 + spot.theta;
-        double rightFrontPower = Ymov2 - Xmov2 - spot.theta;
-        double leftBackPower = Ymov2 - Xmov2 + spot.theta;
-        double rightBackPower = Ymov2 + Xmov2 - spot.theta;
+        double leftFrontPower = Xmov2 + Ymov2;
+        double rightFrontPower = Xmov2 - Ymov2;
+        double leftBackPower = Xmov2 - Ymov2;
+        double rightBackPower = Xmov2 + Ymov2;
 
 
         double max = Math.max(Math.abs(leftFrontPower), Math.abs(rightFrontPower));

@@ -147,7 +147,8 @@ public class Pathfinder {
     {
         setTargetPos(targets.get(count));
 
-        if(!checkTarPos()){
+        if(!checkTarPos())
+        {
             isRunning = true;
         }
         else if (targets.get(count).eventType != "")

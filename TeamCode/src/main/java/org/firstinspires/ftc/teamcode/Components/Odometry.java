@@ -74,11 +74,9 @@ public class Odometry {
 
     // Constructor (You should know that)
     public Odometry(HardwareMap hwMap){
-        odoRight = hwMap.get(DcMotorEx.class, "bottomLeftMotor");
-        odoLeft = hwMap.get(DcMotorEx.class, "bottomRightMotor");
-        odoBack = hwMap.get(DcMotorEx.class, "odo");
-
-        odoBack.setDirection(DcMotorSimple.Direction.REVERSE);
+        odoRight = hwMap.get(DcMotorEx.class, "topRightMotor");
+        odoLeft = hwMap.get(DcMotorEx.class, "bottomLeftMotor");
+        odoBack = hwMap.get(DcMotorEx.class, "bottomRightMotor");
 
         resetEncoders();
 
