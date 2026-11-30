@@ -65,172 +65,172 @@ For support, contact tech@gobilda.com
 
 public class PinpointOdometryTester extends LinearOpMode {
 
-    GoBildaPinpointDriver odo; // Declare OpMode member for the Odometry Computer
+	GoBildaPinpointDriver odo; // Declare OpMode member for the Odometry Computer
 
-    double oldTime = 0;
+	double oldTime = 0;
 
-    public enum STARTING_POSITION {
-        OBSERVATION_WITH_SPECIMEN,
-        BASKET_WITH_SPECIMEN,
-        BASKET_WITHOUT_SPECIMEN
-    }
-    
-    //change the starting position here
-    STARTING_POSITION startingPosition = STARTING_POSITION.BASKET_WITHOUT_SPECIMEN;
+	public enum STARTING_POSITION {
+		OBSERVATION_WITH_SPECIMEN,
+		BASKET_WITH_SPECIMEN,
+		BASKET_WITHOUT_SPECIMEN
+	}
+	
+	//change the starting position here
+	STARTING_POSITION startingPosition = STARTING_POSITION.BASKET_WITHOUT_SPECIMEN;
 
-    
+	
 
-    @Override
-    public void runOpMode() {
+	@Override
+	public void runOpMode() {
 
-        // Initialize the hardware variables. Note that the strings used here must correspond
-        // to the names assigned during the robot configuration step on the DS or RC devices.
+		// Initialize the hardware variables. Note that the strings used here must correspond
+		// to the names assigned during the robot configuration step on the DS or RC devices.
 
-        odo = hardwareMap.get(GoBildaPinpointDriver.class,"odo");
-        
-        /*
-        Set the odometry pod positions relative to the point that the odometry computer tracks around.
-        The X pod offset refers to how far sideways from the tracking point the
-        X (forward) odometry pod is. Left of the center is a positive number,
-        right of center is a negative number. the Y pod offset refers to how far forwards from
-        the tracking point the Y (strafe) odometry pod is. forward of center is a positive number,
-        backwards is a negative number.
-         */
-        odo.setOffsets(-78, -135, DistanceUnit.MM); //these are tuned for 3110-0002-0001 Product Insight #1
+		odo = hardwareMap.get(GoBildaPinpointDriver.class,"odo");
+		
+		/*
+		Set the odometry pod positions relative to the point that the odometry computer tracks around.
+		The X pod offset refers to how far sideways from the tracking point the
+		X (forward) odometry pod is. Left of the center is a positive number,
+		right of center is a negative number. the Y pod offset refers to how far forwards from
+		the tracking point the Y (strafe) odometry pod is. forward of center is a positive number,
+		backwards is a negative number.
+		 */
+		odo.setOffsets(134, -75, DistanceUnit.MM); //these are tuned for 3110-0002-0001 Product Insight #1
 
-        /*
-        Set the kind of pods used by your robot. If you're using goBILDA odometry pods, select either
-        the goBILDA_SWINGARM_POD, or the goBILDA_4_BAR_POD.
-        If you're using another kind of odometry pod, uncomment setEncoderResolution and input the
-        number of ticks per mm of your odometry pod.
-         */
-        odo.setEncoderResolution(GoBildaPinpointDriver.GoBildaOdometryPods.goBILDA_4_BAR_POD);
-        //odo.setEncoderResolution(13.26291192);
-
-
-        /*
-        Set the direction that each of the two odometry pods count. The X (forward) pod should
-        increase when you move the robot forward. And the Y (strafe) pod should increase when
-        you move the robot to the left.
-         */
-        odo.setEncoderDirections(GoBildaPinpointDriver.EncoderDirection.FORWARD, GoBildaPinpointDriver.EncoderDirection.REVERSED);
+		/*
+		Set the kind of pods used by your robot. If you're using goBILDA odometry pods, select either
+		the goBILDA_SWINGARM_POD, or the goBILDA_4_BAR_POD.
+		If you're using another kind of odometry pod, uncomment setEncoderResolution and input the
+		number of ticks per mm of your odometry pod.
+		 */
+		odo.setEncoderResolution(GoBildaPinpointDriver.GoBildaOdometryPods.goBILDA_4_BAR_POD);
+		//odo.setEncoderResolution(13.26291192);
 
 
-        /*
-        Before running the robot, recalibrate the IMU. This needs to happen when the robot is stationary
-        The IMU will automatically calibrate when first powered on, but recalibrating before running
-        the robot is a good idea to ensure that the calibration is "good".
-        resetPosAndIMU will reset the position to 0,0,0 and also recalibrate the IMU.
-        This is recommended before you run your autonomous, as a bad initial calibration can cause
-        an incorrect starting value for x, y, and heading.
-         */
-         //odo.recalibrateIMU();
-        odo.resetPosAndIMU();
-        
-        /* OBSERVATION_WITH_SPECIMEN,
-        BASKET_WITH_SPECIMEN,
-        BASKET_WITHOUT_SPECIMEN
-        */
-        
-        double startx = 0;
-        double starty = -63; //-63 for all
-        double startheading = 90; //90 for all of them
-        String startingPositionName = "none";
-        
-        if (startingPosition == STARTING_POSITION.OBSERVATION_WITH_SPECIMEN){
-            startx = 8.75;
-            startingPositionName = "OBSERVATION_WITH_SPECIMEN";
-        } else if (startingPosition == STARTING_POSITION.BASKET_WITH_SPECIMEN){
-            startx = -8.75;
-            startingPositionName = "BASKET_WITH_SPECIMEN";
-        } else { //(startingPosition == STARTING_POSITION.BASKET_WITHOUT_SPECIMEN)
-            startx = -8.75-23.75; //shift over by 1 tile
-            startingPositionName = "BASKET_WITHOUT_SPECIMEN";
-        }
-       
-        telemetry.addData("Status", "Initialized");
-        //telemetry.addData("X offset", odo.getXOffset());
-        //telemetry.addData("Y offset", odo.getYOffset());
-        telemetry.addData("Initial Position", "(%.3f, %.3f)", startx, starty);
-        telemetry.addData("Starting Position", startingPositionName);
-        telemetry.addData("Device Version Number:", odo.getDeviceVersion());
-        telemetry.addData("Device Scalar", odo.getYawScalar());
-        telemetry.update();
-
-        // Wait for the game to start (driver presses START)
-        waitForStart();
-        resetRuntime();
+		/*
+		Set the direction that each of the two odometry pods count. The X (forward) pod should
+		increase when you move the robot forward. And the Y (strafe) pod should increase when
+		you move the robot to the left.
+		 */
+		odo.setEncoderDirections(GoBildaPinpointDriver.EncoderDirection.REVERSED, GoBildaPinpointDriver.EncoderDirection.FORWARD);
 
 
-        // run until the end of the match (driver presses STOP)
-        while (opModeIsActive()) {
+		/*
+		Before running the robot, recalibrate the IMU. This needs to happen when the robot is stationary
+		The IMU will automatically calibrate when first powered on, but recalibrating before running
+		the robot is a good idea to ensure that the calibration is "good".
+		resetPosAndIMU will reset the position to 0,0,0 and also recalibrate the IMU.
+		This is recommended before you run your autonomous, as a bad initial calibration can cause
+		an incorrect starting value for x, y, and heading.
+		 */
+		 //odo.recalibrateIMU();
+		odo.resetPosAndIMU();
+		
+		/* OBSERVATION_WITH_SPECIMEN,
+		BASKET_WITH_SPECIMEN,
+		BASKET_WITHOUT_SPECIMEN
+		*/
+		//-37.86, -62.77, 90
+		double startx = -37.86;
+		double starty = -62.77; //-63 for all
+		double startheading = 90; //90 for all of them
+		String startingPositionName = "none";
+		
+		if (startingPosition == STARTING_POSITION.OBSERVATION_WITH_SPECIMEN){
+			startx = -37.86;
+			startingPositionName = "OBSERVATION_WITH_SPECIMEN";
+		} else if (startingPosition == STARTING_POSITION.BASKET_WITH_SPECIMEN){
+			startx = -37.86;
+			startingPositionName = "BASKET_WITH_SPECIMEN";
+		} else { //(startingPosition == STARTING_POSITION.BASKET_WITHOUT_SPECIMEN)
+			startx = -37.86; //shift over by 1 tile
+			startingPositionName = "BASKET_WITHOUT_SPECIMEN";
+		}
+	   
+		telemetry.addData("Status", "Initialized");
+		//telemetry.addData("X offset", odo.getXOffset());
+		//telemetry.addData("Y offset", odo.getYOffset());
+		telemetry.addData("Initial Position", "(%.3f, %.3f)", startx, starty);
+		telemetry.addData("Starting Position", startingPositionName);
+		telemetry.addData("Device Version Number:", odo.getDeviceVersion());
+		telemetry.addData("Device Scalar", odo.getYawScalar());
+		telemetry.update();
 
-            /*
-            Request an update from the Pinpoint odometry computer. This checks almost all outputs
-            from the device in a single I2C read.
-             */
-            odo.update();
-
-            /*
-            Optionally, you can update only the heading of the device. This takes less time to read, but will not
-            pull any other data. Only the heading (which you can pull with getHeading() or in getPosition().
-             */
-            //odo.update(GoBildaPinpointDriver.readData.ONLY_UPDATE_HEADING);
-
-
-            if (gamepad1.a){
-                odo.resetPosAndIMU(); //resets the position to 0 and recalibrates the IMU
-            }
-
-            if (gamepad1.b){
-                odo.recalibrateIMU(); //recalibrates the IMU without resetting position
-            }
-
-            /*
-            This code prints the loop frequency of the REV Control Hub. This frequency is effected
-            by I²C reads/writes. So it's good to keep an eye on. This code calculates the amount
-            of time each cycle takes and finds the frequency (number of updates per second) from
-            that cycle time.
-             */
-            double newTime = getRuntime();
-            double loopTime = newTime-oldTime;
-            double frequency = 1/loopTime;
-            oldTime = newTime;
-
-
-            /*
-            gets the current Position (x & y in mm, and heading in degrees) of the robot, and prints it.
-             */
-            Pose2D pos = odo.getPosition();
-            double x = -startx+pos.getX(DistanceUnit.INCH);
-            double y = -starty+pos.getY(DistanceUnit.INCH);
-            double headingD = startheading + pos.getHeading(AngleUnit.DEGREES);
-            if(headingD >180){
-                headingD -= 360;
-            }
-            String data = String.format(Locale.US, "{X: %.3f, Y: %.3f, H: %.3f}", x, y, headingD);
-            telemetry.addData("Position", data);
-
-            /*
-            gets the current Velocity (x & y in mm/sec and heading in degrees/sec) and prints it.
-             */
+		// Wait for the game to start (driver presses START)
+		waitForStart();
+		resetRuntime();
 
 
-            /*
-            Gets the Pinpoint device status. Pinpoint can reflect a few states. But we'll primarily see
-            READY: the device is working as normal
-            CALIBRATING: the device is calibrating and outputs are put on hold
-            NOT_READY: the device is resetting from scratch. This should only happen after a power-cycle
-            FAULT_NO_PODS_DETECTED - the device does not detect any pods plugged in
-            FAULT_X_POD_NOT_DETECTED - The device does not detect an X pod plugged in
-            FAULT_Y_POD_NOT_DETECTED - The device does not detect a Y pod plugged in
-            */
-            telemetry.addData("Status", odo.getDeviceStatus());
+		// run until the end of the match (driver presses STOP)
+		while (opModeIsActive()) {
 
-            telemetry.addData("Pinpoint Frequency", odo.getFrequency()); //prints/gets the current refresh rate of the Pinpoint
+			/*
+			Request an update from the Pinpoint odometry computer. This checks almost all outputs
+			from the device in a single I2C read.
+			 */
+			odo.update();
 
-            telemetry.addData("REV Hub Frequency: ", frequency); //prints the control system refresh rate
-            telemetry.update();
+			/*
+			Optionally, you can update only the heading of the device. This takes less time to read, but will not
+			pull any other data. Only the heading (which you can pull with getHeading() or in getPosition().
+			 */
+			//odo.update(GoBildaPinpointDriver.readData.ONLY_UPDATE_HEADING);
 
-        }
-    }}
+
+			if (gamepad1.a){
+				odo.resetPosAndIMU(); //resets the position to 0 and recalibrates the IMU
+			}
+
+			if (gamepad1.b){
+				odo.recalibrateIMU(); //recalibrates the IMU without resetting position
+			}
+
+			/*
+			This code prints the loop frequency of the REV Control Hub. This frequency is effected
+			by I²C reads/writes. So it's good to keep an eye on. This code calculates the amount
+			of time each cycle takes and finds the frequency (number of updates per second) from
+			that cycle time.
+			 */
+			double newTime = getRuntime();
+			double loopTime = newTime-oldTime;
+			double frequency = 1/loopTime;
+			oldTime = newTime;
+
+
+			/*
+			gets the current Position (x & y in mm, and heading in degrees) of the robot, and prints it.
+			 */
+			Pose2D pos = odo.getPosition();
+			double x = startx-pos.getY(DistanceUnit.INCH);
+			double y = starty+pos.getX(DistanceUnit.INCH);
+			double headingD = startheading + pos.getHeading(AngleUnit.DEGREES);
+			if(headingD >180){
+				headingD -= 360;
+			}
+			String data = String.format(Locale.US, "{X: %.3f, Y: %.3f, H: %.3f}", x, y, headingD);
+			telemetry.addData("Position", data);
+
+			/*
+			gets the current Velocity (x & y in mm/sec and heading in degrees/sec) and prints it.
+			 */
+
+
+			/*
+			Gets the Pinpoint device status. Pinpoint can reflect a few states. But we'll primarily see
+			READY: the device is working as normal
+			CALIBRATING: the device is calibrating and outputs are put on hold
+			NOT_READY: the device is resetting from scratch. This should only happen after a power-cycle
+			FAULT_NO_PODS_DETECTED - the device does not detect any pods plugged in
+			FAULT_X_POD_NOT_DETECTED - The device does not detect an X pod plugged in
+			FAULT_Y_POD_NOT_DETECTED - The device does not detect a Y pod plugged in
+			*/
+			telemetry.addData("Status", odo.getDeviceStatus());
+
+			telemetry.addData("Pinpoint Frequency", odo.getFrequency()); //prints/gets the current refresh rate of the Pinpoint
+
+			telemetry.addData("REV Hub Frequency: ", frequency); //prints the control system refresh rate
+			telemetry.update();
+
+		}
+	}}

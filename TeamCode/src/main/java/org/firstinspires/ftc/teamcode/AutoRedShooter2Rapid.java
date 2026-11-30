@@ -6,10 +6,7 @@ import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import org.firstinspires.ftc.teamcode.RoRobot.DriveParameters;
-import com.qualcomm.robotcore.eventloop.opmode.Disabled;
 
-
-@Disabled
 @Autonomous(name = "Red Shooter 2 Rapid", group = "auto")
 public class AutoRedShooter2Rapid extends LinearOpMode {
  public RoRobot robot = new RoRobot();

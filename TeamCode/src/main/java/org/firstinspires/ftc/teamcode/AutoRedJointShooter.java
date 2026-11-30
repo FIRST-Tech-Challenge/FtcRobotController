@@ -6,9 +6,6 @@ import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import org.firstinspires.ftc.teamcode.RoRobot.DriveParameters;
-import com.qualcomm.robotcore.eventloop.opmode.Disabled;
-
-@Disabled
 
 @Autonomous(name = "Red Joint Shooter", group = "auto")
 public class AutoRedJointShooter extends LinearOpMode {

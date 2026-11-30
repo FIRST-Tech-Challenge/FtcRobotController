@@ -17,35 +17,35 @@ import com.qualcomm.robotcore.hardware.IMU;
 
 public class AprilTag2 extends LinearOpMode {
 
-    private Limelight3A limelight;
+	private Limelight3A limelight;
 
-    @Override
-    public void runOpMode() throws InterruptedException
-    {
-        limelight = hardwareMap.get(Limelight3A.class, "limelight");
-        
+	@Override
+	public void runOpMode() throws InterruptedException
+	{
+		limelight = hardwareMap.get(Limelight3A.class, "limelight");
+		
 
-        telemetry.setMsTransmissionInterval(11);
+		telemetry.setMsTransmissionInterval(11);
 
-        limelight.pipelineSwitch(0);
+		limelight.pipelineSwitch(0);
 
-        /*
-         * Starts polling for data.
-         */
-        waitForStart();
+		/*
+		 * Starts polling for data.
+		 */
+		waitForStart();
 
-        limelight.start();
+		limelight.start();
 
-        while (opModeIsActive()) {
-            LLResult result = limelight.getLatestResult();
-            if (result != null) {
-                if (result.isValid()) {
-                    Pose3D botpose = result.getBotpose();
-                    telemetry.addData("tx", result.getTx());
-                    telemetry.addData("ty", result.getTy());
-                    telemetry.addData("Botpose", botpose.toString());
-                }
-            }
-        }
-    }
+		while (opModeIsActive()) {
+			LLResult result = limelight.getLatestResult();
+			if (result != null) {
+				if (result.isValid()) {
+					Pose3D botpose = result.getBotpose();
+					telemetry.addData("tx", result.getTx());
+					telemetry.addData("ty", result.getTy());
+					telemetry.addData("Botpose", botpose.toString());
+				}
+			}
+		}
+	}
 }

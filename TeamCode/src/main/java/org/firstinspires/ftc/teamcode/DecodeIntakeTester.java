@@ -54,137 +54,136 @@ import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
 @TeleOp(name = "Test: Intake Tester", group = "Test")
 
 public class DecodeIntakeTester extends OpMode {
-    // This declares the motors needed
-    DcMotor frontLeftDrive;
-    DcMotor frontRightDrive;
-    DcMotor backLeftDrive;
-    DcMotor backRightDrive;
-    DcMotor intakeFront;
-    DcMotor intakeLift;
-    private Servo gate = null;
-    private Servo kicker = null;
-    double flapperPower = 0;
-    
-    public static final double GATE_OPEN_POSITION = 0.5785;
-    public static final double GATE_CLOSED_POSITION = 0.4783;
-    public static final double KICKER_TOP_POSITION = 0.2484;
-    public static final double KICKER_BOTTOM_POSITION = 0.68;
+	// This declares the motors needed
+	DcMotor frontLeftDrive;
+	DcMotor frontRightDrive;
+	DcMotor backLeftDrive;
+	DcMotor backRightDrive;
+	DcMotor intakeFront;
+	DcMotor intakeLift;
+	private Servo gate = null;
+	private Servo kicker = null;
+	double flapperPower = 0;
+	
+	public static final double GATE_OPEN_POSITION = 0.5785;
+	public static final double GATE_CLOSED_POSITION = 0.4783;
+	public static final double KICKER_TOP_POSITION = 0.2484;
+	public static final double KICKER_BOTTOM_POSITION = 0.68;
 
 
-    // This declares the IMU needed to get the current direction the robot is facing
-    IMU imu;
+	// This declares the IMU needed to get the current direction the robot is facing
+	IMU imu;
 
-    @Override
-    public void init() {
-        frontLeftDrive = hardwareMap.get(DcMotor.class, "frontLeft");
-        frontRightDrive = hardwareMap.get(DcMotor.class, "frontRight");
-        backLeftDrive = hardwareMap.get(DcMotor.class, "backLeft");
-        backRightDrive = hardwareMap.get(DcMotor.class, "backRight");
-        
-
-        intakeFront = hardwareMap.get(DcMotor.class, "intakeFront");
-        intakeLift = hardwareMap.get(DcMotor.class, "intakeLift");
-        
-        gate = hardwareMap.get(Servo.class, "gate");
-        kicker = hardwareMap.get(Servo.class, "kicker");
-
-
-        // We set the left motors in reverse which is needed for drive trains where the left
-        // motors are opposite to the right ones.
-        backLeftDrive.setDirection(DcMotor.Direction.REVERSE);
-        frontLeftDrive.setDirection(DcMotor.Direction.REVERSE);
-        intakeFront.setDirection(DcMotor.Direction.REVERSE);
-        intakeLift.setDirection(DcMotor.Direction.FORWARD);
+	@Override
+	public void init() {
+		frontLeftDrive = hardwareMap.get(DcMotor.class, "frontLeft");
+		frontRightDrive = hardwareMap.get(DcMotor.class, "frontRight");
+		backLeftDrive = hardwareMap.get(DcMotor.class, "backLeft");
+		backRightDrive = hardwareMap.get(DcMotor.class, "backRight");
+		
+		intakeFront = hardwareMap.get(DcMotor.class, "intakeFront");
+		intakeLift = hardwareMap.get(DcMotor.class, "intakeLift");
+		
+		gate = hardwareMap.get(Servo.class, "gate");
+		kicker = hardwareMap.get(Servo.class, "kicker");
 
 
-        // This uses RUN_USING_ENCODER to be more accurate.   If you don't have the encoder
-        // wires, you should remove these
-        /*
-        frontLeftDrive.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
-        frontRightDrive.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
-        backLeftDrive.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
-        backRightDrive.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
-        */
+		// We set the left motors in reverse which is needed for drive trains where the left
+		// motors are opposite to the right ones.
+		backLeftDrive.setDirection(DcMotor.Direction.REVERSE);
+		frontLeftDrive.setDirection(DcMotor.Direction.REVERSE);
+		intakeFront.setDirection(DcMotor.Direction.FORWARD);
+		intakeLift.setDirection(DcMotor.Direction.FORWARD);
 
-        imu = hardwareMap.get(IMU.class, "imu");
-        // This needs to be changed to match the orientation on your robot
-        RevHubOrientationOnRobot.LogoFacingDirection logoDirection =
-                RevHubOrientationOnRobot.LogoFacingDirection.UP;
-        RevHubOrientationOnRobot.UsbFacingDirection usbDirection =
-                RevHubOrientationOnRobot.UsbFacingDirection.FORWARD;
 
-        RevHubOrientationOnRobot orientationOnRobot = new
-                RevHubOrientationOnRobot(logoDirection, usbDirection);
-        imu.initialize(new IMU.Parameters(orientationOnRobot));
-    }
+		// This uses RUN_USING_ENCODER to be more accurate.   If you don't have the encoder
+		// wires, you should remove these
+		/*
+		frontLeftDrive.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
+		frontRightDrive.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
+		backLeftDrive.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
+		backRightDrive.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
+		*/
 
-    @Override
-    public void loop() {
-        telemetry.addLine("Moving the right joystick left and right turns the robot");
+		imu = hardwareMap.get(IMU.class, "imu");
+		// This needs to be changed to match the orientation on your robot
+		RevHubOrientationOnRobot.LogoFacingDirection logoDirection =
+				RevHubOrientationOnRobot.LogoFacingDirection.UP;
+		RevHubOrientationOnRobot.UsbFacingDirection usbDirection =
+				RevHubOrientationOnRobot.UsbFacingDirection.FORWARD;
 
-        if (gamepad1.right_trigger > 0.5) {
-            // Intakes the ball in
-            flapperPower = 1;
-        }
-        if (gamepad1.left_trigger > 0.5){
-            // Outakes the ball
-            flapperPower = -1;
-        }
-        if (gamepad1.right_bumper){
-            // Stops
-            flapperPower = 0;
-        }
-        driveFieldRelative(-gamepad1.left_stick_y, gamepad1.left_stick_x, gamepad1.right_stick_x);
-        intakeFront.setPower(flapperPower);
-        intakeLift.setPower(flapperPower * 1);
+		RevHubOrientationOnRobot orientationOnRobot = new
+				RevHubOrientationOnRobot(logoDirection, usbDirection);
+		imu.initialize(new IMU.Parameters(orientationOnRobot));
+	}
 
-    }
+	@Override
+	public void loop() {
+		telemetry.addLine("Moving the right joystick left and right turns the robot");
 
-    // This routine drives the robot field relative
-    private void driveFieldRelative(double forward, double right, double rotate) {
-        // First, convert direction being asked to drive to polar coordinates
-        double theta = Math.atan2(forward, right);
-        double r = Math.hypot(right, forward);
+		if (gamepad1.right_trigger > 0.5) {
+			// Intakes the ball in
+			flapperPower = 1;
+		}
+		if (gamepad1.left_trigger > 0.5){
+			// Outakes the ball
+			flapperPower = -1;
+		}
+		if (gamepad1.right_bumper){
+			// Stops
+			flapperPower = 0;
+		}
+		driveFieldRelative(-gamepad1.left_stick_y, gamepad1.left_stick_x, gamepad1.right_stick_x);
+		intakeFront.setPower(flapperPower);
+		intakeLift.setPower(flapperPower * 0.5);
 
-        // Second, rotate angle by the angle the robot is pointing
-        theta = AngleUnit.normalizeRadians(theta -
-                imu.getRobotYawPitchRollAngles().getYaw(AngleUnit.RADIANS));
-        theta=0;
+	}
 
-        // Third, convert back to cartesian
-        double newForward = r * Math.sin(theta);
-        double newRight = r * Math.cos(theta);
+	// This routine drives the robot field relative
+	private void driveFieldRelative(double forward, double right, double rotate) {
+		// First, convert direction being asked to drive to polar coordinates
+		double theta = Math.atan2(forward, right);
+		double r = Math.hypot(right, forward);
 
-        // Finally, call the drive method with robot relative forward and right amounts
-        drive(forward, right, rotate);
-    }
+		// Second, rotate angle by the angle the robot is pointing
+		theta = AngleUnit.normalizeRadians(theta -
+				imu.getRobotYawPitchRollAngles().getYaw(AngleUnit.RADIANS));
+		theta=0;
 
-    // Thanks to FTC16072 for sharing this code!!
-    public void drive(double forward, double right, double rotate) {
-        // This calculates the power needed for each wheel based on the amount of forward,
-        // strafe right, and rotate
-        double frontLeftPower  = - forward + right - rotate;
-        double frontRightPower = + forward - right - rotate;
-        double backRightPower  = + forward + right - rotate;
-        double backLeftPower   = - forward - right - rotate;
+		// Third, convert back to cartesian
+		double newForward = r * Math.sin(theta);
+		double newRight = r * Math.cos(theta);
 
-        double maxPower = 1.0;
-        double maxSpeed = 1.0;  // make this slower for outreaches
+		// Finally, call the drive method with robot relative forward and right amounts
+		drive(forward, right, rotate);
+	}
 
-        // This is needed to make sure we don't pass > 1.0 to any wheel
-        // It allows us to keep all of the motors in proportion to what they should
-        // be and not get clipped
-        maxPower = Math.max(maxPower, Math.abs(frontLeftPower));
-        maxPower = Math.max(maxPower, Math.abs(frontRightPower));
-        maxPower = Math.max(maxPower, Math.abs(backRightPower));
-        maxPower = Math.max(maxPower, Math.abs(backLeftPower));
+	// Thanks to FTC16072 for sharing this code!!
+	public void drive(double forward, double right, double rotate) {
+		// This calculates the power needed for each wheel based on the amount of forward,
+		// strafe right, and rotate
+		double frontLeftPower  = - forward + right - rotate;
+		double frontRightPower = + forward - right - rotate;
+		double backRightPower  = + forward + right - rotate;
+		double backLeftPower   = - forward - right - rotate;
 
-        // We multiply by maxSpeed so that it can be set lower for outreaches
-        // When a young child is driving the robot, we may not want to allow full
-        // speed.
-        frontLeftDrive.setPower(maxSpeed * (frontLeftPower / maxPower));
-        frontRightDrive.setPower(maxSpeed * (frontRightPower / maxPower));
-        backLeftDrive.setPower(maxSpeed * (backLeftPower / maxPower));
-        backRightDrive.setPower(maxSpeed * (backRightPower / maxPower));
-    }
+		double maxPower = 1.0;
+		double maxSpeed = 1.0;  // make this slower for outreaches
+
+		// This is needed to make sure we don't pass > 1.0 to any wheel
+		// It allows us to keep all of the motors in proportion to what they should
+		// be and not get clipped
+		maxPower = Math.max(maxPower, Math.abs(frontLeftPower));
+		maxPower = Math.max(maxPower, Math.abs(frontRightPower));
+		maxPower = Math.max(maxPower, Math.abs(backRightPower));
+		maxPower = Math.max(maxPower, Math.abs(backLeftPower));
+
+		// We multiply by maxSpeed so that it can be set lower for outreaches
+		// When a young child is driving the robot, we may not want to allow full
+		// speed.
+		frontLeftDrive.setPower(maxSpeed * (frontLeftPower / maxPower));
+		frontRightDrive.setPower(maxSpeed * (frontRightPower / maxPower));
+		backLeftDrive.setPower(maxSpeed * (backLeftPower / maxPower));
+		backRightDrive.setPower(maxSpeed * (backRightPower / maxPower));
+	}
 }

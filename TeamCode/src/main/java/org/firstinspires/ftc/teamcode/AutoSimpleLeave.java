@@ -8,7 +8,7 @@ import org.firstinspires.ftc.teamcode.RoRobot.DriveParameters;
 
 // normal starting point at (33.4, 31.5, 90)
 
-@Autonomous(name="SimpleLeave", group="auto", preselectTeleOp="Decode Teleop")
+@Autonomous(name="SimpleLeave", group="auto")
 public class AutoSimpleLeave extends LinearOpMode {
     public RoRobot robot = new RoRobot();
     
