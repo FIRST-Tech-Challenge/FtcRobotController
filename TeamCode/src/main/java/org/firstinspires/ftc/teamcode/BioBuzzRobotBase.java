@@ -3,6 +3,7 @@ package org.firstinspires.ftc.teamcode;
 import static com.qualcomm.robotcore.hardware.DcMotor.ZeroPowerBehavior.BRAKE;
 import static com.qualcomm.robotcore.hardware.DcMotor.ZeroPowerBehavior.FLOAT;
 
+import com.qualcomm.hardware.limelightvision.Limelight3A;
 import com.qualcomm.robotcore.eventloop.opmode.OpMode;
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
@@ -39,6 +40,7 @@ public abstract class BioBuzzRobotBase extends OpMode {
     protected Servo windmill = null;
     protected Servo blocker = null;
     protected Servo collector = null;
+    protected Limelight3A limelight = null;
 
     /*
      * These two variables are used to control the velocity of the launcher motor.
@@ -153,6 +155,11 @@ public abstract class BioBuzzRobotBase extends OpMode {
         // test drives them, so they don't fight anything during init.
         blocker = hardwareMap.tryGet(Servo.class, "blocker");
         collector = hardwareMap.tryGet(Servo.class, "collector");
+
+        // Optional camera: pipeline 0 should be the AprilTag pipeline set up in the Limelight web interface.
+        // Each OpMode calls limelight.start() itself when it wants results.
+        limelight = hardwareMap.tryGet(Limelight3A.class, "limelight");
+        if (limelight != null) limelight.pipelineSwitch(0);
 
 
     }
