@@ -35,7 +35,7 @@ import java.util.Locale;
  *
  * If the Pinpoint is missing, the robot does not drive at all (it can't know where it is).
  */
-@Autonomous(name = "Mecanum Auto", group = "Test")
+@Autonomous(name = "Me  canum Auto", group = "Test")
 public class MecanumAuto extends OpMode {
 
     // ---- Names (must match the Driver Station configuration) ----

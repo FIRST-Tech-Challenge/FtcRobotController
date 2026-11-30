@@ -1,7 +1,6 @@
 package org.firstinspires.ftc.teamcode;
 
 import com.qualcomm.hardware.gobilda.GoBildaPinpointDriver;
-import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.eventloop.opmode.OpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.qualcomm.robotcore.hardware.DcMotor;
@@ -22,12 +21,12 @@ import java.util.Locale;
  *   Left stick left / right  strafe left / right
  *   Right stick left / right turn counter-clockwise / clockwise
  *   Left bumper (hold)       slow mode (30% power instead of full)
- *
+ *a
  * Motor names must match the Driver Station configuration: frontLeft, frontRight, backLeft, backRight.
  * If the robot drives or strafes the wrong way, check the direction constants below.
  */
 @TeleOp(name = "Mecanum TeleOp", group = "Test")
-public class MecanumWheelTest extends OpMode {
+public class MecanumTeleOp extends OpMode {
 
     GoBildaPinpointDriver odo; //Declare Odometry Computer
 
@@ -54,16 +53,16 @@ public class MecanumWheelTest extends OpMode {
 
     @Override
     public void init() {
-        odo = hardwareMap.get(GoBildaPinpointDriver.class, "odo");
+        odo = hardwareMap.get(GoBildaPinpointDriver.class, "pinpoint");
         frontLeft = hardwareMap.get(DcMotor.class, FRONT_LEFT);
         frontRight = hardwareMap.get(DcMotor.class, FRONT_RIGHT);
         backLeft = hardwareMap.get(DcMotor.class, BACK_LEFT);
         backRight = hardwareMap.get(DcMotor.class, BACK_RIGHT);
 
-        frontLeft.setDirection(LEFT_DIRECTION);
-        backLeft.setDirection(LEFT_DIRECTION);
-        // frontRight.setDirection(RIGHT_DIRECTION);
-        // backRight.setDirection(RIGHT_DIRECTION);
+        frontLeft.setDirection(RIGHT_DIRECTION);
+        backLeft.setDirection(RIGHT_DIRECTION);
+        frontRight.setDirection(LEFT_DIRECTION);
+        backRight.setDirection(LEFT_DIRECTION);
 
         // Odometry computer configuration
         odo.setOffsets(-84.0, -168.0, DistanceUnit.MM); //these are tuned for 3110-0002-0001 Product Insight #1
@@ -76,6 +75,9 @@ public class MecanumWheelTest extends OpMode {
         telemetry.addData("Y offset", odo.getYOffset(DistanceUnit.MM));
         telemetry.addData("Device Version Number:", odo.getDeviceVersion());
         telemetry.addData("Heading Scalar", odo.getYawScalar());
+        telemetry.addData("X:", odo.getPosX(DistanceUnit.MM));
+        telemetry.addData("X:", odo.getPosY(DistanceUnit.MM));
+
         telemetry.update();
 
         odo.resetPosAndIMU();
