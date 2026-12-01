@@ -75,10 +75,10 @@ public abstract class BioBuzzRobotBase extends OpMode {
      * Find the exact numbers with "BioBuzz Servo Test" (d-pad up/down nudges by 0.01) and put
      * them here. If a servo moves the wrong way, use 0.5 minus the offset instead of plus.
      */
-    public static final double BLOCKER_DOWN_POSITION = 0.20;
-    public static final double BLOCKER_UP_POSITION = 0.625;      // ~80 deg up on a 300 deg servo
-    public static final double COLLECTOR_UP_POSITION = 0.20;    // starting position
-    public static final double COLLECTOR_DOWN_POSITION = 0.63;  // ~60 deg down on a 180 deg servo
+    public static final double BLOCKER_DOWN_POSITION = 0.30;
+    public static final double BLOCKER_UP_POSITION = 0.60;      // ~80 deg up on a 300 deg servo
+    public static final double COLLECTOR_UP_POSITION = 0.80;    // starting position
+    public static final double COLLECTOR_DOWN_POSITION = 0.20;  // ~60 deg down on a 180 deg servo
 
     // The power last sent to each drive motor, kept here so OpModes can show it in telemetry.
     protected double leftFrontPower;
