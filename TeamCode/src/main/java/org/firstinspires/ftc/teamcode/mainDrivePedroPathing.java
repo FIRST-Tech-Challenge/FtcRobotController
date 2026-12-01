@@ -82,8 +82,8 @@ public class mainDrivePedroPathing extends LinearOpMode {
 
         double launchPollen = 0.53, launchNectar = 0.1, flowerPickup0Up=0, flowerPickUp1Up=0, flowerPickup0Down=0, flowerPickUp1Down=0;
 
-        double redNectarRed=1500, redNectarGrn=800, redNectarBlu=700, blueNectarRed=200, blueNectarGrn=500, blueNectarBlu=1600, pollenRed=1700, pollenGrn=3000, pollenBlu=800;
-        double hue0, hue1;
+        double pollenHueLow=80, pollenHueHigh=110, redNectarHueLow=15, redNectarHueHigh=30, blueNectarHueLow=220, blueNectarHueHigh=250;
+        double hue0, hue1, distance0, distance1;
 
         NormalizedRGBA colors0, colors1;
 
@@ -102,6 +102,8 @@ public class mainDrivePedroPathing extends LinearOpMode {
             colors1 = color1.getNormalizedColors();
             hue0 = JavaUtil.colorToHue(colors0.toColor());
             hue1 = JavaUtil.colorToHue(colors1.toColor());
+            distance0 = color0.getDistance(DistanceUnit.CM);
+            distance1 = color1.getDistance(DistanceUnit.CM);
 
             override = this.gamepad2.y;
 
@@ -134,21 +136,21 @@ public class mainDrivePedroPathing extends LinearOpMode {
                 pass=false;
                 override=false;
             } else if(nectarLaunch && !override){
-                if(color0.red()>=pollenRed && color0.green()>=pollenGrn && color0.blue()>=pollenBlu && color0.getDistance(DistanceUnit.CM)<=2.0){
+                if(hue0>=pollenHueLow && hue0<=pollenHueHigh && distance0<=2.0){
                     pass=false;
-                } else if(color1.red()>=pollenRed && color1.green()>=pollenGrn && color1.blue()>=pollenBlu && color1.getDistance(DistanceUnit.CM)<=2.0){
+                } else if(hue1>=pollenHueLow && hue1<=pollenHueHigh && distance1<=2.0){
                     pass=false;
                 } else {
                     pass=true;
                 }
             } else if (!nectarLaunch && !override) {
-                if(color0.red()>=redNectarRed && color0.green()>=redNectarGrn && color0.green()<=pollenGrn-100 && color0.blue()>=redNectarBlu && color0.blue()<=pollenBlu-100 && color0.getDistance(DistanceUnit.CM)<=2.0){
+                if(hue0>=blueNectarHueLow && hue0<=blueNectarHueHigh && distance0<=2.0){
                     pass=false;
-                } else if(color1.red()>=redNectarRed && color1.green()>=redNectarGrn && color1.green()<=pollenGrn-100 && color1.blue()>=redNectarBlu && color1.blue()<=pollenBlu-100 && color1.getDistance(DistanceUnit.CM)<=2.0){
+                } else if(hue1>=blueNectarHueLow && hue1<=blueNectarHueHigh && distance1<=2.0){
                     pass=false;
-                } else if(color0.red()>=blueNectarRed && color0.green()>=blueNectarGrn && color0.green()<=pollenGrn-100 && color0.blue()>=blueNectarBlu && color0.blue()<=pollenBlu-100 && color0.getDistance(DistanceUnit.CM)<=2.0){
+                } else if(hue0>=redNectarHueLow && hue0<=redNectarHueHigh && distance0<=2.0){
                     pass=false;
-                } else if(color1.red()>=blueNectarRed && color1.green()>=blueNectarGrn && color1.green()<=pollenGrn-100 && color1.blue()>=blueNectarBlu && color1.blue()<=pollenBlu-100 && color1.getDistance(DistanceUnit.CM)<=2.0){
+                } else if(hue1>=redNectarHueLow && hue1<=redNectarHueHigh && distance1<=2.0){
                     pass=false;
                 } else {
                     pass=true;
@@ -241,9 +243,6 @@ public class mainDrivePedroPathing extends LinearOpMode {
             telemetry.addData("x", follower.pose().x());
             telemetry.addData("y", follower.pose().y());
             telemetry.addData("rotation", Math.toDegrees(follower.pose().heading()));
-            //telemetry.addData("red", color0.red());
-            //telemetry.addData("green", color0.green());
-            //telemetry.addData("blue", color0.blue());
             telemetry.addData("hue0", hue0);
             telemetry.addData("hue1", hue1);
             telemetry.update();
