@@ -63,8 +63,8 @@ public abstract class BioBuzzRobotBase extends OpMode {
     // How far below its target the launcher must be before a shot counts as ready.
     public static final int LAUNCHER_READY_MARGIN = LAUNCHER_TARGET_VELOCITY - LAUNCHER_MIN_VELOCITY;
 
-    public static final double TRANSFER_STOW_POSITION = 0.05; // resting, down (higher values tilt it up)
-    public static final double TRANSFER_TILT_POSITION = 0.125; // small tilt up toward the flywheel
+    public static final double TRANSFER_STOW_POSITION = 0.33; // resting, down (measured on the robot with Servo Test)
+    public static final double TRANSFER_TILT_POSITION = 0.13;  // up toward the flywheel (measured on the robot)
     public static final double WINDMILL_GUARDING_POSITION = 0.2;
     public static final double WINDMILL_SHOOTING_POSITION = 0.05; // ~45 deg the other way (left) from guarding; servo range is 0-1, so negatives just clamp to 0
 
@@ -76,7 +76,7 @@ public abstract class BioBuzzRobotBase extends OpMode {
      * them here. If a servo moves the wrong way, use 0.5 minus the offset instead of plus.
      */
     public static final double BLOCKER_DOWN_POSITION = 0.30;
-    public static final double BLOCKER_UP_POSITION = 0.60;      // ~80 deg up on a 300 deg servo
+    public static final double BLOCKER_UP_POSITION = 0.45;      // ~45 deg up; halved the travel so it doesn't go too far back
     public static final double COLLECTOR_UP_POSITION = 0.80;    // starting position
     public static final double COLLECTOR_DOWN_POSITION = 0.20;  // ~60 deg down on a 180 deg servo
 
