@@ -18,10 +18,12 @@ import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.qualcomm.robotcore.hardware.CRServoImplEx;
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
+import com.qualcomm.robotcore.hardware.NormalizedRGBA;
 import com.qualcomm.robotcore.hardware.PIDFCoefficients;
 import com.qualcomm.robotcore.hardware.PwmControl;
 import com.qualcomm.robotcore.hardware.ServoImplEx;
 
+import org.firstinspires.ftc.robotcore.external.JavaUtil;
 import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
 import org.firstinspires.ftc.teamcode.pedro.Constants;
 
@@ -81,6 +83,9 @@ public class mainDrivePedroPathing extends LinearOpMode {
         double launchPollen = 0.53, launchNectar = 0.1, flowerPickup0Up=0, flowerPickUp1Up=0, flowerPickup0Down=0, flowerPickUp1Down=0;
 
         double redNectarRed=1500, redNectarGrn=800, redNectarBlu=700, blueNectarRed=200, blueNectarGrn=500, blueNectarBlu=1600, pollenRed=1700, pollenGrn=3000, pollenBlu=800;
+        double hue0, hue1;
+
+        NormalizedRGBA colors0, colors1;
 
         boolean nectarLaunch=true, pass=true, override=false;
 
@@ -93,6 +98,11 @@ public class mainDrivePedroPathing extends LinearOpMode {
         launcherBackplate.setPosition(launchNectar);
 
         while(opModeIsActive()){
+            colors0 = color0.getNormalizedColors();
+            colors1 = color1.getNormalizedColors();
+            hue0 = JavaUtil.colorToHue(colors0.toColor());
+            hue1 = JavaUtil.colorToHue(colors1.toColor());
+
             override = this.gamepad2.y;
 
             if(this.gamepad2.left_trigger>=0.03){
@@ -231,9 +241,11 @@ public class mainDrivePedroPathing extends LinearOpMode {
             telemetry.addData("x", follower.pose().x());
             telemetry.addData("y", follower.pose().y());
             telemetry.addData("rotation", Math.toDegrees(follower.pose().heading()));
-            telemetry.addData("red", color0.red());
-            telemetry.addData("green", color0.green());
-            telemetry.addData("blue", color0.blue());
+            //telemetry.addData("red", color0.red());
+            //telemetry.addData("green", color0.green());
+            //telemetry.addData("blue", color0.blue());
+            telemetry.addData("hue0", hue0);
+            telemetry.addData("hue1", hue1);
             telemetry.update();
         }
     }
