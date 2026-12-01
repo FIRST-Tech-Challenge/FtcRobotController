@@ -8,16 +8,19 @@ import com.qualcomm.robotcore.util.ElapsedTime;
  * BioBuzzRobotBase, so there is nothing to redeclare here.
  *
  * Routine: drive forward for a fixed time, then run the same shoot sequence as the teleop
- * (spin up the launcher, feed, tilt the transfer and fire), then stop. Replace the drive
+ * (spin up the launcher, feed, tilt the transfer and fire), reset the windmill and transfer
+ * to their starting positions, then stop. Replace the drive
  * step with your real positioning.
  */
 @Autonomous(name = "Biobuzz Autonomous", group = "StarterBot", preselectTeleOp = "Mec BioBuzz StarterBot Teleop")
 //@Disabled
 public class BioBuzzAutonomousMecanumBot extends BioBuzzRobotBase {
 
-    enum AutoState { DRIVING, SPINNING_UP, FEEDING, FIRING, DONE }
+    enum AutoState { DRIVING, SPINNING_UP, FEEDING, FIRING, RESET, DONE }
 
     static final double DRIVE_DURATION = 1.5;
+    // How long RESET waits for the windmill and transfer to get back before finishing.
+    static final double RESET_DURATION = 0.5;
 
     private final ElapsedTime runtime = new ElapsedTime();
     private final ElapsedTime stateTimer = new ElapsedTime();
@@ -74,11 +77,19 @@ public class BioBuzzAutonomousMecanumBot extends BioBuzzRobotBase {
                 intakePower = 1.0;
                 windmillShooting = true;
                 if (stateTimer.seconds() >= FIRE_DURATION) {
-                    changeState(AutoState.DONE);
+                    changeState(AutoState.RESET);
                     launcher.setVelocity(0);
-                    if (transfer != null) transfer.setPosition(TRANSFER_STOW_POSITION);
                     intakePower = 0;
                     windmillShooting = false;
+                }
+                break;
+
+            case RESET:
+                // Send the windmill and transfer back to their starting positions.
+                // (windmillShooting stays false, so the windmill line below holds it at guarding.)
+                if (transfer != null) transfer.setPosition(TRANSFER_STOW_POSITION);
+                if (stateTimer.seconds() >= RESET_DURATION) {
+                    changeState(AutoState.DONE);
                 }
                 break;
 
