@@ -80,7 +80,7 @@ public class mainDrivePedroPathing extends LinearOpMode {
 
         double[] spinnerPower = {0, 2900, 3000, 3300, 3600, 3900, 4200};
 
-        double launchPollen = 0.53, launchNectar = 0.1, flowerPickup0Up=0, flowerPickUp1Up=0, flowerPickup0Down=0, flowerPickUp1Down=0;
+        double launchPollen = 0.53, launchNectar = 0.1, flowerPickup0Up=0, flowerPickUp1Up=1, flowerPickup0Down=0.36, flowerPickUp1Down=0.64;
 
         double pollenHueLow=80, pollenHueHigh=110, redNectarHueLow=15, redNectarHueHigh=30, blueNectarHueLow=220, blueNectarHueHigh=250;
         double hue0, hue1, distance0, distance1;
@@ -96,6 +96,8 @@ public class mainDrivePedroPathing extends LinearOpMode {
         waitForStart();
 
         launcherBackplate.setPosition(launchNectar);
+        flower0.setPosition(flowerPickup0Up);
+        flower1.setPosition(flowerPickUp1Up);
 
         while(opModeIsActive()){
             colors0 = color0.getNormalizedColors();
