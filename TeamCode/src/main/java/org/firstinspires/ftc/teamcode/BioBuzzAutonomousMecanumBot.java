@@ -69,7 +69,7 @@ public class BioBuzzAutonomousMecanumBot extends BioBuzzRobotBase {
                 windmillShooting = stateTimer.seconds() >= FEED_DURATION - WINDMILL_LEAD_TIME;
                 if (stateTimer.seconds() >= FEED_DURATION) {
                     changeState(AutoState.FIRING);
-                    if (transfer != null) transfer.setPosition(TRANSFER_STOW_POSITION);
+                    if (transfer != null) transfer.setPosition(TRANSFER_TILT_POSITION);
                 }
                 break;
 
