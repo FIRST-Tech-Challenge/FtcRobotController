@@ -129,6 +129,7 @@ public abstract class MainTeleOpBase extends LinearOpMode {
     private DcMotorEx launcher;
     private DcMotorEx intake;
     private DcMotorEx transfer;
+    private DcMotorEx flower;
 
     private DcMotor FL;
     private DcMotor BL;
@@ -215,6 +216,7 @@ public abstract class MainTeleOpBase extends LinearOpMode {
     private double axialIntegral;
     private double previousAxialError;
     private long previousAxialTime;
+    public double flowerToggle = 0.3;
 
     private int goodReadings = 0;
 
@@ -277,6 +279,7 @@ public abstract class MainTeleOpBase extends LinearOpMode {
         launcher = hardwareMap.get(DcMotorEx.class, "launcher");
         intake = hardwareMap.get(DcMotorEx.class, "intake");
         transfer = hardwareMap.get(DcMotorEx.class, "transfer");
+        flower = hardwareMap.get(DcMotorEx.class, "flower");
 
         FL = hardwareMap.get(DcMotor.class, "FL");
         BL = hardwareMap.get(DcMotor.class, "BL");
@@ -433,6 +436,14 @@ public abstract class MainTeleOpBase extends LinearOpMode {
 
         if (gamepad1.left_bumper) {
             intake.setPower(-intakePower);
+        }
+
+        if (gamepad1.a) {
+            flower.setPower(flowerToggle);
+        } else if (gamepad1.b) {
+             flower.setPower(-flowerToggle);
+        } else {
+            flower.setPower(0);
         }
     }
 
@@ -893,10 +904,10 @@ public abstract class MainTeleOpBase extends LinearOpMode {
                     break;
                 }
                 // Pulsing yellow
-                double pulse = (Math.sin(time * Math.PI * 4) + 1) / 2;
+                double pulse = (Math.sin(time * Math.PI) + 1) / 2;
 
                 lightLeft.setPosition(
-                        blendColor(LED_YELLOW, LED_GREEN, pulse)
+                        blendColor(LED_RED, LED_VIOLET, pulse)
                 );
                 break;
 
@@ -1001,6 +1012,7 @@ public abstract class MainTeleOpBase extends LinearOpMode {
         telemetry.addData("Intakecurrent", intake.getCurrent(CurrentUnit.MILLIAMPS));
         telemetry.addData("Transfer", transfer.getCurrent(CurrentUnit.MILLIAMPS));
         telemetry.addData("Ballcount", ballCount);
+        telemetry.addData("Current flower", flower.getCurrent(CurrentUnit.MILLIAMPS));
 
         telemetry.update();
     }
