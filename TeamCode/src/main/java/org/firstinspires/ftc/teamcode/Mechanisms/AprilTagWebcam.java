@@ -9,8 +9,10 @@ import org.firstinspires.ftc.robotcore.external.hardware.camera.WebcamName;
 import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
 import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
 import org.firstinspires.ftc.vision.VisionPortal;
+import org.firstinspires.ftc.vision.apriltag.AprilTagClusterDetection;
 import org.firstinspires.ftc.vision.apriltag.AprilTagDetection;
 import org.firstinspires.ftc.vision.apriltag.AprilTagProcessor;
+import org.firstinspires.ftc.vision.apriltag.AprilTagSingleDetection;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -18,7 +20,7 @@ import java.util.List;
 public class AprilTagWebcam {
     private AprilTagProcessor aprilTagProcessor;
     private VisionPortal visionPortal;
-    private ArrayList<AprilTagDetection> detectedTags = new ArrayList<>();
+    private List<AprilTagDetection> detectedTags = new ArrayList<>();
 
     private Telemetry telemetry;
 
@@ -49,11 +51,40 @@ public class AprilTagWebcam {
         return detectedTags;
     }
 
-    public AprilTagDetection getTagBySpecificId(int id) {
+    public AprilTagSingleDetection getSingleTagById(int id) {
         for (AprilTagDetection detection : detectedTags) {
-            if (detection.id == id) {
-                return detection;
+            if (detection instanceof AprilTagSingleDetection) {
+                AprilTagSingleDetection singleDetection = (AprilTagSingleDetection) detection;
+                if (singleDetection.id == id) {
+                    return singleDetection;
+                }
             }
+        }
+        return null;
+    }
+
+    public AprilTagClusterDetection getClusterByName(String clusterName) {
+        for (AprilTagDetection detection : detectedTags) {
+            if (detection instanceof AprilTagClusterDetection) {
+                AprilTagClusterDetection clusterDetection = (AprilTagClusterDetection) detection;
+                if (clusterDetection.metadata != null
+                        && clusterDetection.metadata.name.equalsIgnoreCase(clusterName)) {
+                    return clusterDetection;
+                }
+            }
+        }
+        return null;
+    }
+
+    public AprilTagDetection getTarget(Integer tagId, String clusterName) {
+        if (tagId != null) {
+            AprilTagSingleDetection single = getSingleTagById(tagId);
+            if (single != null) {
+                return single;
+            }
+        }
+        if (clusterName != null) {
+            return getClusterByName(clusterName);
         }
         return null;
     }

@@ -60,10 +60,6 @@ public class MainTeleOp extends OpMode {
         rotate = gamepad1.right_stick_x;
 
         // Apply joystick deadbands to eliminate stick drift
-        // Zero out tiny stick values so the robot doesn't "crawl"
-        // from stick drift. If you find the robot is still creeping,
-        // raise DEADBAND to 0.08. If it feels "dead" near center,
-        // lower it to 0.03.
         forward = applyDeadband(forward, DEADBAND);
         strafe  = applyDeadband(strafe,  DEADBAND);
         rotate  = applyDeadband(rotate,  DEADBAND);
@@ -92,8 +88,7 @@ public class MainTeleOp extends OpMode {
 
 
         */
-        //drive.driveFieldRelativeWithHeadingHold(forward, strafe, rotate);
-        drive.drive(forward, strafe, rotate); // This is robot centric drive
+        drive.driveRobotCentricWithHeadingHold(forward, strafe, rotate);
         //drive.driveFieldRelative(forward, strafe, rotate);
 
         boolean intakeOnlyBtn = gamepad1.left_trigger > TRIGGER_THRESHOLD;
@@ -107,11 +102,8 @@ public class MainTeleOp extends OpMode {
         // Add target and actual RPM to your telemetry screen to check performance live:
         telemetry.addData("Target RPM", "%.0f", shooter.getTargetRPM());
         telemetry.addData("Actual RPM", "%.0f", shooter.getCurrentRPM());
-
-        //telemetry.addData("Target Heading (deg)", drive.getTargetHeadingDegrees());
-        //telemetry.addData("Heading Error (deg)", drive.getHeadingErrorDegrees());
-        //telemetry.addData("Live kP Gain", drive.kP); // Shows current kP (useful if tuning via FTC Dashboard)
-
+        telemetry.addData("Target Heading (deg)", drive.getTargetHeadingDegrees());
+        telemetry.addData("Heading Error (deg)", drive.getHeadingErrorDegrees());
         telemetry.addData("Yaw (deg)",        "%.1f", drive.getYawDegrees());
         telemetry.addData("Fwd / Strf / Rot", "%.2f / %.2f / %.2f", forward, strafe, rotate);
         telemetry.addData("Battery Voltage",   "%.1fV", shooter.getBatteryVoltage());

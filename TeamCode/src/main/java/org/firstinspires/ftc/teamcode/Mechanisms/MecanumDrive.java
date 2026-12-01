@@ -18,10 +18,16 @@ public class MecanumDrive {
     // Controls how aggressively the robot snaps back to its target heading.
     // Increase if it's sluggish to correct; decrease if it oscillates back and forth rapidly.
     // Making this 'public static' allows live tuning via FTC Dashboard.
-    //public static double kP = 0.15;
-    //private double targetHeading = 0.0;
-    //private double currentHeadingError = 0.0;
-    //private boolean wasTurning = false;
+    public static double kP = 0.15;
+
+    // Angular rate threshold (rad/s) to avoid capturing fast spin from bumps/impacts.
+    public static double maxHoldAngularVelocityRadPerSec = 0.6;
+
+    // Small heading deadband so tiny angle jitter doesn't cause micro-corrections.
+    public static double headingDeadbandDeg = 1.0;
+    private double targetHeading = 0.0;
+    private double currentHeadingError = 0.0;
+    private boolean wasTurning = false;
     /**
      * Maps the configured drivetrain motors and IMU, applies motor directions and run modes,
      * and initializes the hub orientation used for yaw measurements.
@@ -68,7 +74,9 @@ public class MecanumDrive {
      */
     public void resetYaw() {
         imu.resetYaw();
-        //this.targetHeading = 0.0;
+        this.targetHeading = 0.0;
+        this.currentHeadingError = 0.0;
+        this.wasTurning = false;
     }
 
     public double getYawDegrees() {
@@ -79,13 +87,13 @@ public class MecanumDrive {
         return imu.getRobotYawPitchRollAngles().getYaw(AngleUnit.RADIANS);
     }
 
-    //public double getTargetHeadingDegrees() {
-        //return Math.toDegrees(targetHeading);
-    //}
+    public double getTargetHeadingDegrees() {
+        return Math.toDegrees(targetHeading);
+    }
 
-    //public double getHeadingErrorDegrees() {
-    //    return Math.toDegrees(currentHeadingError);
-    //}
+    public double getHeadingErrorDegrees() {
+        return Math.toDegrees(currentHeadingError);
+    }
     /**
      * Provides an object-array accessor to the drive motors owned by this drivetrain.
      * Autonomous code can borrow these private hardware references without retrieving
@@ -127,53 +135,42 @@ public class MecanumDrive {
     /**
      * Field-Centric drive with Heading Hold.
      * Allows driving relative to the alliance wall while automatically locking heading when not turning.
-
-    public void driveFieldRelativeWithHeadingHold(double forward, double strafe, double rotate) {
+     */
+    public void driveRobotCentricWithHeadingHold(double forward, double strafe, double rotate) {
         double botHeading = getYawRadians();
-
         double angularVelocity = imu.getRobotAngularVelocity(AngleUnit.RADIANS).zRotationRate;
+        double outputRotate = rotate;
 
-        // If the driver's rotation stick is pushed past 5%, manual turning takes over.
-        // If stick drift causes the heading hold to disengage unintentionally,
-        // increase this slightly (e.g., 0.08).
-        if (Math.abs(rotate) > 0.05 || Math.abs(angularVelocity) > 0.4) {
-            targetHeading = botHeading;
+        if (Math.abs(rotate) > 0.05) {
+            // Driver is actively steering: let manual rotation win and mark turning state.
             wasTurning = true;
             currentHeadingError = 0.0;
         } else {
             if (wasTurning) {
-                targetHeading = botHeading;
-                wasTurning = false;
+                // Capture new target heading once angular velocity settles after a manual turn.
+                if (Math.abs(angularVelocity) < maxHoldAngularVelocityRadPerSec) {
+                    targetHeading = botHeading;
+                    wasTurning = false;
+                }
             }
 
-            // Calculate raw heading error and normalize it to the range [-pi, pi] using atan2
+        if (!wasTurning) {
             double error = targetHeading - botHeading;
             currentHeadingError = Math.atan2(Math.sin(error), Math.cos(error));
 
-            if (Math.abs(currentHeadingError) < Math.toRadians(1.0)) {
+            if (Math.abs(currentHeadingError) < Math.toRadians(headingDeadbandDeg)) {
                 currentHeadingError = 0.0;
             }
 
-            rotate = kP * currentHeadingError;
-
-            // Caps maximum automatic rotational correction at 50% power (-0.5 to 0.5).
-            // Prevents the heading hold from aggressively overpowering your translation controls.
-            rotate = Math.max(-0.5, Math.min(0.5, rotate));
+            outputRotate = kP * currentHeadingError;
+            outputRotate = Math.max(-0.5, Math.min(0.5, outputRotate));
+        } else {
+            outputRotate = 0.0;
         }
-
-        // Apply a 2D Rotation Matrix to transform field-relative commands
-        // into robot-relative coordinates
-        double cosAngle = Math.cos(-botHeading);
-        double sinAngle = Math.sin(-botHeading);
-
-        double rotStrafe = strafe * cosAngle - forward * sinAngle;
-        double rotForward = strafe * sinAngle + forward * cosAngle;
-
-        this.drive(rotForward, rotStrafe, rotate);
     }
-}
 
-     */
+    this.drive(forward, strafe, outputRotate);
+}
 
     public void driveFieldRelative(double forward, double strafe, double rotate) {
         double botHeading = getYawRadians();
