@@ -80,7 +80,7 @@ public class BioBuzzStarterbotTeleopMecanum extends BioBuzzRobotBase {
     @Override
     public void start() {
         moveServo(blocker, BLOCKER_DOWN_POSITION);
-        moveServo(collector, COLLECTOR_UP_POSITION);
+        moveServo(collector, COLLECTOR_DOWN_POSITION);
     }
 
     @Override

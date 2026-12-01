@@ -34,6 +34,9 @@ public class BioBuzzAutonomousMecanumBot extends BioBuzzRobotBase {
     public void start() {
         runtime.reset();
         stateTimer.reset();
+        // Raise the blocker and the collector as soon as autonomous starts.
+        moveServo(blocker, BLOCKER_UP_POSITION);
+        moveServo(collector, COLLECTOR_UP_POSITION);
     }
 
     @Override
@@ -63,7 +66,7 @@ public class BioBuzzAutonomousMecanumBot extends BioBuzzRobotBase {
                 windmillShooting = stateTimer.seconds() >= FEED_DURATION - WINDMILL_LEAD_TIME;
                 if (stateTimer.seconds() >= FEED_DURATION) {
                     changeState(AutoState.FIRING);
-                    if (transfer != null) transfer.setPosition(TRANSFER_TILT_POSITION);
+                    if (transfer != null) transfer.setPosition(TRANSFER_STOW_POSITION);
                 }
                 break;
 
