@@ -64,9 +64,9 @@ public abstract class BioBuzzRobotBase extends OpMode {
     public static final int LAUNCHER_READY_MARGIN = LAUNCHER_TARGET_VELOCITY - LAUNCHER_MIN_VELOCITY;
 
     public static final double TRANSFER_STOW_POSITION = 0.05; // resting, down (higher values tilt it up)
-    public static final double TRANSFER_TILT_POSITION = 0.20; // small tilt up toward the flywheel
+    public static final double TRANSFER_TILT_POSITION = 0.125; // small tilt up toward the flywheel
     public static final double WINDMILL_GUARDING_POSITION = 0.2;
-    public static final double WINDMILL_SHOOTING_POSITION = 0.35; // ~60 deg on a 300 deg goBILDA servo
+    public static final double WINDMILL_SHOOTING_POSITION = 0.05; // ~45 deg the other way (left) from guarding; servo range is 0-1, so negatives just clamp to 0
 
     /*
      * Blocker and collector positions on the 0-1 servo scale. On this robot these servos only
