@@ -29,7 +29,10 @@ import com.qualcomm.robotcore.util.ElapsedTime;
 //@Disabled
 public class BioBuzzStarterbotTeleopMecanum extends BioBuzzRobotBase {
 
-    enum ShootState { IDLE, SPINNING_UP, FEEDING, FIRING }
+    enum ShootState { IDLE, SPINNING_UP, FEEDING, FIRING, RESET }
+
+    // How long RESET waits for the windmill and transfer to get back before a new shot can start.
+    static final double RESET_DURATION = 0.5;
 
     double intakePower;
     ShootState shootState = ShootState.IDLE;
@@ -83,6 +86,15 @@ public class BioBuzzStarterbotTeleopMecanum extends BioBuzzRobotBase {
         moveServo(collector, COLLECTOR_DOWN_POSITION);
     }
 
+    /** End or cancel a shot: stop the launcher and send the windmill and transfer back to start. */
+    private void startReset() {
+        shootState = ShootState.RESET;
+        fireTimer.reset();
+        launcher.setVelocity(0);
+        if (transfer != null) transfer.setPosition(TRANSFER_STOW_POSITION);
+        if (windmill != null) windmill.setPosition(WINDMILL_GUARDING_POSITION);
+    }
+
     @Override
     public void loop() {
         fwd = slew(deadzone(-gamepad1.left_stick_y), fwd);
@@ -128,9 +140,7 @@ public class BioBuzzStarterbotTeleopMecanum extends BioBuzzRobotBase {
 
             case SPINNING_UP:
                 if (shootPressed) {
-                    shootState = ShootState.IDLE;
-                    launcher.setVelocity(0);
-                    if (transfer != null) transfer.setPosition(TRANSFER_STOW_POSITION);
+                    startReset();
                 } else if (Math.abs(launcher.getVelocity()) >= shotMin) {
                     shootState = ShootState.FEEDING;
                     fireTimer.reset();
@@ -140,9 +150,7 @@ public class BioBuzzStarterbotTeleopMecanum extends BioBuzzRobotBase {
             case FEEDING:
                 intakePower = 1.0;
                 if (shootPressed) {
-                    shootState = ShootState.IDLE;
-                    launcher.setVelocity(0);
-                    if (transfer != null) transfer.setPosition(TRANSFER_STOW_POSITION);
+                    startReset();
                 } else if (fireTimer.seconds() >= FEED_DURATION) {
                     shootState = ShootState.FIRING;
                     fireTimer.reset();
@@ -153,9 +161,15 @@ public class BioBuzzStarterbotTeleopMecanum extends BioBuzzRobotBase {
             case FIRING:
                 intakePower = 1.0;
                 if (shootPressed || fireTimer.seconds() >= FIRE_DURATION) {
+                    startReset();
+                }
+                break;
+
+            case RESET:
+                // Windmill and transfer go back to their starting positions (set in startReset()
+                // and held by the windmill line below). Wait for them, then allow a new shot.
+                if (fireTimer.seconds() >= RESET_DURATION) {
                     shootState = ShootState.IDLE;
-                    launcher.setVelocity(0);
-                    if (transfer != null) transfer.setPosition(TRANSFER_STOW_POSITION);
                 }
                 break;
         }
