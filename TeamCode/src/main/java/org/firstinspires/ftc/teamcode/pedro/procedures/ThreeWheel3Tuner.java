@@ -509,7 +509,7 @@ public final class ThreeWheel3Tuner extends Procedure {
         text.append(String.format(Locale.ROOT, "leftPodY             %-22.4f %.4f%nrightPodY            %-22.4f %.4f%nstrafePodX           %-22.4f %.4f%n%n",
                 cur.leftPodY, ref.leftPodY, cur.rightPodY, ref.rightPodY, cur.strafePodX, ref.strafePodX));
         for (String l : b.lines) text.append(l).append("\n");
-        text.append("\n").append(stock).append("\n\n").append(team).append("\n\nJSON:\n").append(json).append("\n");
+        text.append("\n").append(team).append("\n\n").append(stock).append("\n\nJSON:\n").append(json).append("\n");
         ThreeWheelLive.saveResults(text.toString());
         for (String l : b.lines) ThreeWheelLog.add("RESULTS %s", l);
         ThreeWheelLog.add("RESULTS: forward %.10f strafe %.10f turn %.10f pods L %+.4f R %+.4f S %+.4f dirs %s/%s/%s",

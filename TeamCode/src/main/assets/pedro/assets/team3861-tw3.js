@@ -22,6 +22,7 @@
     const labels = Object.assign({}, rows[0][1], rows[1][1]);
     let page, request, socket, sending = false, direction = "normal", autoStart = false;
     let robotLog = [], live = null, liveTimer = null, liveFailures = 0, pendingStep = null;
+    let outputFormat = "3x";   // results code block format: "3x" = this team's ThreeWheelConfig (default), "2x" = stock Pedro
 
     const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
     function button(text, action, primary = false) {
@@ -391,7 +392,7 @@
             actions.append(button("Don't save", () => submit("back")));
         } else if (page.phase === "complete") {
             box.append(el("h2", "", "Pedro's numbers"));
-            p("Below: stock Pedro Pathing code and the values, ready to share. The full report is saved on the Control Hub in FIRST/team3861.");
+            p("Below: the code and the values, ready to share. The full report is saved on the Control Hub in FIRST/team3861.");
             const a = el("a", "three-wheel-primary tw3-download", "Download the report (.txt)");
             a.href = `http://${location.hostname}:${page.livePort || 10159}/results.txt`;
             actions.append(a);
@@ -419,14 +420,15 @@
         box.textContent = t;
     }
 
-    // the code to share: stock Pedro Pathing, this team's version, and plain JSON, each with Copy
+    // the code to share: one constants block with a 2.x/3.x format selector (3.x default), plus plain JSON, each with Copy
     function codeBlocks(r) {
         const box = el("section", "tw3-codes");
-        for (const [title, text] of [["Stock Pedro Pathing (Constants.java)", r.stock], ["This team's Pedro (ThreeWheelConfig)", r.team], ["Plain values (JSON)", r.json]]) {
-            if (!text) continue;
+        const addBlock = (title, text, extra) => {
+            if (!text) return;
             const part = el("div", "tw3-code");
             const top = el("div", "tw3-code-top");
             top.append(el("b", "", title));
+            if (extra) top.append(extra);
             const area = document.createElement("textarea");
             area.readOnly = true;
             area.value = text;
@@ -441,7 +443,21 @@
             }));
             part.append(top, area);
             box.append(part);
+        };
+        const formats = [
+            ["3x", "3.x (this team)", "This team's Pedro (ThreeWheelConfig)", r.team],
+            ["2x", "2.x (stock Pedro)", "Stock Pedro Pathing (Constants.java)", r.stock],
+        ];
+        const chosen = formats.find((f) => f[0] === outputFormat) || formats[0];
+        const seg = el("div", "tw3-format");
+        for (const [id, short] of formats) {
+            const b = button(short, () => { if (outputFormat !== id) { outputFormat = id; render(); } });
+            b.classList.toggle("tw3-format-active", outputFormat === id);
+            b.setAttribute("aria-pressed", String(outputFormat === id));
+            seg.append(b);
         }
+        addBlock(chosen[2], chosen[3], seg);
+        addBlock("Plain values (JSON)", r.json);
         return box;
     }
 

@@ -256,6 +256,9 @@ html, body { overflow-y: auto !important; height: auto !important; }
 .tw3-codes { display: grid; grid-template-columns: repeat(auto-fit, minmax(22rem, 1fr)); gap: .8rem; margin-top: .9rem; }
 .tw3-code-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: .3rem; }
 .tw3-code textarea { width: 100%; box-sizing: border-box; font: .78rem/1.4 ui-monospace, monospace; resize: vertical; }
+.tw3-format { display: flex; gap: .3rem; }
+.tw3-format button { padding: .25rem .6rem; }
+.tw3-format button.tw3-format-active { color: white; background: var(--tw-accent); border-color: var(--tw-accent); }
 .tw3-main.tw3-wide { grid-template-columns: 1fr; }
 .tw3-results tr.tw3-big td:last-child { color: #b42318; font-weight: 700; }
 .tw3-robot { font-weight: 700; color: #2456be; margin: 0 .8rem; align-self: center; }
