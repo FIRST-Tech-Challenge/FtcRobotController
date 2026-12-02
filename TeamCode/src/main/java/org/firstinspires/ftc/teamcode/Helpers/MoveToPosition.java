@@ -82,7 +82,7 @@ public class MoveToPosition {
             double yOut = yController.autoControl();
             double turnOut = headingController.autoControl();
 
-            dt.fieldOrientedDrive(xOut, yOut, turnOut);
+            dt.fieldOrientedDrive(yOut, xOut, turnOut);
 
             if (Math.abs(deltaX) < errThreshold[0] &&
                 Math.abs(deltaY) < errThreshold[1] &&

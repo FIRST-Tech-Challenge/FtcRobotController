@@ -14,7 +14,7 @@ import com.qualcomm.robotcore.util.ElapsedTime;
 
 public class Intake{
     private DcMotorEx intake;
-    private Servo transfer;
+    private CRServo transfer;
 
     //alright so default speed because it is easy to do and i want to
     //make this look like i actually did work today
@@ -33,7 +33,7 @@ public class Intake{
             intake = null;
         }
         try {*/
-            transfer = hardwareMap.get(Servo.class, "Transfer");
+            transfer = hardwareMap.get(CRServo.class, "Transfer");
         /*}
         catch (Exception e) {
             transfer = null;
@@ -53,13 +53,25 @@ public class Intake{
                 intake.setPower(0);
         }
     }
-    public void transferReset() {
-        transfer.setPosition(0);
-
+    public void intakeGO(boolean check1, double pow)
+    {
+        intake.setPower(pow);
     }
-    public void runTransfer() {
-        transfer.setPosition(0.8);
-
+    public void runIInTOut() {
+        intake.setPower(iSign*1);
+        transfer.setPower(1);
+    }
+    public void runIInTIn() {
+        intake.setPower(iSign*1);
+        transfer.setPower(-1);
+    }
+    public void runIOutTOut() {
+        intake.setPower(1);
+        transfer.setPower(1);
+    }
+    public void CEASEALLINTAKING(){
+        intake.setPower(0);
+        transfer.setPower(0);
     }
     public void runBottom(boolean check1, boolean check2, double pow)
     {
@@ -73,8 +85,6 @@ public class Intake{
         }
         if(transfer != null) {
             if (check1) {
-                transfer.setPosition(30);
-                transfer.setPosition(0);
             }
         }
     }

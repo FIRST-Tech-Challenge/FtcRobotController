@@ -65,9 +65,9 @@ public class IAndT {
     public void runTransferOut() {
         transfer.setPower(tSign*-DEFAULT_SPEED);
     }
-    public void runIAndTIn() {
+    public void runINoT() {
         intake.setPower(iSign*DEFAULT_SPEED);
-        transfer.setPower(tSign*DEFAULT_SPEED);
+        transfer.setPower(-tSign*DEFAULT_SPEED);
     }
     public void runIAndTOut() {
         intake.setPower(iSign*-DEFAULT_SPEED);

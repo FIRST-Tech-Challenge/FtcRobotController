@@ -9,7 +9,12 @@ import org.firstinspires.ftc.teamcode.Mechanism.Drivetrain;
 public class mtpTest extends OpMode {
     private Drivetrain dt;
 
-
+    private double[] errThreshold = {
+            1.5, 1.5, 0.0174 //cm,cm,radians
+    };
+    private double[] maxVel = {
+            0.6,0.6,0.35
+    };
 
     private MoveToPosition motionController;
 
@@ -24,20 +29,17 @@ public class mtpTest extends OpMode {
     }
 
     @Override
-    public void loop() {
+    public void init_loop(){
 
-        double[] errThreshold = {
-                1.5, 1.5, 0.0174 //cm,cm,radians
-        };
-        double[] maxVel = {
-                0.6,0.6,0.35
-        };
+        telemetry.addData("Odo Pos:", dt.odo.getPosition());
+    }
+    @Override
+    public void loop() {
 
         dt.updateOdo();
 
-        motionController.moveToPosition(new MoveToPosition.Pose(5,0,0), errThreshold, maxVel);
+        motionController.moveToPosition(new MoveToPosition.Pose(0,20,0), errThreshold, maxVel);
 
-        telemetry.addLine(dt.toString());
         telemetry.update();
     }
 

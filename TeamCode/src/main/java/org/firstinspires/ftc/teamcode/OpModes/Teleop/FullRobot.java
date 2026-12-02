@@ -35,7 +35,6 @@ public class FullRobot extends OpMode  {
         t = new Top(hardwareMap);
         shooter = new Flywheel(hardwareMap);
 
-        i.transferReset();
         runWheel = false;
         flywheelTarget = 3750;
     }
@@ -56,19 +55,17 @@ public class FullRobot extends OpMode  {
     public void loop()
     {
         dt.robotOrientedDrive(gamepad1.left_stick_y, -gamepad1.left_stick_x*2, -gamepad1.right_stick_x*0.8);
-        i.runIntake(gamepad1.right_trigger_pressed, gamepad1.left_trigger_pressed, 0.75);
 
-        if (gamepad1.aWasPressed() && !transferring) {
-            transferring = true;
-            transferTimer.reset();
-            i.runTransfer();
-        }
+        if (gamepad1.right_trigger > 0.2)
+            i.runIInTOut();
+        else if (gamepad1.left_trigger > 0.2)
+                i.runIOutTOut();
+            else if (gamepad1.circle)
+                    i.runIInTIn();
+                else i.CEASEALLINTAKING();
 
-        if (transferring && transferTimer.seconds() >= 0.5) {
-            i.transferReset();
-            transferring = false;
-        }
-        if(gamepad1.circleWasPressed())
+
+        if(gamepad1.crossWasPressed())
             runWheel = !runWheel;
 
         if(runWheel) {
@@ -90,7 +87,7 @@ public class FullRobot extends OpMode  {
         telemetry.addData("Output power", shooter.getMotorOutput());
 
 
-        telemetry.addData("Current Odo", dt.getPosition());
+        telemetry.addData("Current Odo", dt.getPositionRaw());
     }
 
 }
