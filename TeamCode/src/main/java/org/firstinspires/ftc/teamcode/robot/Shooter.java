@@ -25,6 +25,11 @@ public class Shooter {
 
     private boolean initialized = false;
 
+    // Full-power speed in MOTOR-shaft RPM, measured open loop on a fresh battery with the
+    // flywheel attached (4414 was measured with last year's flywheel at motor:flywheel 1:1 -
+    // recalibrate with the "Flywheel Calibration" OpMode when the flywheel or gearing changes).
+    // The encoder counts motor-shaft revs (28/rev), so this stays motor-side even with gearing
+    // between motor and flywheel: flywheel-shaft RPM = flywheelSpeedRpm / gearing.
     final double flywheelSpeedRpm = 4414; // RPM
 
     double flywheelPower = 0.77;
@@ -228,6 +233,24 @@ public class Shooter {
         telemetryMirror.addData(FLYWHEEL, STOPPED);
         //flywheel.setVelocity(0);
         flywheel.setPower(0);
+    }
+
+    /**
+     * Motor-shaft ticks/sec the closed loop commands at power 1.0 with the current tuning
+     * constants (magnitude; SHOOTER_FLYWHEEL_DIRECTION is not applied). The Flywheel
+     * Calibration OpMode compares this against the open-loop max the hardware reaches to
+     * report whether the constant artificially caps full power.
+     */
+    public double fullPowerTargetTicksPerSecond() {
+        return flywheelSpeedRpm * FLYWHEEL_RPM_2_CLICKS_PER_SECOND_CONVERSION;
+    }
+
+    /**
+     * Sets the teleop flywheel power fraction, clipped to the range startFlywheel enforces.
+     * The Flywheel Calibration OpMode sets 1.0 to drive the closed loop at full power.
+     */
+    public void setFlywheelPower(double power) {
+        this.flywheelPower = Range.clip(power, minFlywheelPower, maxFlywheelPower);
     }
 
     public void startFlywheel(TelemetryMirror telemetryMirror, double power) {
