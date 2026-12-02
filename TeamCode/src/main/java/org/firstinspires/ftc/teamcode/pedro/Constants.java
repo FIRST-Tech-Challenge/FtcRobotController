@@ -79,8 +79,13 @@ public class Constants {
      * Picks the localizer config from the robot identified by RobotBase so the same
      * build runs on both robots. Unknown robots fall back to alphabot's config.
      */
-    protected static ThreeWheelConfig localizerConfigFor(HardwareMap h) {
-        switch (RobotBase.robotId(h)) {
+    public static ThreeWheelConfig localizerConfigFor(HardwareMap h) {
+        return localizerConfigFor(RobotBase.robotId(h));
+    }
+
+    /** Same choice as TeleOp, by robot: BetaBot gets BETA, AlphaBot and unknown robots get ALPHA. */
+    public static ThreeWheelConfig localizerConfigFor(RobotBase.RobotId id) {
+        switch (id) {
             case BETABOT:
                 return LOCALIZER_CONFIG_BETA;
             case ALPHABOT:

@@ -4,6 +4,7 @@ import org.junit.jupiter.api.Test;
 
 import java.util.List;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -19,6 +20,32 @@ class ThreeWheelChecksTest {
     private static final String LEFT_NAME = "frontLeft";
     private static final String RIGHT_NAME = "frontRight";
     private static final String STRAFE_NAME = "backLeft";
+
+    @Test
+    void strafeStopPreservesTheLivePoseWhenRawTicksCorroborateIt() {
+        ResolutionMeasurement measured =
+                ThreeWheelChecks.resolutionAtStop(48.0, 0.0, 276.0, 24593.0, 276.0, 24595);
+        assertNotNull(measured);
+        assertEquals(24593.0 / 48.0, measured.ticksPerInch, 0.001);
+        assertEquals(24593.0, measured.primaryTicks, 0.001);
+        assertNull(ThreeWheelChecks.resolutionFlaw("Strafe", STRAFE_NAME, measured, 48.0));
+    }
+
+    @Test
+    void finalReadingWinsWhenThereIsNoReset() {
+        ResolutionMeasurement measured =
+                ThreeWheelChecks.resolutionAtStop(48.0, -24521.0, 71.0, -24200.0, 58.0, -24201);
+        assertNotNull(measured);
+        assertEquals(-24521.0, measured.primaryTicks, 0.001);
+        assertEquals(71.0, measured.crossTicks, 0.001);
+    }
+
+    @Test
+    void zeroOrUncorroboratedMotionStillFails() {
+        assertNull(ThreeWheelChecks.resolutionAtStop(48.0, 0.0, 8.0, 0.0, 8.0, 0));
+        assertNull(ThreeWheelChecks.resolutionAtStop(48.0, 0.0, 8.0, 24593.0, 8.0, 0));
+    }
+
 
     @Test
     void deadStrafeEncoderIsFlaggedWithNameAndTicks() {

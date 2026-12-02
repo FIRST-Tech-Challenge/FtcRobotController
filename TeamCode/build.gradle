@@ -7,6 +7,8 @@ apply plugin: 'org.jetbrains.kotlin.android'
 apply plugin: 'net.ltgt.errorprone'
 
 import net.ltgt.gradle.errorprone.CheckSeverity
+import org.gradle.api.artifacts.component.ModuleComponentIdentifier
+import org.gradle.api.artifacts.type.ArtifactTypeDefinition
 
 // Fail the build when a subclass declares a field that hides a field
 // inherited from a superclass (Error Prone "HidingField").
@@ -53,6 +55,8 @@ def getShortGitCommitSha = { ->
     return providers.exec { commandLine 'git', 'rev-parse', '--short', 'HEAD' }.standardOutput.asText.get().trim()
 }
 
+def shortGitCommitSha = getShortGitCommitSha()
+
 android {
     namespace = 'org.firstinspires.ftc.teamcode'
     kotlinOptions {
@@ -63,7 +67,7 @@ android {
     buildFeatures.buildConfig true
 
     defaultConfig {
-        versionName getBranchName() + "_" + getCommitCount() + "_" + getShortGitCommitSha()
+        versionName getBranchName() + "_" + getCommitCount() + "_" + shortGitCommitSha
         buildConfigField "String", "APP_BUILD_TIME", '"' + (new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSSZ", Locale.ROOT).format(new Date())) + '"'
         buildConfigField "boolean", "IS_PRODUCTION", "false"
     }
@@ -82,10 +86,59 @@ dependencies {
     testImplementation 'org.junit.jupiter:junit-jupiter:5.8.1'
     androidTestImplementation 'org.junit.jupiter:junit-jupiter:5.8.1'
 
-    implementation("org.jetbrains.kotlin:kotlin-stdlib") { version { strictly("2.4.0") } }
-    implementation("org.jetbrains.kotlin:kotlin-stdlib-jdk8") { version { strictly("2.4.0") } }
+    implementation("org.jetbrains.kotlin:kotlin-stdlib") { version { strictly("2.4.10") } }
+    implementation("org.jetbrains.kotlin:kotlin-stdlib-jdk8") { version { strictly("2.4.10") } }
 
     errorprone 'com.google.errorprone:error_prone_core:2.42.0'
     errorproneProcessor 'com.google.errorprone:error_prone_core:2.42.0'
     annotationProcessor 'com.google.errorprone:error_prone_core:2.42.0'
+}
+
+abstract class GenerateAutoTuneIndex extends DefaultTask {
+    @InputFile
+    abstract RegularFileProperty getTuningArchive()
+
+    @Input
+    abstract Property<String> getRevision()
+
+    @OutputDirectory
+    abstract DirectoryProperty getOutputDirectory()
+
+    @TaskAction
+    void generate() {
+        def indexPath = 'assets/pedro/index.html'
+        def upstreamIndex = new java.util.zip.ZipFile(tuningArchive.get().asFile).withCloseable { archive ->
+            def entry = archive.getEntry(indexPath)
+            if (entry == null) {
+                throw new GradleException("AutoTune dependency does not contain ${indexPath}")
+            }
+            archive.getInputStream(entry).getText('UTF-8')
+        }
+
+        if (!upstreamIndex.contains('</head>')) {
+            throw new GradleException('Cannot add team assets to the AutoTune index.')
+        }
+        def additions = """
+    <link rel="stylesheet" href="/assets/team3861-autotune.css">
+    <script src="/assets/team3861-autotune-log.js" data-version="${revision.get()}"></script>
+    <script defer src="/assets/team3861-autotune.js" data-version="${revision.get()}"></script>
+    <script defer src="/assets/team3861-tw3.js" data-version="${revision.get()}"></script>
+    <script defer src="/assets/team3861-connection.js" data-version="${revision.get()}"></script>
+"""
+        def output = outputDirectory.file('pedro/index.html').get().asFile
+        output.parentFile.mkdirs()
+        output.setText(upstreamIndex.replace('</head>', additions + '</head>'), 'UTF-8')
+    }
+}
+
+androidComponents.onVariants(androidComponents.selector().all()) { variant ->
+    def tuningArchiveFiles = variant.runtimeConfiguration.incoming.artifactView {
+        componentFilter { id -> id instanceof ModuleComponentIdentifier && id.group == 'com.pedropathing' && id.module == 'tuning' }
+        attributes.attribute(ArtifactTypeDefinition.ARTIFACT_TYPE_ATTRIBUTE, 'aar')
+    }.files
+    def generateIndex = tasks.register("generate${variant.name.capitalize()}AutoTuneIndex", GenerateAutoTuneIndex) {
+        tuningArchive.set(layout.file(tuningArchiveFiles.elements.map { it.iterator().next().asFile }))
+        revision.set(shortGitCommitSha)
+    }
+    variant.sources.assets.addGeneratedSourceDirectory(generateIndex, { task -> task.outputDirectory })
 }

@@ -43,6 +43,11 @@ public class RobotBase {
         return CACHED_ID;
     }
 
+    /** The robot a configuration file name belongs to (UNKNOWN if none). */
+    public static RobotId robotIdForConfig(String config) {
+        return ROBOT_BY_CONFIG.getOrDefault(config, RobotId.UNKNOWN);
+    }
+
     /** Name of the currently active configuration file, as shown on the Driver Station. */
     public static String activeConfigName(HardwareMap hardwareMap) {
         android.app.Activity activity = (android.app.Activity) hardwareMap.appContext;
