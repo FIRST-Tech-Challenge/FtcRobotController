@@ -69,9 +69,9 @@ public class Drivetrain {
      * rotate 270° the wrong way when it could rotate 90° the right way.
      */
     public static double angleDifference(double target, double current) {
-        double diff = (target - current) % 360.0;
-        if (diff > Math.PI)  diff -= 2 * Math.PI;
-        if (diff <= -Math.PI) diff += 2 * Math.PI;
+        double diff = (target - current);
+        if (diff >= Math.PI)  diff -= 2 * Math.PI;
+        if (diff < -Math.PI) diff += 2 * Math.PI;
         return diff;
     }
 
@@ -133,7 +133,7 @@ public class Drivetrain {
 
 
         // Use raw heading directly — no normalization needed
-        double currentAngle = Math.toRadians(-odo.getPinpoint().getHeading());
+        double currentAngle = -odo.getPinpoint().getHeading();
 
         while(currentAngle < (2*Math.PI))
             currentAngle += (2*Math.PI);

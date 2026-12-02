@@ -12,7 +12,7 @@ public class PID {
     private double errorSum;
     private double lastError;
     public double lastOutput, currentOutput;
-    private double integralLimit = 5.0;
+    private double integralLimit = 0.2;
     private int deltaTime;
     private long lastTime;
 
@@ -48,9 +48,14 @@ public class PID {
         if(deltaTime < 5)
             return lastOutput;
 
+        deltaTime /= 1000;
+
         double currentError = currentTarget - current;
         errorSum += currentError * deltaTime;
-
+        if (ki != 0) {
+            double maxSum = integralLimit / ki;
+            errorSum = Math.max(-maxSum, Math.min(maxSum, errorSum));
+        }
         if (errorSum > integralLimit) {
             errorSum = integralLimit;
         } else if (errorSum < -integralLimit) {

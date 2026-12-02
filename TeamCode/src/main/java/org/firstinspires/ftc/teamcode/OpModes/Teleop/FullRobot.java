@@ -87,7 +87,7 @@ public class FullRobot extends OpMode  {
         telemetry.addData("Output power", shooter.getMotorOutput());
 
 
-        telemetry.addData("Current Odo", dt.getPositionRaw());
+        telemetry.addData("Drtivetrain", dt.toString());
     }
 
 }

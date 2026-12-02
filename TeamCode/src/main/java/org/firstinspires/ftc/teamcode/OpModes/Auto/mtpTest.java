@@ -15,7 +15,7 @@ public class mtpTest extends OpMode {
     private double[] maxVel = {
             0.6,0.6,0.35
     };
-
+    private boolean started, done = false;
     private MoveToPosition motionController;
 
     @Override
@@ -31,15 +31,23 @@ public class mtpTest extends OpMode {
     @Override
     public void init_loop(){
 
-        telemetry.addData("Odo Pos:", dt.odo.getPosition());
+        telemetry.addData("Odo Pos:", dt.toString());
     }
     @Override
     public void loop() {
 
         dt.updateOdo();
 
-        motionController.moveToPosition(new MoveToPosition.Pose(0,20,0), errThreshold, maxVel);
+        motionController.start(new MoveToPosition.Pose(0,20,0), errThreshold, maxVel);
+        if (!started) {
+            motionController.start(new MoveToPosition.Pose(0, 20, 0), errThreshold, maxVel);
+            started = true;
+        }
+        if (!done) {
+            done = motionController.update();
+        }
 
+        telemetry.addData("Drivetrain:", dt.toString());
         telemetry.update();
     }
 
