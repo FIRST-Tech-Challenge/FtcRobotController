@@ -34,7 +34,8 @@ import com.qualcomm.robotcore.hardware.DcMotor;
  * added to the Driver Station.
  */
 
-@TeleOp
+
+@TeleOp(name = "Test: Drivetrain", group = "Test")
 
 public class BiobuzzDriveTest extends LinearOpMode {
 
