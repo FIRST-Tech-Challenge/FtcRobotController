@@ -1,5 +1,6 @@
 package org.firstinspires.ftc.teamcode;
 
+
 import com.qualcomm.robotcore.eventloop.opmode.OpMode;
 import com.qualcomm.robotcore.eventloop.opmode.Autonomous;
 import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
@@ -11,8 +12,9 @@ import org.firstinspires.ftc.robotcore.external.navigation.Pose2D;
 
 // Remember to always reset clock @ end of specific state if you want timed events (unless you want to do more math)
 @Autonomous
-public class AutoModeR2 extends OpMode {
+public class AutoModeRD2 extends OpMode {
 
+    private List<PathPoint> pathList;
     private ElapsedTime clock = new ElapsedTime();
     private State currentState;
     private MecanumDrive drive;
@@ -26,16 +28,14 @@ public class AutoModeR2 extends OpMode {
     private enum State{
         TURNON,
         DELAY,
-        MOVE1,
-        MOVE2,
-        MOVE3,
-        MOVE4,
+        READPATH,
         STOP
     }
 
     @Override 
     public void init(){
         currentState = State.TURNON;
+        pathList = PathPoint.addPathR2();
         loc = new Localizer(hardwareMap, "gbpoc");
         drive = new MecanumDrive(hardwareMap, loc);
         intake = new IntakeDriver(hardwareMap, "intake");
@@ -64,43 +64,34 @@ public class AutoModeR2 extends OpMode {
         String position = String.format("x=%6d  y=%6d  r=%6d", currX, currY, theta);
         telemetry.addData("Position",position);
         if(currentState==State.TURNON){
+            turret.resetTurretPos();
             transfer.collect();
             intake.run();
-            if(clock.seconds() >= 2){
+            if(clock.seconds() >= .5){
                 turret.resetTurretPos();
                 clock.reset();
-                currentState = State.DELAY;
+                currentState = State.READPATH;
             }
         }
         if(currentState==State.DELAY){
             if(clock.seconds()>DELAY_TIME){
                 clock.reset();
-                currentState=State.MOVE1
+                currentState = State.READPATH;
             }
         }
-        if(currentState==State.MOVE1){
-            if(drive.moveTo(20,-2380,0)||clock.seconds()>2){
-                clock.reset();
-                currentState = State.MOVE2;
-            }
-        }
-        if(currentState==State.MOVE2){
-            turret.turn(0.001);
-            if(drive.moveTo(1320,-2380,0)||clock.seconds()>1){
-                clock.reset();
-                currentState = State.MOVE3;
-            }
-        }
-        if(currentState==State.MOVE3){
-            if(drive.moveTo(20,-2380,0)||clock.seconds()>1){
-                clock.reset();
-                currentState = State.MOVE4;
-            }
-        }
-        if(currentState==State.MOVE4){
-            if(drive.moveTo(0,-1000,0)||clock.seconds()>2.5){ // Goes to parking area
-                clock.reset();
-                currentState = State.STOP;
+        if(currentState==State.READPATH){
+            if(pathList.size() == 0){
+                currentState=State.STOP;
+            }else{
+                PathPoint next = pathList.get(0);
+                double nextX = next.giveX();
+                double nextY = next.giveY();
+                double nextH = next.giveH();
+                double nextT = next.giveTimeLim();
+                if(drive.moveTo(nextX, nextY, nextH) || clock.seconds()>nextT){
+                    clock.reset();
+                    pathList.remove(0);
+                }
             }
         }
         if(currentState==State.STOP){

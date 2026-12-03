@@ -11,7 +11,7 @@ import org.firstinspires.ftc.robotcore.external.navigation.Pose2D;
 
 // Remember to always reset clock @ end of specific state if you want timed events (unless you want to do more math)
 @Autonomous
-public class AutoModeR1 extends OpMode {
+public class AutoModeRD1 extends OpMode {
 
     private ElapsedTime clock = new ElapsedTime();
     private State currentState;
@@ -21,16 +21,17 @@ public class AutoModeR1 extends OpMode {
     private TransferDriver transfer;
     private MotorSpeedController flywheel;
     private TurretDriver turret;
+    private final double DELAY_TIME = 15;
 
     private enum State{
         TURNON,
+        DELAY,
         MOVEFORWARD,
         MOVEBACKWARD,
         SHOOT,
         TURNTURRET,
         PARK,
-        STOP,
-        DELAY
+        STOP
     }
 
     @Override 
@@ -75,8 +76,8 @@ public class AutoModeR1 extends OpMode {
                 currentState = State.DELAY;
             }
         }
-        if(currentState==State.DELAY) {
-            if(clock.seconds() >= 13) {
+        if(currentState==State.DELAY){
+            if(clock.seconds()>DELAY_TIME){
                 clock.reset();
                 currentState = State.MOVEFORWARD;
             }
@@ -121,3 +122,5 @@ public class AutoModeR1 extends OpMode {
         }
     }
 }
+
+
