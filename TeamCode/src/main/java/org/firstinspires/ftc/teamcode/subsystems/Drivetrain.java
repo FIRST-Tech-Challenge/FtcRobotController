@@ -96,6 +96,7 @@ public class Drivetrain {
      * Inputs:
      * hardwareMap - hardwareMap from the parent opMode
      * name - name for the motor in the hardware map
+     * reverse - is the motor reversed?
      * .
      * Note: all drive motors are initialized in the same way
      *********************/
@@ -151,7 +152,6 @@ public class Drivetrain {
      * Inputs:
      * brake - boolean: true means brake when power=0
      *********************/
-
     public void brakeOnZeroPower(boolean brake) {
         if (brake) {
             frontLeft.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
@@ -331,7 +331,7 @@ public class Drivetrain {
     ////////////////////////////////////
     /// DRIVE_DIRECTION
     ////////////////////////////////////
-    public enum DRIVE_DIRECTION {
+    public static enum DRIVE_DIRECTION {
         FORWARD,
         REVERSE
     }
@@ -356,7 +356,7 @@ public class Drivetrain {
     /// Note: these parameters probably need to be tweaked every year
 
 
-    public DriveParameters getDriveParametersForSlowForward() {
+    public static DriveParameters getDriveParametersForSlowForward() {
         DriveParameters slowForward = new DriveParameters();
         slowForward.vCMax = 0.25;
         slowForward.vDiffMax = 0.35;
@@ -367,7 +367,7 @@ public class Drivetrain {
     }
 
 
-    public DriveParameters getDriveParametersForMediumForward() {
+    public static DriveParameters getDriveParametersForMediumForward() {
         DriveParameters mediumForward = new DriveParameters();
         mediumForward.vCMax = 0.6;
         mediumForward.vDiffMax = 0.5;
@@ -377,7 +377,7 @@ public class Drivetrain {
         return mediumForward;
     }
 
-    public DriveParameters getDriveParametersForMediumFastForward() {
+    public static DriveParameters getDriveParametersForMediumFastForward() {
         DriveParameters mediumFastForward = new DriveParameters();
         mediumFastForward.vCMax = 0.65;
         mediumFastForward.vDiffMax = 0.6;
@@ -388,7 +388,7 @@ public class Drivetrain {
     }
 
 
-    public DriveParameters getDriveParametersForFastForward() {
+    public static DriveParameters getDriveParametersForFastForward() {
         DriveParameters fastForward = new DriveParameters();
         fastForward.vCMax = 0.7;
         fastForward.vDiffMax = 0.65;
@@ -399,7 +399,7 @@ public class Drivetrain {
     }
 
 
-    public DriveParameters getDriveParametersForTurbo() {
+    public static DriveParameters getDriveParametersForTurbo() {
         DriveParameters turbo = new DriveParameters();
         turbo.vCMax = 2;
         turbo.vDiffMax = 1.5;

@@ -2,30 +2,41 @@ package org.firstinspires.ftc.teamcode;
 
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.hardware.HardwareMap;
+import com.qualcomm.robotcore.util.ElapsedTime;
 
 import org.firstinspires.ftc.teamcode.subsystems.Drivetrain;
+import org.firstinspires.ftc.teamcode.subsystems.Intake;
+import org.firstinspires.ftc.teamcode.subsystems.Shooter;
+import org.firstinspires.ftc.teamcode.subsystems.Spindexer;
 
 
 public class RoRobot {
 
     ////////////////////////////////////
     // parent opmode
-    ////////////////////////////////////
+    /// /////////////////////////////////
     public LinearOpMode opMode = null;
 
     ////////////////////////////////////
     // Hardware interface
-    ////////////////////////////////////
+    /// /////////////////////////////////
     public HardwareMap hardwareMap = null;
 
-    Drivetrain drivetrain = null;
+    public Drivetrain drivetrain = null;
+    public Intake intake = null;
+    public Shooter shooter = null;
+    public Spindexer spindexer = null;
 
+    ////////////////////////////////////
+    // Other components
+    /// /////////////////////////////////
+    public ElapsedTime runtime = new ElapsedTime();
 
 
 
     ////////////////////////////////////
     // Important Constants
-    ////////////////////////////////////
+    /// /////////////////////////////////
 
     public static boolean isAutoRed = true;
 
@@ -38,16 +49,15 @@ public class RoRobot {
     //
     ////////////////////////////////////////////////////////////////////////
     // #####################################################################
-    ////////////////////////////////////////////////////////////////////////
-    //
-    // Android Studio was complaining about there being no constructor.
-    // So now there is a constructor, but it does nothing.
-    //
-    ////////////////////////////////////
 
-
-    public RoRobot() {
-        // do nothing
+    /// /////////////////////////////////////////////////////////////////////
+    public RoRobot(HardwareMap myHardwareMap, LinearOpMode parentOpMode) {
+        hardwareMap = myHardwareMap;
+        opMode = parentOpMode;
+        drivetrain = new Drivetrain(this);
+        shooter = new Shooter(this);
+        spindexer = new Spindexer(this, drivetrain.frontLeft);
+        intake = new Intake(this, spindexer);
     }
 
 
@@ -69,7 +79,7 @@ public class RoRobot {
 
     /*********************
      * initializeAuto
-     * - initialization for auto opmodes
+     * - extra initialization needed for auto opmodes
      * .
      * Inputs:
      * hardwareMap - hardwareMap from the parent opMode
@@ -77,23 +87,16 @@ public class RoRobot {
      *********************/
 
 
-    public void initializeAuto(HardwareMap hardwareMap, LinearOpMode opMode) {
-        initializeGeneric(hardwareMap, opMode);
-
+    public void initializeAuto() {
         drivetrain.initializeOdoPosition();
         opMode.sleep(500);
 
         drivetrain.brakingOff();
-        // TODO: set up the other subsystems
     }
 
-    public void initializeAutoNotOdo(HardwareMap hardwareMap, LinearOpMode opMode) {
-        initializeGeneric(hardwareMap, opMode);
+    public void initializeAutoNotOdo() {
         drivetrain.brakingOff();
-        // TODO: set up the other subsystems
     }
-
-
 
 
     /*********************
@@ -104,37 +107,8 @@ public class RoRobot {
      * hardwareMap - hardwareMap from the parent opMode
      * opMode - parent opMode
      *********************/
-    public void initializeTeleOp(HardwareMap hardwareMap, LinearOpMode opMode) {
-        initializeGeneric(hardwareMap, opMode);
+    public void initializeTeleOp() {
+        // no extra initialization needed so far
     }
-
-
-    /*********************
-     * initializeGeneric
-     * - Generic initialization for all opmodes
-     * .
-     * Inputs:
-     * hardwareMap - hardwareMap from the parent opMode
-     * opMode - parent opMode
-     *********************/
-    public void initializeGeneric(HardwareMap myHardwareMap, LinearOpMode parentOpMode) {
-        ////////////////////////////////////
-        // save the parent opmode for later use
-
-        hardwareMap = myHardwareMap;
-        opMode = parentOpMode;
-
-        ////////////////////////////////////
-        // set up the subsystems used in all opmodes
-        drivetrain = new Drivetrain(this);
-        // TODO: set up the other subsystems
-
-    }
-
-
-
-
-
 
 }
-
