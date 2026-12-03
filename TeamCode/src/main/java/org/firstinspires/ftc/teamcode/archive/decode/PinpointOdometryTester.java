@@ -22,6 +22,7 @@
 
 package org.firstinspires.ftc.teamcode.archive.decode;
 
+import com.qualcomm.robotcore.eventloop.opmode.Disabled;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.hardware.gobilda.GoBildaPinpointDriver;
 
@@ -57,6 +58,8 @@ For support, contact tech@gobilda.com
 
 -Ethan Doak
  */
+
+@Disabled
 
 @TeleOp(name= "PinPoint Odometry Tester", group="Linear OpMode")
 //@Disabled

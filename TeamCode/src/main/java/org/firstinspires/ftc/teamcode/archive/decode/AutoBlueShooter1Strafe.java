@@ -1,10 +1,13 @@
 package org.firstinspires.ftc.teamcode.archive.decode;
 
 import com.qualcomm.robotcore.eventloop.opmode.Autonomous;
+import com.qualcomm.robotcore.eventloop.opmode.Disabled;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 
 import org.firstinspires.ftc.teamcode.archive.decode.RoRobotDecode.DriveParameters;
 import org.firstinspires.ftc.teamcode.util.RoPose;
+
+@Disabled
 
 @Autonomous(name = "Auto Blue Shooter 1 Strafe", group = "auto", preselectTeleOp="Decode Teleop")
 public class AutoBlueShooter1Strafe extends LinearOpMode {

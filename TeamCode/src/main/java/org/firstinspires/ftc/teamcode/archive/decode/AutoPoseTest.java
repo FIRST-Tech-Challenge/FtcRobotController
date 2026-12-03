@@ -3,12 +3,13 @@ package org.firstinspires.ftc.teamcode.archive.decode;
 import com.qualcomm.robotcore.eventloop.opmode.Autonomous;
 import org.firstinspires.ftc.teamcode.archive.decode.RoRobotDecode.DRIVE_DIRECTION;
 
+import com.qualcomm.robotcore.eventloop.opmode.Disabled;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 
 import org.firstinspires.ftc.teamcode.archive.decode.RoRobotDecode.DriveParameters;
 import org.firstinspires.ftc.teamcode.util.RoPose;
 
-//@Disabled
+@Disabled
 
 @Autonomous(name="AutoPoseTest", group="test")
 public class AutoPoseTest extends LinearOpMode {

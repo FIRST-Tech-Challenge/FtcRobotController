@@ -10,7 +10,6 @@ import com.qualcomm.robotcore.eventloop.opmode.Disabled;
 
 @Disabled
 
-
 @Autonomous(name = "Blue Shooter 2 Rapid", group = "auto")
 public class AutoBlueShooter2Rapid extends LinearOpMode {
     public RoRobotDecode robot = new RoRobotDecode();

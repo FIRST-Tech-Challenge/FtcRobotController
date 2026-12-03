@@ -1,5 +1,6 @@
 package org.firstinspires.ftc.teamcode.archive.decode;
 
+import com.qualcomm.robotcore.eventloop.opmode.Disabled;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import android.util.Log;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
@@ -7,6 +8,7 @@ import com.qualcomm.robotcore.util.Range;
 import java.util.Locale;
 
 
+@Disabled
 
 @TeleOp(name = "Test: Flywheel", group = "Testing")
 

@@ -1,11 +1,14 @@
 package org.firstinspires.ftc.teamcode.archive.decode;
 
 import com.qualcomm.robotcore.eventloop.opmode.Autonomous;
+import com.qualcomm.robotcore.eventloop.opmode.Disabled;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import org.firstinspires.ftc.teamcode.archive.decode.RoRobotDecode.DriveParameters;
 
 
 // normal starting point at (33.4, 31.5, 90)
+
+@Disabled
 
 @Autonomous(name="SimpleLeave", group="auto", preselectTeleOp="Decode Teleop")
 public class AutoSimpleLeave extends LinearOpMode {

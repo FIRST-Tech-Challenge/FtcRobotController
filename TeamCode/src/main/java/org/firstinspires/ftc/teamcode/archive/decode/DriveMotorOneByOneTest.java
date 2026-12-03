@@ -1,8 +1,10 @@
 package org.firstinspires.ftc.teamcode.archive.decode;
+import com.qualcomm.robotcore.eventloop.opmode.Disabled;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import org.firstinspires.ftc.teamcode.archive.decode.RoRobotDecode.DriveParameters;
 
+@Disabled
 
 @TeleOp(name = "DriveMotorOneByOneTest", group = "test")
 public class DriveMotorOneByOneTest extends LinearOpMode {

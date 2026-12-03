@@ -1,8 +1,11 @@
 package org.firstinspires.ftc.teamcode.archive.decode;
 
+import com.qualcomm.robotcore.eventloop.opmode.Disabled;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.hardware.Servo;
 import com.qualcomm.robotcore.util.Range;
+
+@Disabled
 
 @com.qualcomm.robotcore.eventloop.opmode.TeleOp(name="LiftTest", group="Testing")
 public class LiftTest extends LinearOpMode {

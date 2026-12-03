@@ -1,7 +1,10 @@
 package org.firstinspires.ftc.teamcode.archive.decode;
 
+import com.qualcomm.robotcore.eventloop.opmode.Disabled;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.hardware.Servo;
+
+@Disabled
 
 @com.qualcomm.robotcore.eventloop.opmode.TeleOp(name="Gate and Kicker Test", group="Testing")
 public class GateAndKickerTest extends LinearOpMode {

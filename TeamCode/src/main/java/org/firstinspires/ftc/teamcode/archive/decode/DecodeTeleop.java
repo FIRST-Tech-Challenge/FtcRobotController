@@ -1,6 +1,7 @@
 package org.firstinspires.ftc.teamcode.archive.decode;
 
 
+import com.qualcomm.robotcore.eventloop.opmode.Disabled;
 import com.qualcomm.robotcore.util.Range;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
@@ -9,6 +10,7 @@ import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import org.firstinspires.ftc.teamcode.archive.decode.RoRobotDecode.DriveParameters;
 import org.firstinspires.ftc.teamcode.util.RoPose;
 
+@Disabled
 
 @TeleOp(name = "Decode Teleop", group = "AAFirst Group")
 

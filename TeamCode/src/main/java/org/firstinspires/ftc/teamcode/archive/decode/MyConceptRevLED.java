@@ -45,9 +45,12 @@ package org.firstinspires.ftc.teamcode.archive.decode;
  *
  * You can buy this product here:  https://www.revrobotics.com/rev-31-2010/
  */
+import com.qualcomm.robotcore.eventloop.opmode.Disabled;
 import com.qualcomm.robotcore.eventloop.opmode.OpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.qualcomm.robotcore.hardware.LED;
+
+@Disabled
 
 @TeleOp(name = "Concept: RevLED", group = "Concept")
 
