@@ -62,7 +62,7 @@ public class PathPoint {
     public static List<PathPoint> addPathR2() {
         List<PathPoint> pathList = new ArrayList<PathPoint>();
         pathList.add(new PathPoint(50,-1000,0,BASETIMELIM+1));
-        pathList.add(new PathPoint(50,-2380,0,BASETIMELIM));
+        pathList.add(new PathPoint(50,-2380,0,BASETIMELIM+1));
         pathList.add(new PathPoint(1320,-2380,0,BASETIMELIM));
         pathList.add(new PathPoint(50,-2380,0,BASETIMELIM+1.5));
         pathList.add(new PathPoint(0,-1000,0,BASETIMELIM+1.5));
