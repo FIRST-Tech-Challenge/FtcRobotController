@@ -109,13 +109,14 @@ public class mainDrivePedroPathing extends LinearOpMode {
 
             override = this.gamepad2.y;
 
-            if(this.gamepad2.left_trigger>=0.03){
-                //forward direction
-                transfer0.setPower(-this.gamepad2.left_trigger);
-                transfer1.setPower(-this.gamepad2.left_trigger);
-                transfer2.setPower(-this.gamepad2.left_trigger);
-            } else if (this.gamepad2.right_trigger>=0.03) {
-                //reverse direction
+            if(this.gamepad2.left_trigger_pressed){
+                //intake
+                transfer0.setPower(this.gamepad2.left_trigger);
+                transfer1.setPower(this.gamepad2.left_trigger);
+                transfer2.setPower(this.gamepad2.left_trigger);
+                intake.setPower(this.gamepad2.left_trigger);
+            } else if (this.gamepad2.right_trigger_pressed) {
+                //launch
                 transfer0.setPower(this.gamepad2.right_trigger);
                 transfer1.setPower(this.gamepad2.right_trigger);
                 transfer2.setPower(this.gamepad2.right_trigger);
@@ -159,11 +160,11 @@ public class mainDrivePedroPathing extends LinearOpMode {
                 }
             }
 
-            if (this.gamepad2.a && intake.getPower()<=0 && pass && !override){
+            if (this.gamepad2.right_trigger>=0.03 && intake.getPower()<=0 && pass && !override){
                 //must be opposite for them to push in same direction
                 launcher0.setPower(-1);
                 launcher1.setPower(1);
-            } else if (!override && launcher0.getPower()<0.9) {
+            } else if (!override && launcher0.getPower()<0.01) {
                 launcher0.setPower(0);
                 launcher1.setPower(0);
             } else if (intake.getPower()<=0 && override){
@@ -175,24 +176,22 @@ public class mainDrivePedroPathing extends LinearOpMode {
                 //code for up state
                 flower0.setPosition(flowerPickup0Up);
                 flower1.setPosition(flowerPickUp1Up);
-            } else if (this.gamepad2.x) {
+            } else if (this.gamepad2.a) {
                 //code for down state
                 flower0.setPosition(flowerPickup0Down);
                 flower1.setPosition(flowerPickUp1Down);
             }
 
-            if (this.gamepad2.dpad_right) {
-                intake.setPower(1);
-            } else if (this.gamepad2.dpad_left) {
+            if (this.gamepad2.leftTriggerWasReleased()) {
                 intake.setPower(-1);
-            } else if (this.gamepad2.dpad_down) {
+            } else if (this.gamepad2.x) {
                 intake.setPower(0);
             }
 
-            if (this.gamepad2.left_bumper && powerLevel > 0 && spinnerTimer == 0) {
+            if (this.gamepad2.dpad_down && powerLevel > 0 && spinnerTimer == 0) {
                 powerLevel--;
                 spinnerTimer = getRuntime();
-            } else if (this.gamepad2.right_bumper
+            } else if (this.gamepad2.dpad_up
                     && powerLevel < spinnerPower.length - 1
                     && spinnerTimer == 0) {
                 powerLevel++;
@@ -202,10 +201,11 @@ public class mainDrivePedroPathing extends LinearOpMode {
                 spinnerTimer = 0;
             }
 
-            if (this.gamepad2.left_stick_button) {
+            if (this.gamepad2.leftBumperWasPressed() && !nectarLaunch) {
                 launcherBackplate.setPosition(launchNectar);
                 nectarLaunch=true;
-            } else if (this.gamepad2.right_stick_button) {
+            }
+            if (this.gamepad2.rightBumperWasPressed() && nectarLaunch) {
                 launcherBackplate.setPosition(launchPollen);
                 nectarLaunch=false;
             }
