@@ -1,3 +1,6 @@
+// Pose2D startingPosition= new Pose2D(DistanceUnit.MM,-1549.4, 1524, AngleUnit.RADIANS, 0);
+// odo.setPosition(startingPosition);
+
 package org.firstinspires.ftc.teamcode;
 
 import java.util.List;
@@ -42,6 +45,8 @@ public class AutoModeR2 extends OpMode {
         transfer = new TransferDriver(hardwareMap, "transfer", "feed");
         turret = new TurretDriver(hardwareMap, "flywheel", "turretServo");
         telemetry.addData("Status", "Init OK");
+        Pose2D startingPosition= new Pose2D(DistanceUnit.MM,-1549.4, 1524, AngleUnit.RADIANS, 0);
+        odo.setPosition(startingPosition);
     }
 
     @Override
@@ -76,17 +81,17 @@ public class AutoModeR2 extends OpMode {
         if(currentState==State.READPATH){
             if(pathList.size() == 0){
                 currentState=State.STOP;
+            }else{
+                PathPoint next = pathList.get(0);
+                double nextX = next.giveX();
+                double nextY = next.giveY();
+                double nextH = next.giveH();
+                double nextT = next.giveTimeLim();
+                if(drive.moveTo(nextX, nextY, nextH) || clock.seconds()>nextT){
+                    clock.reset();
+                    pathList.remove(0);
+                }
             }
-            PathPoint next = pathList.get(0);
-            double nextX = next.giveX();
-            double nextY = next.giveY();
-            double nextH = next.giveH();
-            double nextT = next.giveTimeLim();
-            if(drive.moveTo(nextX, nextY, nextH) || clock.seconds()>nextT){
-                clock.reset();
-                pathList.remove(0);
-            }
-            
         }
         if(currentState==State.STOP){
             intake.stop();
