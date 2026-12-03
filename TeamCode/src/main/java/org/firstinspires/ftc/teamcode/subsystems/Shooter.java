@@ -1,10 +1,9 @@
 package org.firstinspires.ftc.teamcode.subsystems;
 
-import com.qualcomm.robotcore.hardware.CRServo;
-import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.HardwareMap;
 import com.qualcomm.robotcore.hardware.Servo;
+import com.qualcomm.robotcore.util.Range;
 
 import org.firstinspires.ftc.teamcode.RoRobot;
 
@@ -22,8 +21,8 @@ public class Shooter {
     Servo hood;
 
     // Flywheel Motors
-    public DcMotor topShooter = null;
-    public DcMotor bottomShooter = null;
+    public DcMotorEx topShooter = null;
+    public DcMotorEx bottomShooter = null;
 
     ///////////////////////////////////
     /// hardware I use but don't manage
@@ -40,7 +39,7 @@ public class Shooter {
     public double TBHpower = 1;
     public double TBHerror;
     public double shooterPower = 1;
-    public double targetSpeed = 0;
+    public double targetVelocity = 0;
 
     ///////////////////////////////////
     /// CONSTANTS
@@ -86,15 +85,15 @@ public class Shooter {
      * .
      * Note: both shooter motors are initialized in the same way
      *********************/
-    private DcMotor getAndInitShooterMotor(HardwareMap hardwareMap, String name, boolean reverse) {
-        DcMotor motor = hardwareMap.get(DcMotor.class, name);
-        motor.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.FLOAT);
-        motor.setMode(DcMotor.RunMode.STOP_AND_RESET_ENCODER);
-        motor.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
+    private DcMotorEx getAndInitShooterMotor(HardwareMap hardwareMap, String name, boolean reverse) {
+        DcMotorEx motor = hardwareMap.get(DcMotorEx.class, name);
+        motor.setZeroPowerBehavior(DcMotorEx.ZeroPowerBehavior.FLOAT);
+        motor.setMode(DcMotorEx.RunMode.STOP_AND_RESET_ENCODER);
+        motor.setMode(DcMotorEx.RunMode.RUN_WITHOUT_ENCODER);
         if (reverse) {
-            motor.setDirection(DcMotor.Direction.REVERSE);
+            motor.setDirection(DcMotorEx.Direction.REVERSE);
         } else {
-            motor.setDirection(DcMotor.Direction.FORWARD);
+            motor.setDirection(DcMotorEx.Direction.FORWARD);
         }
         return motor;
     }
@@ -130,5 +129,76 @@ public class Shooter {
     public void off() {
         setPower(0);
     }
+
+
+    ////////////////////////////////////////////////////////////////////////
+    ////////////////////////////////////////////////////////////////////////
+    ////////////////////////////////////////////////////////////////////////
+
+    ////////////////////////////////////
+    // SHOOTING
+    ////////////////////////////////////
+
+    /*********************
+     * Shoot
+     * - wait for speed to stabilize, then shoot
+     *********************/
+    public void shoot(){
+        isSpeedStable ();
+        spindexer.toNextPosition();
+    }
+
+
+    public boolean isSpeedStable (){
+        int counter = 0;
+        double powerSum = 0.0;
+        double timeout = robot.runtime.seconds() + 10.0;
+
+        while(robot.opMode.opModeIsActive() && robot.runtime.seconds() <= timeout) {
+            double currentError = updateShooterPower();
+            robot.opMode.telemetry.addData("Shooter error", "%5.2f", currentError);
+            robot.opMode.telemetry.update();
+            if (Math.abs(currentError) <= 200 ){
+                counter += 1;
+                powerSum += shooterPower;
+            }
+            else{
+                counter = 0 ;
+                powerSum = 0;
+            }
+            if (counter > 100 ){
+                shooterPower = powerSum/counter;
+                setPower(shooterPower);
+                return true;
+            }
+        }
+        return false;
+    }
+
+    public void setTargetVelocity(double newTargetVelocity) {
+        targetVelocity = newTargetVelocity;
+    }
+    public void selectShooting() {
+        setTargetVelocity(SHOOTING_VELOCITY);
+    }
+    public void selectPassing() {
+        setTargetVelocity(PASSING_VELOCITY);
+    }
+
+    public double updateShooterPower(){
+        double currentVelocity = topShooter.getVelocity();
+        double newError = currentVelocity - targetVelocity;
+        double delta = TBH_GAIN * newError;
+        shooterPower -= delta;
+        shooterPower = Range.clip(shooterPower, 0.5, 1.0);
+        if (Math.signum(newError) != Math.signum(TBHerror)) {
+            shooterPower = (shooterPower + TBHpower)/2.00;
+            TBHpower = shooterPower;
+            TBHerror = newError;
+        }
+        setPower(shooterPower);
+        return newError;
+    }
+
 
 }

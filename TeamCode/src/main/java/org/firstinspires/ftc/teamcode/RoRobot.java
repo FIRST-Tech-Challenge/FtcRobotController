@@ -55,8 +55,8 @@ public class RoRobot {
         hardwareMap = myHardwareMap;
         opMode = parentOpMode;
         drivetrain = new Drivetrain(this);
-        shooter = new Shooter(this);
         spindexer = new Spindexer(this, drivetrain.frontLeft);
+        shooter = new Shooter(this, spindexer);
         intake = new Intake(this, spindexer);
     }
 

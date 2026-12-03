@@ -122,7 +122,7 @@ public class Drivetrain {
      */
     private void getAndInitOdo(HardwareMap hardwareMap) {
         odo = hardwareMap.get(GoBildaPinpointDriver.class, "odo");
-        odo.setOffsets(-85, -138, DistanceUnit.MM);
+        odo.setOffsets(134, -75, DistanceUnit.MM);
         odo.setEncoderResolution(GoBildaPinpointDriver.GoBildaOdometryPods.goBILDA_4_BAR_POD);
         odo.setEncoderDirections(GoBildaPinpointDriver.EncoderDirection.REVERSED,
                 GoBildaPinpointDriver.EncoderDirection.FORWARD);
@@ -916,6 +916,31 @@ public class Drivetrain {
             RoPose target,
             DriveParameters params) {
         stepStrafeTowardPose(target, params.vCMax, params.vDiffMax);
+    }
+
+    /// Added extra features for use in teleop
+    public void stepStrafeTowardPoseD(
+            double target_x,
+            double target_y,
+            double targetHeadingD,
+            DriveParameters params) {
+        RoPose target = RoPose.RoPoseD(target_x, target_y, targetHeadingD);
+        updatePose();
+        RoPose drivingPose = this.poseEst;
+        RoPose relPose = drivingPose.getRelativeRoPoseFor(target);
+        RoPose robotPoseInTargetPOV = relPose.inverse();
+        double tenDegrees = 10 * Math.PI / 180;
+        double weight = 10 / tenDegrees; // this is the weight that makes 10 deg = 1 inch
+        double relLength = robotPoseInTargetPOV.length(weight);
+        double ratioSqrt = Math.sqrt(Math.abs(relLength / params.slowDistance));
+        double clippedSqrt = Range.clip(ratioSqrt, 0.05 / params.vCMax, 1);
+        double vC = params.vCMax * clippedSqrt;
+        double vDiff = params.vDiffMax * clippedSqrt;
+        if (relLength < params.threshold) {
+            setLeftRightDrivePower(0, 0);
+        } else {
+            stepStrafeTowardPose(target, vC, vDiff);
+        }
     }
 
 

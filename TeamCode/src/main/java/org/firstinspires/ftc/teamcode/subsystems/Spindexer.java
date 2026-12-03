@@ -51,8 +51,15 @@ public class Spindexer {
     // ENCODER
     ////////////////////////////////////
 
-    public int getCurrentPosition() {
-        return spindexerEncoder.getCurrentPosition();
+
+    /*********************
+     * getCurrentPosition
+     * - get the spindexer position
+     * - measured in terms of spindexer slots (4 per rotation)
+     *********************/
+    public double getCurrentPosition() {
+        double ticks = spindexerEncoder.getCurrentPosition();
+        return ticks/SPINDEXER_TICKS_PER_QUARTER_TURN;
     }
 
     public void resetEncoder() {
@@ -111,4 +118,67 @@ public class Spindexer {
         setPower(SPINDEXER_INTAKE_POWER);
     }
 
+    ////////////////////////////////////////////////////////////////////////
+    ////////////////////////////////////////////////////////////////////////
+    ////////////////////////////////////////////////////////////////////////
+
+    ////////////////////////////////////
+    // ADVANCE SPINDEXER TO A SPECIFIC POSITION
+    ////////////////////////////////////
+
+    /*********************
+     * toTargetPosition
+     * - turn spindexer to a given position
+     * .
+     * Inputs:
+     * targetPos - turn spindexer to this position (in quarter turns)
+     *********************/
+    public void toTargetPosition(double targetPos){
+        double timeout = robot.runtime.seconds() + 0.5;
+        if (getCurrentPosition() <  targetPos) {
+            forward();
+            while(robot.opMode.opModeIsActive() && robot.runtime.seconds() <= timeout) {
+                if (getCurrentPosition() > targetPos) {
+                    break;
+                }
+            }
+        } else {
+            backward();
+            while(robot.opMode.opModeIsActive() && robot.runtime.seconds() <= timeout) {
+                if (getCurrentPosition() < targetPos) {
+                    break;
+                }
+            }
+        }
+        off();
+    }
+    
+    /*********************
+     * toIntegralRelativePosition
+     * - turn spindexer to an integer position relative to current position
+     * .
+     * Inputs:
+     * intRelativePos - 0 = prev, 1 = next, count up or down from there 
+     *********************/
+    public void toIntegralRelativePosition(int intRelativePos){
+        double currentPos = getCurrentPosition();
+        double targetPos = Math.floor(currentPos) + intRelativePos;
+        toTargetPosition(targetPos);
+    }
+
+    /*********************
+     * spindexerToNextPosition
+     * - turn spindexer to next integer position
+     *********************/
+    public void toNextPosition() {
+        toIntegralRelativePosition(1);
+    }
+    
+    /*********************
+     * spindexerToPreviousPosition
+     * - turn spindexer to previous integer position
+     *********************/
+    public void toPreviousPosition() {
+        toIntegralRelativePosition(0);
+    }
 }

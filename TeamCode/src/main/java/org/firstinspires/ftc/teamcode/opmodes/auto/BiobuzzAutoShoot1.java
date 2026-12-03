@@ -92,7 +92,7 @@ public class BiobuzzAutoShoot1 extends LinearOpMode {
         drivetrain.turnToHeadingDAndStop(44.075,mediumForward);
         //robot.strafeToPoseAndStopD(15,15,0, mediumForward);
         for (int i=0; i<7; i++) {
-            shoot();
+            shooter.shoot();
         }
 
         shooter.off();
@@ -124,134 +124,6 @@ public class BiobuzzAutoShoot1 extends LinearOpMode {
         sleep(1000);
 
     }
-
-    ////////////////////////////////////////////////////////////
-    ////////////////////////////////////////////////////////////
-    ////////////////////////////////////////////////////////////
-    /// TODO: finish refactoring the part after this comment
-    ////////////////////////////////////////////////////////////
-    ////////////////////////////////////////////////////////////
-    ////////////////////////////////////////////////////////////
-
-    //Spindexer
-    public void shoot(){
-        isSpeedStable ();
-        spindexerToOne();
-    }
-
-    public void spindexerToOne(){
-        int spindexerPosition = robot.frontLeft.getCurrentPosition();
-        int nQuarterTurns = spindexerPosition/ SPINDEXER_TICKS_PER_QUARTER_TURN;
-        int targetPos = nQuarterTurns * SPINDEXER_TICKS_PER_QUARTER_TURN;
-        if (targetPos > spindexerPosition){
-            targetPos -= SPINDEXER_TICKS_PER_QUARTER_TURN;
-        }
-        targetPos += SPINDEXER_TICKS_PER_QUARTER_TURN;	//3 because turning to zero overshot
-        double spindexerPower = -0.75;
-        robot.splineFrontSpindexer.setPower(spindexerPower);
-        robot.splineBackSpindexer.setPower(spindexerPower);
-
-        runtime.reset();
-
-        while(opModeIsActive() && runtime.seconds()<= 0.5){
-            spindexerPosition = robot.frontLeft.getCurrentPosition();
-            if (spindexerPosition >= targetPos){
-                break;
-            }
-        }
-
-        spindexerPower = 0.0;
-        robot.splineFrontSpindexer.setPower(spindexerPower);
-        robot.splineBackSpindexer.setPower(spindexerPower);
-
-
-    }
-
-
-    public void spindexerToZero(){
-        int spindexerPosition = robot.frontLeft.getCurrentPosition();
-        int nQuarterTurns = spindexerPosition/ SPINDEXER_TICKS_PER_QUARTER_TURN;
-        int targetPos = nQuarterTurns * SPINDEXER_TICKS_PER_QUARTER_TURN;
-        if (targetPos > spindexerPosition){
-            targetPos -= SPINDEXER_TICKS_PER_QUARTER_TURN;
-        }
-        double spindexerPower = 0.75;
-        robot.splineFrontSpindexer.setPower(spindexerPower);
-        robot.splineBackSpindexer.setPower(spindexerPower);
-
-        runtime.reset();
-
-        while(opModeIsActive() && runtime.seconds()<= 0.5){
-            spindexerPosition = robot.frontLeft.getCurrentPosition();
-            if (spindexerPosition <= targetPos){
-                break;
-            }
-        }
-
-        spindexerPower = 0.0;
-        robot.splineFrontSpindexer.setPower(spindexerPower);
-        robot.splineBackSpindexer.setPower(spindexerPower);
-    }
-
-
-    public boolean isSpeedStable (){
-        int counter = 0;
-        double powerSum = 0.0;
-
-        runtime.reset();
-
-
-        //Current best version: currentError: <= 200,
-        while(opModeIsActive() && runtime.seconds()<= 10.0){
-            double currentError = setShooterPower();
-            telemetry.addData("Shooter error", "%5.2f", currentError);
-            telemetry.update();
-            if (Math.abs(currentError) <= 200 ){
-                counter += 1;
-                powerSum += shooterPower;
-            }
-            else{
-                counter = 0 ;
-                powerSum = 0;
-            }
-            if (counter > 100 ){
-                shooterPower = powerSum/counter;
-                robot.topShooter.setPower(shooterPower);
-                robot.bottomShooter.setPower(shooterPower);
-                return true;
-            }
-        }
-        return false;
-
-    }
-
-    public double setShooterPower(){
-
-        double targetVelocity;
-        if(isPassing){
-            targetVelocity = PASSING_VELOCITY;
-        }
-        else{
-            targetVelocity = SHOOTING_VELOCITY;
-        }
-        double currentVelocity = robot.topShooter.getVelocity();
-
-        double newError = currentVelocity - targetVelocity;
-        double delta = TBH_GAIN * newError;
-        shooterPower -= delta;
-        shooterPower = Range.clip(shooterPower, 0.5, 1.0);
-        if (Math.signum(newError) != Math.signum(TBHerror)) {
-            shooterPower = (shooterPower + TBHpower)/2.00;
-            TBHpower = shooterPower;
-            TBHerror = newError;
-        }
-        robot.bottomShooter.setPower(shooterPower);
-        robot.topShooter.setPower(shooterPower);
-
-
-        return newError;
-    }
-
 
 
 }
