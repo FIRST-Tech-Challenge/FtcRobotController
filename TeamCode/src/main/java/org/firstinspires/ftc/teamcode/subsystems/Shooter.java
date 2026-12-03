@@ -1,6 +1,7 @@
 package org.firstinspires.ftc.teamcode.subsystems;
 
 import com.qualcomm.robotcore.hardware.DcMotorEx;
+import com.qualcomm.robotcore.hardware.Gamepad;
 import com.qualcomm.robotcore.hardware.HardwareMap;
 import com.qualcomm.robotcore.hardware.Servo;
 import com.qualcomm.robotcore.util.Range;
@@ -103,7 +104,7 @@ public class Shooter {
     ////////////////////////////////////////////////////////////////////////
 
     ////////////////////////////////////
-    // CONTROL SETTINGS
+    // FLYWHEEL SETTINGS
     ////////////////////////////////////
 
     /*********************
@@ -130,6 +131,29 @@ public class Shooter {
         setPower(0);
     }
 
+    /*********************
+     * getVelocity
+     * - return the flywheel velocity
+     *********************/
+    public double getVelocity() {
+        return topShooter.getVelocity();
+    }
+
+
+
+    ////////////////////////////////////////////////////////////////////////
+    ////////////////////////////////////////////////////////////////////////
+    ////////////////////////////////////////////////////////////////////////
+
+    ////////////////////////////////////
+    // HOOD SETTINGS
+    ////////////////////////////////////
+
+    public void hoodPosition(double hoodPos) {
+        hood.setPosition(hoodPos);
+    }
+
+
 
     ////////////////////////////////////////////////////////////////////////
     ////////////////////////////////////////////////////////////////////////
@@ -148,8 +172,20 @@ public class Shooter {
         spindexer.toNextPosition();
     }
 
+    public void shootWhileTrigger(){
+        while(robot.opMode.opModeIsActive() && robot.opMode.gamepad1.right_trigger > 0.5){
+            if(isSpeedStable ()){
+                spindexer.toNextPosition(true);
+                double endTime = robot.runtime.seconds() + 0.5;
+                while (robot.runtime.seconds() < endTime){
+                    updateShooterPower();
 
-    public boolean isSpeedStable (){
+                }
+            }
+        }
+    }
+
+    public boolean isSpeedStable (boolean requireTrigger){
         int counter = 0;
         double powerSum = 0.0;
         double timeout = robot.runtime.seconds() + 10.0;
@@ -158,7 +194,8 @@ public class Shooter {
             double currentError = updateShooterPower();
             robot.opMode.telemetry.addData("Shooter error", "%5.2f", currentError);
             robot.opMode.telemetry.update();
-            if (Math.abs(currentError) <= 200 ){
+            if (requireTrigger && robot.opMode.gamepad1.right_trigger < 0.5) break;
+            if (Math.abs(currentError) <= 50 ){
                 counter += 1;
                 powerSum += shooterPower;
             }
@@ -174,19 +211,24 @@ public class Shooter {
         }
         return false;
     }
+    public boolean isSpeedStable () {
+        return isSpeedStable(false);
+    }
 
     public void setTargetVelocity(double newTargetVelocity) {
         targetVelocity = newTargetVelocity;
     }
     public void selectShooting() {
+        hoodPosition(MIN_HOOD_POS);
         setTargetVelocity(SHOOTING_VELOCITY);
     }
     public void selectPassing() {
+        hoodPosition(MAX_HOOD_POS);
         setTargetVelocity(PASSING_VELOCITY);
     }
 
     public double updateShooterPower(){
-        double currentVelocity = topShooter.getVelocity();
+        double currentVelocity = getVelocity();
         double newError = currentVelocity - targetVelocity;
         double delta = TBH_GAIN * newError;
         shooterPower -= delta;

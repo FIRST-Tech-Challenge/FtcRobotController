@@ -71,7 +71,9 @@ public class Intake {
     public void setPowerToBack(double power) {
         setBothPowers(0, power);
     }
+
     public void off() {
+        spindexer.off();
         setBothPowers(0,0);
     }
 
@@ -84,7 +86,12 @@ public class Intake {
      * frontMultiplier:   1 = Intake, 0 = Off, -1 = Outtake
      *********************/
     public void intakeGeneral(double frontMultiplier, double backMultiplier) {
-        spindexer.intakeMode();
+        if (frontMultiplier > 0 || backMultiplier > 0) {
+            // at least one side is intaking
+            spindexer.intakeMode();
+        } else {
+            spindexer.off();
+        }
         frontIntake.setPower(frontMultiplier * INTAKE_POWER);
         backIntake.setPower(backMultiplier * INTAKE_POWER);
     }

@@ -20,9 +20,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SO
 */
 
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
-import com.qualcomm.robotcore.hardware.VoltageSensor;
 import com.qualcomm.robotcore.eventloop.opmode.Autonomous;
-import com.qualcomm.robotcore.util.ElapsedTime;
 import org.firstinspires.ftc.teamcode.subsystems.Drivetrain.DriveParameters;
 import org.firstinspires.ftc.teamcode.subsystems.Drivetrain;
 import org.firstinspires.ftc.teamcode.RoRobot;
@@ -30,15 +28,13 @@ import org.firstinspires.ftc.teamcode.subsystems.Intake;
 import org.firstinspires.ftc.teamcode.subsystems.Shooter;
 import org.firstinspires.ftc.teamcode.subsystems.Spindexer;
 
-import com.qualcomm.robotcore.util.Range;
-
 
 /**
  * This file contains a minimal example of a Linear "OpMode". An OpMode is a 'program' that runs
  * in either the autonomous or the TeleOp period of an FTC match. The names of OpModes appear on
- * the menu of the FTC Driver Station. When an selection is made from the menu, the corresponding
+ * the menu of the FTC Driver Station. When a selection is made from the menu, the corresponding
  * OpMode class is instantiated on the Robot Controller and executed.
- *
+ * .
  * Remove the @Disabled annotation on the next line or two (if present) to add this OpMode to the
  * Driver Station OpMode list, or add a @Disabled annotation to prevent this OpMode from being
  * added to the Driver Station.
@@ -47,13 +43,11 @@ import com.qualcomm.robotcore.util.Range;
 
 public class BiobuzzAutoShoot1 extends LinearOpMode {
     public RoRobot robot = null;
-    public boolean isPassing = false;
-
 
 
     @Override
     public void runOpMode() {
-        robot = new RoRobot(hardwareMap, (LinearOpMode)this);
+        robot = new RoRobot(hardwareMap, this);
         robot.initializeAuto();
         // convenient aliases (i.e., shorter names for the subsystems)
         Drivetrain drivetrain = robot.drivetrain;

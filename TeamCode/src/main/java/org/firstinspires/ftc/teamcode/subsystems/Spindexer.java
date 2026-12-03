@@ -6,31 +6,31 @@ import com.qualcomm.robotcore.hardware.DcMotor;
 import org.firstinspires.ftc.teamcode.RoRobot;
 
 public class Spindexer {
-    ///////////////////////////////////
+    /// ////////////////////////////////
     /// my parent
-    ///////////////////////////////////
+    /// ////////////////////////////////
     public RoRobot robot = null;
 
-    ///////////////////////////////////
+    /// ////////////////////////////////
     /// hardware I manage
-    ///////////////////////////////////
+    /// ////////////////////////////////
     CRServo splineFrontSpindexer = null;
     CRServo splineBackSpindexer = null;
 
-    ///////////////////////////////////
+    /// ////////////////////////////////
     /// hardware I use but don't manage
-    ///////////////////////////////////
+    /// ////////////////////////////////
     DcMotor spindexerEncoder = null;
 
-    ///////////////////////////////////
+    /// ////////////////////////////////
     /// CONSTANTS
-    ///////////////////////////////////
+    /// ////////////////////////////////
     static final int SPINDEXER_TICKS_PER_QUARTER_TURN = 1844;
     static final double SPINDEXER_FORWARD_POWER = -0.75;
     static final double SPINDEXER_BACKWARD_POWER = 0.75;
     static final double SPINDEXER_INTAKE_POWER = 0.1;
 
-    public Spindexer(RoRobot myRobot, DcMotor spindexerEncoderMotor){
+    public Spindexer(RoRobot myRobot, DcMotor spindexerEncoderMotor) {
         robot = myRobot;
         // get servos and initialize them
         splineFrontSpindexer = robot.hardwareMap.get(CRServo.class, "SplineFrontSpindexer");
@@ -59,7 +59,7 @@ public class Spindexer {
      *********************/
     public double getCurrentPosition() {
         double ticks = spindexerEncoder.getCurrentPosition();
-        return ticks/SPINDEXER_TICKS_PER_QUARTER_TURN;
+        return ticks / SPINDEXER_TICKS_PER_QUARTER_TURN;
     }
 
     public void resetEncoder() {
@@ -132,27 +132,30 @@ public class Spindexer {
      * .
      * Inputs:
      * targetPos - turn spindexer to this position (in quarter turns)
+     *             (default = false)
      *********************/
-    public void toTargetPosition(double targetPos){
+    public void toTargetPosition(double targetPos, boolean requireTrigger) {
         double timeout = robot.runtime.seconds() + 0.5;
-        if (getCurrentPosition() <  targetPos) {
+        if (getCurrentPosition() < targetPos) {
             forward();
-            while(robot.opMode.opModeIsActive() && robot.runtime.seconds() <= timeout) {
-                if (getCurrentPosition() > targetPos) {
-                    break;
-                }
+            while (robot.opMode.opModeIsActive() && robot.runtime.seconds() <= timeout) {
+                if (requireTrigger && robot.opMode.gamepad1.right_trigger < 0.5) break;
+                if (getCurrentPosition() > targetPos) break;
             }
         } else {
             backward();
-            while(robot.opMode.opModeIsActive() && robot.runtime.seconds() <= timeout) {
-                if (getCurrentPosition() < targetPos) {
-                    break;
-                }
+            while (robot.opMode.opModeIsActive() && robot.runtime.seconds() <= timeout) {
+                if (requireTrigger && robot.opMode.gamepad1.right_trigger < 0.5) break;
+                if (getCurrentPosition() > targetPos) break;
             }
         }
         off();
     }
-    
+
+    public void toTargetPosition(double targetPos) {
+        toTargetPosition(targetPos, false);
+    }
+
     /*********************
      * toIntegralRelativePosition
      * - turn spindexer to an integer position relative to current position
@@ -160,25 +163,37 @@ public class Spindexer {
      * Inputs:
      * intRelativePos - 0 = prev, 1 = next, count up or down from there 
      *********************/
-    public void toIntegralRelativePosition(int intRelativePos){
+    public void toIntegralRelativePosition(int intRelativePos, boolean requireTrigger) {
         double currentPos = getCurrentPosition();
         double targetPos = Math.floor(currentPos) + intRelativePos;
-        toTargetPosition(targetPos);
+        toTargetPosition(targetPos, requireTrigger);
+    }
+
+    public void toIntegralRelativePosition(int intRelativePos) {
+        toIntegralRelativePosition(intRelativePos, false);
     }
 
     /*********************
      * spindexerToNextPosition
      * - turn spindexer to next integer position
      *********************/
-    public void toNextPosition() {
-        toIntegralRelativePosition(1);
+    public void toNextPosition(boolean requireTrigger) {
+        toIntegralRelativePosition(1, requireTrigger);
     }
-    
+
+    public void toNextPosition() {
+        toNextPosition(false);
+    }
+
     /*********************
      * spindexerToPreviousPosition
      * - turn spindexer to previous integer position
      *********************/
-    public void toPreviousPosition() {
-        toIntegralRelativePosition(0);
+    public void toPreviousPosition(boolean requireTrigger) {
+        toIntegralRelativePosition(0, requireTrigger);
     }
+    public void toPreviousPosition() {
+        toPreviousPosition(false);
+    }
+
 }
