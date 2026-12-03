@@ -47,6 +47,21 @@ import com.qualcomm.robotcore.hardware.PIDFCoefficients;
  * we will also need to adjust the "PIDF" coefficients with some that are a better fit for our application.
  */
 
+/*
+ * TEAM CHANGE LOG (newest first). Full details: "TeleOp Code Change Log" doc.
+ * 2026-12-02 George: D-pad changes launcher speed one step per tap (limits 300-2400);
+ *            telemetry shows gamepad 2 + launcher/sorter; sorter B/X on gamepad 2.
+ *            (A strafing change was tried and undone: turning got worse on the robot.)
+ * 2026-11-30 Christian: intake, launcher and D-pad moved to gamepad 2 (operator);
+ *            launcher reverse on gamepad 2 left bumper.
+ * 2026-11-30 Josh: D-pad up/down changes launcher speed by 50.
+ * 2026-11-28 Christian: flipped right-wheel forward/turn signs in mecanumDrive().
+ * 2026-11-23 Du: Pinpoint odometry (separate "odometry" branch, not merged yet).
+ * 2026-11-18 George (laptop only): launcher start speed 500, sorter B/X test buttons.
+ * 2026-11-07 Josh: reversed intake and launcher motors, added intake telemetry.
+ * 2026-11-07 George: fixed missing ")" in triggers telemetry.
+ * 2026-10-26 Josh: started from goBILDA StarterBot TeleOp sample.
+ */
 @TeleOp(name = "Mec BioBuzz StarterBot Teleop", group = "StarterBot")
 //@Disabled
 @SuppressWarnings("unused")
@@ -74,8 +89,20 @@ public class BioBuzzStarterbotTeleopMecanum extends OpMode {
      * in the launch() function to only run the windmill servo when the motor is spinning fast
      * enough to make a successful throw.
      */
-    public int LAUNCHER_TARGET_VELOCITY = 1250; //2678 RPM
-    public int LAUNCHER_MIN_VELOCITY = 1200; //2571 RPM
+    /*
+     * Launcher speed in encoder ticks per second (28 ticks = 1 revolution, so 1250 = about 2680 RPM).
+     * The operator can change it with D-pad up/down on gamepad 2. It is NOT final for that reason.
+     * Once you find the best speed, put that number here so the robot always starts with it.
+     */
+    public int launcherTargetVelocity = 1250;
+    public final int LAUNCHER_VELOCITY_STEP = 50;      // change per D-pad tap
+    public final int LAUNCHER_MIN_SETTING = 300;       // D-pad can't go below this
+    public final int LAUNCHER_MAX_SETTING = 2400;      // or above this (motor max is about 2800)
+    public final int LAUNCHER_FEED_TOLERANCE = 50;     // feed balls once within this much of the target
+
+    // Remember last loop's D-pad state, so one tap = one step (loop() runs about 50 times a second)
+    boolean dpadUpWasDown = false;
+    boolean dpadDownWasDown = false;
 
 
     /*
@@ -217,13 +244,14 @@ public class BioBuzzStarterbotTeleopMecanum extends OpMode {
         /*
         * when the dpad is pressed, update the launcher velocity
         * */
-        if(gamepad2.dpad_up) {
-            LAUNCHER_TARGET_VELOCITY += 50;
-            LAUNCHER_MIN_VELOCITY += 50;
-        } else if (gamepad2.dpad_down) {
-            LAUNCHER_TARGET_VELOCITY -= 50;
-            LAUNCHER_MIN_VELOCITY -= 50;
+        if (gamepad2.dpad_up && !dpadUpWasDown) {
+            launcherTargetVelocity = Math.min(launcherTargetVelocity + LAUNCHER_VELOCITY_STEP, LAUNCHER_MAX_SETTING);
         }
+        if (gamepad2.dpad_down && !dpadDownWasDown) {
+            launcherTargetVelocity = Math.max(launcherTargetVelocity - LAUNCHER_VELOCITY_STEP, LAUNCHER_MIN_SETTING);
+        }
+        dpadUpWasDown = gamepad2.dpad_up;
+        dpadDownWasDown = gamepad2.dpad_down;
 
         launch();
 
@@ -242,12 +270,13 @@ public class BioBuzzStarterbotTeleopMecanum extends OpMode {
         /*
          * Show motor powers on the Driver Station via telemetry.
          */
-        telemetry.addData("Motors", "left (%.2f), right (%.2f)", leftFrontPower, rightFrontPower);
-        telemetry.addData("Triggers", "left (%.2f, right (%.2f)",gamepad1.left_trigger, gamepad1.right_trigger);
-        telemetry.addData("Intake servo power right", rightIntakeServo.getPower());
-        telemetry.addData("Intake servo power left", leftIntakeServo.getPower());
-        telemetry.addData("Intake servo right name", rightIntakeServo.getDeviceName());
-        telemetry.addData("Intake servo left name", leftIntakeServo.getDeviceName());
+        telemetry.addData("Launcher target", "%d  (gamepad 2 D-pad up/down)", launcherTargetVelocity);
+        telemetry.addData("Launcher velocity", "%.0f", launcher.getVelocity());
+        telemetry.addData("Sorter power", "%.1f", sorterServo.getPower());
+        telemetry.addData("Intake power", "%.2f", intakePower);
+        telemetry.addData("Front wheels", "left (%.2f), right (%.2f)", leftFrontPower, rightFrontPower);
+        telemetry.addData("Back wheels", "left (%.2f), right (%.2f)", leftBackPower, rightBackPower);
+        telemetry.addData("Gamepad 2 triggers", "left (%.2f), right (%.2f)", gamepad2.left_trigger, gamepad2.right_trigger);
     }
 
     /*
@@ -262,6 +291,8 @@ public class BioBuzzStarterbotTeleopMecanum extends OpMode {
         rightFrontPower = -forward - strafe + rotate;//inverted forward and rotate
         leftBackPower = forward - strafe + rotate;
         rightBackPower = -forward + strafe + rotate;//inverted forward and rotate
+        // 2026-12-02: restored to the version that drove and turned well on the robot.
+        // TODO: test strafing (left stick sideways) and fix it separately if needed.
 
         double max = Math.max(Math.abs(leftFrontPower), Math.abs(rightFrontPower));
         max = Math.max(max, Math.abs(leftBackPower));
@@ -293,9 +324,9 @@ public class BioBuzzStarterbotTeleopMecanum extends OpMode {
          * Otherwise, we start spinning the launcher down.
          */
         if (gamepad2.right_bumper) {
-            launcher.setVelocity(LAUNCHER_TARGET_VELOCITY);
+            launcher.setVelocity(launcherTargetVelocity);
         } else if (gamepad2.left_bumper) {
-            launcher.setVelocity(-LAUNCHER_TARGET_VELOCITY);
+            launcher.setVelocity(-launcherTargetVelocity);   // reverse, to clear a jam
         } else {
             launcher.setVelocity(0);
         }
@@ -307,9 +338,15 @@ public class BioBuzzStarterbotTeleopMecanum extends OpMode {
          * add some power to the intake power. This can sometimes help dislodge stuck elements from
          * inside the hopper.
          */
-        if (gamepad2.right_bumper && launcher.getVelocity() > LAUNCHER_MIN_VELOCITY) {
+        boolean launcherReady = launcher.getVelocity() > launcherTargetVelocity - LAUNCHER_FEED_TOLERANCE;
+
+        if (gamepad2.right_bumper && launcherReady) {
             sorterServo.setPower(1);
             intakePower += 0.5;
+        } else if (gamepad2.b) {
+            sorterServo.setPower(1);    // B = sorter forward by hand (test, or backup feed)
+        } else if (gamepad2.x) {
+            sorterServo.setPower(-1);   // X = sorter backward (clear a jam)
         } else {
             sorterServo.setPower(0);
         }
