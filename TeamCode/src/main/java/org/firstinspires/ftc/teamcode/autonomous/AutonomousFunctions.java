@@ -59,9 +59,9 @@ public abstract class AutonomousFunctions extends LinearOpMode {
 
 
     //Speed that the robot travels in specific direction measured in inches per second
-    public final float FORWARD_SPEED = 30;
-    public final float BACKWARD_SPEED = 30;
-    public final float STRAFE_SPEED = 30;
+    public final float FORWARD_SPEED = 24;
+    public final float BACKWARD_SPEED = 24;
+    public final float STRAFE_SPEED = 18;
 
     //Default power that we send to the drive motors in autonomous mode
     static final double FORWARD_POWER = 0.4;
