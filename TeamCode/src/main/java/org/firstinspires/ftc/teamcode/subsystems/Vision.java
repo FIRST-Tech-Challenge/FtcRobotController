@@ -3,7 +3,6 @@ package org.firstinspires.ftc.teamcode.subsystems;
 import com.acmerobotics.dashboard.FtcDashboard;
 import com.qualcomm.hardware.limelightvision.LLResult;
 import com.qualcomm.hardware.limelightvision.LLResultTypes;
-import com.qualcomm.hardware.limelightvision.LLStatus;
 import com.qualcomm.hardware.limelightvision.Limelight3A;
 import com.qualcomm.robotcore.hardware.HardwareMap;
 import com.qualcomm.robotcore.hardware.Servo;
@@ -67,15 +66,27 @@ public class Vision implements Subsystem {
         result = limelight.getLatestResult();
         updateAim();
 
-        LLStatus status = limelight.getStatus();
-        telemetry.addData("Limelight", "temp %.1fC  cpu %.1f%%  fps %d",
-                status.getTemp(), status.getCpu(), (int) status.getFps());
+        // getStatus() is a blocking network call (up to 200 ms), so it is not used here.
+        telemetry.addData("Limelight", "connected %b  running %b  age %d ms",
+                limelight.isConnected(), limelight.isRunning(),
+                result != null ? result.getStaleness() : -1);
+        telemetry.addData("Tags seen", visibleTagIds());
         if (hasTarget()) {
             telemetry.addData("Limelight tx/ty", "%.2f / %.2f", getTx(), getTy());
         }
         if (hasAimTarget()) {
             telemetry.addData("Aim", "%s  tx %.2f  ty %.2f", getAimClusterName(), aimTx, aimTy);
         }
+    }
+
+    private String visibleTagIds() {
+        if (!hasTarget()) return "none";
+        StringBuilder ids = new StringBuilder();
+        for (LLResultTypes.FiducialResult fr : result.getFiducialResults()) {
+            if (ids.length() > 0) ids.append(", ");
+            ids.append(fr.getFiducialId());
+        }
+        return ids.length() > 0 ? ids.toString() : "none";
     }
 
     /** Tilts the Limelight. Only moves when called, so other OpModes leave the servo alone. */
@@ -193,8 +204,10 @@ public class Vision implements Subsystem {
                 : values.get(n / 2);
     }
 
+    /** A fresh, valid result. getLatestResult() keeps returning the last frame if the camera stalls. */
     public boolean hasTarget() {
-        return result != null && result.isValid();
+        return result != null && result.isValid()
+                && result.getStaleness() < AimConfig.MAX_STALENESS_MS;
     }
 
     public double getTx() {
