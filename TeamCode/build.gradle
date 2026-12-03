@@ -26,4 +26,20 @@ android {
 
 dependencies {
     implementation project(':FtcRobotController')
+<<<<<<< Updated upstream
+=======
+    implementation 'com.acmerobotics.dashboard:dashboard:0.6.0'
+
+    // Pedro Pathing — path following. Versions match the copied pedroPathing/ config
+    // package (from the Pedro Quickstart). Also requires compileSdk 34 (build.common.gradle).
+    // See ROBOT_GUIDE.md section 8 for tuning. Check pedropathing.com for newer versions.
+    implementation 'com.pedropathing:ftc:2.1.2'
+    implementation 'com.pedropathing:telemetry:1.0.0'
+    implementation('com.bylazar:fullpanels:1.0.12') {
+        // Avoid binding the Limelight forwarding ports twice on the Control Hub.
+        exclude group: 'com.bylazar', module: 'limelightproxy'
+    }
+
+    testImplementation 'junit:junit:4.13.2'
+>>>>>>> Stashed changes
 }
