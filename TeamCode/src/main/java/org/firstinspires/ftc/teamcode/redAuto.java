@@ -86,13 +86,13 @@ public class redAuto extends LinearOpMode {
                 waitMs(500),
 
                 instant(()-> {
-                    launcher0.setPower(-1);
-                    launcher1.setPower(-1);
+                    launcher0.setPower(1);
+                    launcher1.setPower(1);
                     transfer0.setPower(1);
                     transfer1.setPower(1);
                     transfer2.setPower(1);}),
 
-                waitMs(3500),
+                waitMs(5000),
 
                 instant(()->{
                     launcher0.setPower(0);
@@ -115,8 +115,8 @@ public class redAuto extends LinearOpMode {
     private Command flowerArmDown(){
         return sequential(
                 instant(()->{
-                    flower0.setPosition(0.30);
-                    flower1.setPosition(0.66);
+                    flower0.setPosition(0.3);
+                    flower1.setPosition(0.7);
                 })
         );
     }
@@ -125,8 +125,8 @@ public class redAuto extends LinearOpMode {
         return sequential(
                 instant(()-> {
                     intake.setPower(1);
-                    launcher0.setPower(1);
-                    launcher1.setPower(1);
+                    launcher0.setPower(-1);
+                    launcher1.setPower(-1);
                     transfer0.setPower(1);
                     transfer1.setPower(1);
                     transfer2.setPower(1);}),
@@ -149,7 +149,7 @@ public class redAuto extends LinearOpMode {
                 parallel(
                         follow(follower, launch1ToFlower1()),
                         sequential(
-                                waitUntil(() -> follower.completion() > 0.7),
+                                waitUntil(() -> follower.completion() > 0.4),
                                 flowerArmDown()
                         )
                 ),

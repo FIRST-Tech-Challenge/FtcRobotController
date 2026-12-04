@@ -50,7 +50,7 @@ import com.qualcomm.robotcore.hardware.ServoImplEx;
  */
 
 @TeleOp(name="Servo Position Helper", group="Test")
-@Disabled
+//@Disabled
 public class ServoPositionHelperFlowerArm extends LinearOpMode {
 
     // Declare OpMode member.
@@ -101,9 +101,9 @@ public class ServoPositionHelperFlowerArm extends LinearOpMode {
          * loop starts so that we can install the servo attachment in a "known" position.
          * There isn't anything special about doing this at 0.5. We could instead choose 0, or 1!
          */
-        servoPositionFlower0 = 1;
+        servoPositionFlower0 = 0;
         flower0.setPosition(servoPositionFlower0);
-        servoPositionFlower1 = 0;
+        servoPositionFlower1 = 1;
         flower1.setPosition(servoPositionFlower1);
 
 
