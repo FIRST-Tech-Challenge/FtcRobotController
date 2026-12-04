@@ -181,8 +181,6 @@ public class mainDrivePedroPathing extends LinearOpMode {
 
             if (this.gamepad2.leftTriggerWasReleased()) {
                 intake.setPower(-1);
-            } else if (this.gamepad2.left_bumper) {
-                intake.setPower(0);
             }
 
             if (this.gamepad2.dpad_down && powerLevel > 0 && spinnerTimer == 0) {
@@ -196,6 +194,15 @@ public class mainDrivePedroPathing extends LinearOpMode {
             }
             if (getRuntime() - spinnerTimer >= 0.4) {
                 spinnerTimer = 0;
+            }
+            if (powerLevel!=4){
+                if (this.gamepad2.leftBumperWasPressed()){
+                    powerLevel=4;
+                }
+            } else if (powerLevel==4) {
+                if (this.gamepad2.leftBumperWasPressed()){
+                    powerLevel=0;
+                }
             }
 
             if (!nectarLaunch) {
