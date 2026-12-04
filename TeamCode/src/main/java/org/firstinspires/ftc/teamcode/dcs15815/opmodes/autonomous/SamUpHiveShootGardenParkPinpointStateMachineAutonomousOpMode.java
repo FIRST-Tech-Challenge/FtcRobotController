@@ -72,7 +72,7 @@ public class SamUpHiveShootParkPinpointStateMachineAutonomousOpMode extends Buzz
                 ).andThen(
                         DriveToPositionState
                                 .where(new DefenderBotPosition(-24, -51.5, 180), 0)
-                //I don't really know what to put here, I think that should be all the driving commands though.
+
 
 
                 )
