@@ -158,11 +158,15 @@ public abstract class BioBuzzRobotBase extends OpMode {
         windmill = hardwareMap.tryGet(Servo.class, "windmill");
         if (windmill != null) windmill.setPosition(WINDMILL_GUARDING_POSITION);
 
-        // Blocker, collector and extension get their first position in start(), the same way the servo
+        // Blocker and collector get their first position in start(), the same way the servo
         // test drives them, so they don't fight anything during init.
         blocker = hardwareMap.tryGet(Servo.class, "blocker");
         collector = hardwareMap.tryGet(Servo.class, "collector");
+
+        // The extension goes to its tucked-in (not extended) position as soon as INIT is
+        // pressed, and stays there until the right trigger extends it in TeleOp.
         extension = hardwareMap.tryGet(Servo.class, "extension");
+        moveServo(extension, EXTENSION_RETRACTED_POSITION);
 
 
     }
