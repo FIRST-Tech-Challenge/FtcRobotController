@@ -4,20 +4,20 @@ import com.qualcomm.robotcore.eventloop.opmode.Autonomous;
 
 import org.firstinspires.ftc.teamcode.LauncherConfig;
 import org.firstinspires.ftc.teamcode.RobotConstants;
-import org.firstinspires.ftc.teamcode.subsystems.Launcher;
 
 @Autonomous(name = "BlueAudience", group = "Competition")
 public class BlueAudience extends AutoBase {
 
     @Override
     protected void runRoutine() {
-        // give the flywheel time to get up to speed
+        // start the flywheel, then scan for the hive tags while it spins up
         robot.launcher.spinUp();
 
-
-        // only shoot if the hive is tipped
-        if (scanForTip(RobotConstants.TAG_BLUE_AUDIENCE_MIN, RobotConstants.TAG_BLUE_AUDIENCE_MAX)) {
+        if (scanForTip(RobotConstants.TAG_BLUE_AUDIENCE_MIN, RobotConstants.TAG_BLUE_AUDIENCE_MAX,
+                LauncherConfig.LONG_SCAN_TIME)) {
             shoot();
+        } else {
+            robot.launcher.stopFlywheel();
         }
 
         leaveAndPark();

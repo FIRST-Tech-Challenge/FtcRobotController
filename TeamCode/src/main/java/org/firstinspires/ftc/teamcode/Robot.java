@@ -24,15 +24,18 @@ public class Robot {
     public final Intake intake;
     public final Vision vision;
 
-    private final Telemetry telemetry;
+    /** Shows on the Driver Hub AND FTC Dashboard. OpModes should add their lines here too. */
+    public final Telemetry telemetry;
     private final Subsystem[] subsystems;
     private final boolean[] initOk; // false if a subsystem failed to init (e.g. device not configured)
+    private String skipped = "";    // names of subsystems that failed to init
 
+    /** Pass the OpMode's own telemetry, not one that is already a MultipleTelemetry. */
     public Robot(HardwareMap hardwareMap, Telemetry opModeTelemetry) {
-        // One telemetry that shows on the Driver Station AND FTC Dashboard.
         RobotLog.i("Robot: Initializing telemetry");
         telemetry = new MultipleTelemetry(opModeTelemetry, FtcDashboard.getInstance().getTelemetry());
         RobotLog.i("Robot: Telemetry initialized");
+
         RobotLog.i("Robot: Initializing subsystems");
         drive    = new Drivetrain(hardwareMap, telemetry);
         odo      = new Odometry(hardwareMap, telemetry);
@@ -40,6 +43,7 @@ public class Robot {
         intake   = new Intake(hardwareMap, telemetry);
         vision   = new Vision(hardwareMap, telemetry);
         RobotLog.i("Robot: Subsystems initialized");
+        
         RobotLog.i("Robot: Creating subsystems array and initOk array");
         subsystems = new Subsystem[] {drive, odo, launcher, intake, vision};
         initOk = new boolean[subsystems.length];
@@ -56,10 +60,12 @@ public class Robot {
             try {
                 subsystems[i].init();
                 initOk[i] = true;
+                telemetry.log().add(name + " OK");
             } catch (Exception e) {
                 initOk[i] = false;
                 RobotLog.ee("Robot", e, name + " failed to init - skipped");
-                telemetry.addData("WARNING", name + " skipped: " + e.getMessage());
+                telemetry.log().add("WARNING: " + name + " skipped: " + e.getMessage());
+                skipped += (skipped.isEmpty() ? "" : ", ") + name;
             }
         }
         telemetry.update();
@@ -67,6 +73,7 @@ public class Robot {
 
     /** Call once per loop. */
     public void update() {
+        if (!skipped.isEmpty()) telemetry.addData("WARNING skipped", skipped);
         for (int i = 0; i < subsystems.length; i++) {
             if (initOk[i]) subsystems[i].update();
         }

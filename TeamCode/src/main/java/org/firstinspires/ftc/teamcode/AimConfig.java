@@ -11,6 +11,9 @@ public class AimConfig {
     // Limelight tilt servo
     public static double LIMELIGHT_SERVO_POS = 0.3;
 
+    // Ignore Limelight results older than this (same as MainTeleOpBase.maxStalenessMs)
+    public static double MAX_STALENESS_MS = 150;
+
     // Forward/back: drive until the tag's ty (plus AXIAL_ADJUST) is zero
     public static double AXIAL_ADJUST = 2.15;
     public static double AXIAL_GAIN = 0.03;

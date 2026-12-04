@@ -9,11 +9,13 @@ public class RedAudience extends AutoBase {
 
     @Override
     protected void runRoutine() {
-        // start the flywheel, then scan for the hive tags from the starting position
+        // start the flywheel, then scan for the hive tags while it spins up
         robot.launcher.spinUp();
 
         if (scanForTip(RobotConstants.TAG_RED_AUDIENCE_MIN, RobotConstants.TAG_RED_AUDIENCE_MAX)) {
             shoot();
+        } else {
+            robot.launcher.stopFlywheel();
         }
 
         leaveAndPark();
@@ -24,10 +26,10 @@ public class RedAudience extends AutoBase {
         double p = RobotConstants.AUTO_POWER;
 
         driveInches(12, p);
-        turnToDegrees(90, p);
+        turnToDegrees(89, p);
         driveInches(30, p);
-        turnToDegrees(0, p);
-        driveInches(81, p);
+        turnToDegrees(4, p);
+        driveInches(77, p);
         turnToDegrees(70, p);
         driveInches(10, p);
         driveSeconds(1.5, p);

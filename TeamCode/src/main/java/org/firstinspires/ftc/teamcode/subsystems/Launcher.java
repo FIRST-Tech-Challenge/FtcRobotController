@@ -4,21 +4,21 @@ import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.HardwareMap;
 import com.qualcomm.robotcore.hardware.Servo;
+import com.qualcomm.robotcore.util.ElapsedTime;
 
 import org.firstinspires.ftc.robotcore.external.Telemetry;
 import org.firstinspires.ftc.teamcode.LauncherConfig;
 import org.firstinspires.ftc.teamcode.RobotConstants;
 
 /*
- * LAUNCHER - flywheel plus the feeder that pushes a piece into it.
+ * LAUNCHER - flywheel plus the feeder gate in front of it.
  *
- * The flywheel holds a target velocity (ticks/sec) using the motor controller's PIDF.
- * Teleop uses KP..KF and TARGET_VELOCITY, autos use the AUTO_ values. All are in LauncherConfig.
+ * Works exactly like SimpleShootTest: spinUp() sends PIDF and TARGET_VELOCITY to the motor once,
+ * and the motor controller holds that speed by itself. Nothing is re-sent every loop.
  *
- *  - useAutoValues()
  *  - spinUp() / stopFlywheel() / reverse(power)
- *  - isReady() - flywheel within VELOCITY_TOLERANCE of the target
- *  - feed() / retractFeeder()
+ *  - spinSeconds() - how long the flywheel has been spinning
+ *  - feed() opens the gate / retractFeeder() closes it
  */
 public class Launcher implements Subsystem {
 
@@ -29,7 +29,7 @@ public class Launcher implements Subsystem {
     private Servo feeder;
 
     private boolean spinning = false;
-    private boolean autoValues = false;
+    private final ElapsedTime spinTimer = new ElapsedTime();
 
     public Launcher(HardwareMap hardwareMap, Telemetry telemetry) {
         this.hardwareMap = hardwareMap;
@@ -43,23 +43,16 @@ public class Launcher implements Subsystem {
 
         flywheel.setDirection(RobotConstants.LAUNCHER_MOTOR_DIRECTION);
         flywheel.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
-        applyPidf();
-
+        flywheel.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.FLOAT);
         retractFeeder();
     }
 
     @Override
     public void update() {
-        // Every loop, so Dashboard changes to PIDF or velocity take effect right away.
-        applyPidf();
-        if (spinning) flywheel.setVelocity(targetVelocity());
-
-        double target = spinning ? targetVelocity() : 0;
-        telemetry.addData("Flywheel vel (ticks/s)", "%.0f", getVelocity());
-        telemetry.addData("Flywheel target", "%.0f", target);
-        telemetry.addData("Flywheel error", "%.0f", target - getVelocity());
-        telemetry.addData("Flywheel ready", isReady());
-        telemetry.addData("Flywheel values", autoValues ? "auto" : "teleop");
+        double velocity = getVelocity();
+        double target = spinning ? LauncherConfig.TARGET_VELOCITY : 0;
+        telemetry.addData("Flywheel", "%.0f / %.0f ticks/s  (error %.0f)", velocity, target, target - velocity);
+        telemetry.addData("Flywheel spin time", "%.1f s", spinSeconds());
     }
 
     @Override
@@ -68,16 +61,14 @@ public class Launcher implements Subsystem {
         retractFeeder();
     }
 
-    /** Autos call this once so the flywheel uses the AUTO_ values in LauncherConfig. */
-    public void useAutoValues() {
-        autoValues = true;
-        applyPidf();
-    }
-
-    /** Spin the flywheel to the target velocity and keep it there. */
+    /** Sends PIDF and TARGET_VELOCITY once. Does nothing if the flywheel is already spinning. */
     public void spinUp() {
+        if (spinning) return;
+        flywheel.setVelocityPIDFCoefficients(LauncherConfig.KP, LauncherConfig.KI,
+                LauncherConfig.KD, LauncherConfig.KF);
+        flywheel.setVelocity(LauncherConfig.TARGET_VELOCITY);
         spinning = true;
-        flywheel.setVelocity(targetVelocity());
+        spinTimer.reset();
     }
 
     public void stopFlywheel() {
@@ -91,14 +82,14 @@ public class Launcher implements Subsystem {
         flywheel.setPower(-Math.abs(power));
     }
 
+    /** Seconds since spinUp(), or 0 if the flywheel is off. */
+    public double spinSeconds() {
+        return spinning ? spinTimer.seconds() : 0;
+    }
+
     /** Flywheel speed in ticks/sec. */
     public double getVelocity() {
         return flywheel.getVelocity();
-    }
-
-    public boolean isReady() {
-        return spinning
-                && Math.abs(getVelocity() - targetVelocity()) < LauncherConfig.VELOCITY_TOLERANCE;
     }
 
     public void feed() {
@@ -107,19 +98,5 @@ public class Launcher implements Subsystem {
 
     public void retractFeeder() {
         feeder.setPosition(LauncherConfig.FEEDER_REST_POS);
-    }
-
-    private double targetVelocity() {
-        return autoValues ? LauncherConfig.AUTO_TARGET_VELOCITY : LauncherConfig.TARGET_VELOCITY;
-    }
-
-    private void applyPidf() {
-        if (autoValues) {
-            flywheel.setVelocityPIDFCoefficients(LauncherConfig.AUTO_KP, LauncherConfig.AUTO_KI,
-                    LauncherConfig.AUTO_KD, LauncherConfig.AUTO_KF);
-        } else {
-            flywheel.setVelocityPIDFCoefficients(LauncherConfig.KP, LauncherConfig.KI,
-                    LauncherConfig.KD, LauncherConfig.KF);
-        }
     }
 }

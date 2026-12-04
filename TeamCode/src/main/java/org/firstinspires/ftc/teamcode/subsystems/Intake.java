@@ -8,17 +8,16 @@ import org.firstinspires.ftc.teamcode.LauncherConfig;
 import org.firstinspires.ftc.teamcode.RobotConstants;
 
 /*
- * INTAKE - picks up game pieces.
+ * INTAKE - the intake roller plus the transfer that carries balls up to the gate.
  *
- * toggle() flips the motor between off and LauncherConfig.INTAKE_POWER (tested on the robot).
- * TODO: reverse() to unjam, and a sensor to know when a piece is held.
+ * on() runs both at the same powers as SimpleShootTest (FEED_INTAKE_POWER, TRANSFER_POWER).
  */
 public class Intake implements Subsystem {
 
     private final HardwareMap hardwareMap;
     private final Telemetry telemetry;
 
-    private DcMotor motor;
+    private DcMotor intake, transfer;
     private boolean running = false;
 
     public Intake(HardwareMap hardwareMap, Telemetry telemetry) {
@@ -28,13 +27,14 @@ public class Intake implements Subsystem {
 
     @Override
     public void init() {
-        motor = hardwareMap.get(DcMotor.class, RobotConstants.INTAKE_MOTOR);
-        motor.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
+        intake = hardwareMap.get(DcMotor.class, RobotConstants.INTAKE_MOTOR);
+        transfer = hardwareMap.get(DcMotor.class, RobotConstants.TRANSFER_MOTOR);
+        intake.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
     }
 
     @Override
     public void update() {
-        telemetry.addData("Intake", running ? "on" : "off");
+        telemetry.addData("Intake + transfer", running ? "on" : "off");
     }
 
     @Override
@@ -42,19 +42,19 @@ public class Intake implements Subsystem {
         off();
     }
 
-    /** Flips the intake between off and LauncherConfig.INTAKE_POWER. */
     public void toggle() {
-        running = !running;
-        motor.setPower(running ? LauncherConfig.INTAKE_POWER : 0);
+        if (running) off(); else on();
     }
 
     public void on() {
         running = true;
-        motor.setPower(LauncherConfig.INTAKE_POWER);
+        intake.setPower(LauncherConfig.FEED_INTAKE_POWER);
+        transfer.setPower(LauncherConfig.TRANSFER_POWER);
     }
 
     public void off() {
         running = false;
-        motor.setPower(0);
+        intake.setPower(0);
+        transfer.setPower(0);
     }
 }
