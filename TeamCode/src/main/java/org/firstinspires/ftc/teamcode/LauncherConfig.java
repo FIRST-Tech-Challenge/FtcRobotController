@@ -27,6 +27,7 @@ public class LauncherConfig {
     public static double SPINUP_SECONDS = 5.0;   // flywheel runs this long before the gate opens
     public static double SHOOT_TIME = 4.0;       // gate open + intake + transfer on, long enough for 4 balls
     public static double SCAN_TIME = 8.0;        // autos look for the hive tags this long (flywheel spins meanwhile)
+    public static double LONG_SCAN_TIME = 10.0;  // RedScoring and BlueAudience look longer, in case our partner tips the hive
 
     // Feed motors while shooting
     public static double FEED_INTAKE_POWER = -0.8;   // flower robot intake, negative pulls in (teleop intakePower)

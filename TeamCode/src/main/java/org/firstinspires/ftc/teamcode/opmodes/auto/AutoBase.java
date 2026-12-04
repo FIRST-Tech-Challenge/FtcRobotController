@@ -116,14 +116,19 @@ public abstract class AutoBase extends LinearOpMode {
      * True means the hive is tipped.
      */
     protected boolean scanForTip(int minId, int maxId) {
-        setStep(String.format("scanForTip(%d-%d)", minId, maxId));
+        return scanForTip(minId, maxId, LauncherConfig.SCAN_TIME);
+    }
+
+    /** Same as above, but look for up to scanSeconds. */
+    protected boolean scanForTip(int minId, int maxId, double scanSeconds) {
+        setStep(String.format("scanForTip(%d-%d, %.0fs)", minId, maxId, scanSeconds));
         ElapsedTime timer = new ElapsedTime();
-        while (opModeIsActive() && timer.seconds() < LauncherConfig.SCAN_TIME) {
+        while (opModeIsActive() && timer.seconds() < scanSeconds) {
             if (robot.vision.isHiveTipped(minId, maxId)) {
                 log(String.format("Hive tipped: saw tag %d-%d after %.1fs", minId, maxId, timer.seconds()));
                 return true;
             }
-            telemetry.addData("Scan", "%.1fs left", LauncherConfig.SCAN_TIME - timer.seconds());
+            telemetry.addData("Scan", "%.1fs left", scanSeconds - timer.seconds());
             tick();
         }
         log("Hive not tipped: no tag " + minId + "-" + maxId);
