@@ -293,15 +293,17 @@ public final class AutoPaths {
                     .linear(GeneralPoints.cornerCollect, cornerWait);
         }
 
-        // old path3, ending on the recorded far shooting spot
+        // old path3, ending on the recorded far shooting spot.
+        // Starts at cornerWait (30, 11) because that is where the robot actually is
+        // when Red2Tip / Red2TipJsPArk run this (right after aimAssistToCornerWait).
         public static Path flowerWaitToFarShoot() {
             return Paths.curve(
-                    GeneralPoints.flowerWaitClose,
+                    cornerWait,
                     farControl1,
                     farControl2,
                     farControl3,
                     Red2TipPoints.farShoot
-            ).linear(GeneralPoints.flowerWaitClose, Red2TipPoints.farShoot);
+            ).linear(cornerWait, Red2TipPoints.farShoot);
         }
 
         // old path4, starting from the recorded far shooting spot

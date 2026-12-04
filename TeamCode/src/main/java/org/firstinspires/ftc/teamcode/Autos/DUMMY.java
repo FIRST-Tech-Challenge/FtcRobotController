@@ -53,14 +53,14 @@ public class DUMMY extends OpMode {
 
     private Command autoRoutine() {
         return sequential(
-                selectShootingPoint(AutoPaths.Red2TipPoints.close),
-                follow(follower, AutoPaths.Red2TipPaths.thingthing()),
-                autoCommand.fWheelTogg,
-                autoCommand.shooterTogg,
-                autoCommand.intakeTogg,
-                Commands.waitMs(SHOOTING_WINDOW_MS),
-                autoCommand.shooterTogg,
-                follow(follower, AutoPaths.Red2TipPaths.DUMMYPATH())
+                selectShootingPoint(AutoPaths.Red2TipPoints.close),   // use the recorded CLOSE shooting waypoint (sets flywheel speed + turret aim)
+                follow(follower, AutoPaths.Red2TipPaths.thingthing()),   // DRIVE: start (56, 8) -> close shooting spot (58.2, 11.9)
+                autoCommand.fWheelTogg,   // flywheel ON
+                autoCommand.shooterTogg,   // START shooting (waits for flywheel to reach speed before feeding)
+                autoCommand.intakeTogg,   // intake ON to push the preloaded balls up into the shooter
+                Commands.waitMs(SHOOTING_WINDOW_MS),   // keep shooting for 3.3s (preload volley)
+                autoCommand.shooterTogg,   // STOP shooting (intake stays on)
+                follow(follower, AutoPaths.Red2TipPaths.DUMMYPATH())   // DRIVE + PARK: close shooting spot (58.2, 11.9) -> curve through (17, 23) -> park up the left side (12, 94), facing 270 deg
         );
     }
 
