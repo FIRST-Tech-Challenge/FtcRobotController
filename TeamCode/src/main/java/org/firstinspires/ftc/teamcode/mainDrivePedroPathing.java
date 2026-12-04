@@ -184,7 +184,7 @@ public class mainDrivePedroPathing extends LinearOpMode {
 
             if (this.gamepad2.leftTriggerWasReleased()) {
                 intake.setPower(-1);
-            } else if (this.gamepad2.x) {
+            } else if (this.gamepad2.left_bumper) {
                 intake.setPower(0);
             }
 
