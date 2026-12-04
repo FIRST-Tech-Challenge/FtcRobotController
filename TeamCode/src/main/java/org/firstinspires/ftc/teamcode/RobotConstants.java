@@ -22,6 +22,8 @@ public final class RobotConstants {
     public static final String FEEDER_SERVO      = "feeder";
     public static final String INTAKE_MOTOR      = "intake";
     public static final String LIME_LITE_SERVO = "limelightservo";
+    public static final String LED_RIGHT = "lightRight";
+    public static final String LED_LEFT = "lightLeft";
 
     // ---- Drive motor directions (flip one if that wheel spins the wrong way) ----
     public static final DcMotor.Direction FRONT_LEFT_DIRECTION  = DcMotor.Direction.REVERSE;
