@@ -37,7 +37,6 @@ public class redAuto extends LinearOpMode {
     private DcMotorEx spinner;
     private ServoImplEx launcherBackplate, flower0, flower1;
     private CRServoImplEx transfer0, transfer1, transfer2, launcher0, launcher1;
-    private RevColorSensorV3 color0, color1;
     private Follower follower;
     private final PoseFactory poseFactory = PoseFactory.degrees();
 
@@ -82,13 +81,13 @@ public class redAuto extends LinearOpMode {
 
     private Command shoot() {
         return sequential(
-                instant(()->{spinner.setVelocity(3300/60.0*28);}),
+                instant(()->{spinner.setVelocity(3600/60.0*28);}),
 
                 waitMs(500),
 
                 instant(()-> {
-                    launcher0.setPower(1);
-                    launcher1.setPower(1);
+                    launcher0.setPower(-1);
+                    launcher1.setPower(-1);
                     transfer0.setPower(1);
                     transfer1.setPower(1);
                     transfer2.setPower(1);}),
@@ -126,8 +125,8 @@ public class redAuto extends LinearOpMode {
         return sequential(
                 instant(()-> {
                     intake.setPower(1);
-                    launcher0.setPower(-1);
-                    launcher1.setPower(-1);
+                    launcher0.setPower(1);
+                    launcher1.setPower(1);
                     transfer0.setPower(1);
                     transfer1.setPower(1);
                     transfer2.setPower(1);}),
@@ -162,13 +161,13 @@ public class redAuto extends LinearOpMode {
                                 flowerArmUp()
                         )
                 ),
-                //shoot(),
+                shoot(),
                 flowerArmDown(),
                 follow(follower, launch2ToFlower2()),
                 intakeBalls(),
                 follow(follower, flower2ToLaunch2()),
                 flowerArmUp(),
-                //shoot(),
+                shoot(),
                 follow(follower, launch2ToPark())
         );
     }
