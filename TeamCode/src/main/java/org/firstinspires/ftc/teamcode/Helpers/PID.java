@@ -44,36 +44,30 @@ public class PID {
 
     //PID formula is output = error(t) * kp + ki * integral(error(t)) from 0 to t + kd * (d/dt * e(t))
     private double calculate(double current){
-        //prevent floating point errors
-        if(deltaTime < 5)
+        // prevent floating point errors
+        if (deltaTime < 5)
             return lastOutput;
 
-        deltaTime /= 1000;
+        double dt = deltaTime / 1000.0; // seconds
 
         double currentError = currentTarget - current;
-        errorSum += currentError * deltaTime;
+        errorSum += currentError * dt;
+
         if (ki != 0) {
             double maxSum = integralLimit / ki;
             errorSum = Math.max(-maxSum, Math.min(maxSum, errorSum));
         }
-        if (errorSum > integralLimit) {
-            errorSum = integralLimit;
-        } else if (errorSum < -integralLimit) {
-            errorSum = -integralLimit;
-        }
-
 
         double proportional = kp * currentError;
-        double integral = ki * errorSum;
-        double derivative = kd * (currentError - lastError) / deltaTime;
-
+        double integral     = ki * errorSum;
+        double derivative   = kd * (currentError - lastError) / dt;
 
         double output = proportional + integral + derivative;
         currentOutput = output;
         lastOutput = output;
         lastError = currentError;
-
         return output;
+
     }
 
     private double calculate() {

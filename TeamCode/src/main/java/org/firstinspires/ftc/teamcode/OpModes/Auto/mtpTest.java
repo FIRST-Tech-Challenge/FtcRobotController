@@ -10,7 +10,7 @@ public class mtpTest extends OpMode {
     private Drivetrain dt;
 
     private double[] errThreshold = {
-            1.5, 1.5, 0.0174 //cm,cm,radians
+            1.5, 1.5, 0.03 //cm,cm,radians CHANGETHE ANGLE OF ERROR TO TEST IF THIS WORKS
     };
     private double[] maxVel = {
             0.6,0.6,0.35
@@ -33,21 +33,59 @@ public class mtpTest extends OpMode {
 
         telemetry.addData("Odo Pos:", dt.toString());
     }
+
+    private int step= 0;
+
     @Override
     public void loop() {
 
         dt.updateOdo();
 
-        motionController.start(new MoveToPosition.Pose(0,20,0), errThreshold, maxVel);
+        switch (step) {
+            case 0:
+                motionController.start(new MoveToPosition.Pose(0, -50, 0), errThreshold, maxVel);
+                step = 1;
+                break;
+            case 1:
+                motionController.start(new MoveToPosition.Pose(-25, -50, 0), errThreshold, maxVel);
+                step = 11;
+                break;
+            case 2:
+                motionController.start(new MoveToPosition.Pose(-25, -50, 0.5*Math.PI), errThreshold, maxVel);
+                step = 12;
+                break;
+            case 10: //first movement
+                if (motionController.update())
+                    step = 1;
+                break;
+            case 11: //second movement
+                if (motionController.update())
+                    step = 20;
+                break;
+            case 12: //final movement
+                if (motionController.update())
+                    step = 20;
+                break;
+            case 20: //end
+                break;
+        }
+
+
+
+
         if (!started) {
-            motionController.start(new MoveToPosition.Pose(0, 20, 0), errThreshold, maxVel);
+            motionController.start(new MoveToPosition.Pose(50, 0, 0), errThreshold, maxVel);
             started = true;
         }
         if (!done) {
             done = motionController.update();
-        }
+        } else dt.robotOrientedDrive(0,0,0);
 
-        telemetry.addData("Drivetrain:", dt.toString());
+
+        telemetry.addData("Step", step);
+        telemetry.addData("done", done);
+        telemetry.addData("pos", java.util.Arrays.toString(dt.getPositionRaw()));
+        telemetry.addData("Drivetrain", dt.toString());
         telemetry.update();
     }
 

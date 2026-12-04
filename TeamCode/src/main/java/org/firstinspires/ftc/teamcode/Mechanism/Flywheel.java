@@ -16,7 +16,7 @@ public class Flywheel {
     Supplier<Double> flywheelSupplier = () -> (flywheelMotor.getVelocity() * 60.0) / 28.0;//*60/28 is the conversion factor for ticks/sec to rpm
     public Flywheel(HardwareMap hardwareMap) {
         flywheelMotor = hardwareMap.get(DcMotorEx.class, "Flywheel");
-        flywheelPID = new PID(.003,3e-3,0,30,flywheelSupplier);
+        flywheelPID = new PID(.03,3e-2,0,30,flywheelSupplier);
         flywheelMotor.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
     }
 

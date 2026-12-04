@@ -7,7 +7,7 @@ import org.firstinspires.ftc.teamcode.Mechanism.Drivetrain;
 import java.util.function.Supplier;
 
     /**
-     * cm,cm,degrees is what all of this is measured in
+     * cm,cm,radians is what all of this is measured in
      * to check, go to the Odometry.java file.
      */
 
@@ -19,7 +19,7 @@ import java.util.function.Supplier;
 
         PID xController = new PID(0.02, 1e-4, 0, () -> pos[0]);
         PID yController = new PID(0.02, 1e-4, 0, () -> pos[1]);
-        PID headingController = new PID(0.03, 3e-5, 0, () -> pos[2]);
+        PID headingController = new PID(5, 0, 0.3, () -> pos[2]);
 
         public static class Pose {
             public double x, y, heading; // cm, cm, radians
@@ -28,10 +28,9 @@ import java.util.function.Supplier;
             }
         }
 
-        double normalizeAngle(double radians) {
-            while (radians >= Math.PI)  radians -= 2 * Math.PI;
-            while (radians < -Math.PI)  radians += 2 * Math.PI;
-            return radians;
+        double normalizeAngle(double r) {
+            if (!Double.isFinite(r)) return 0;
+            return Math.atan2(Math.sin(r), Math.cos(r));
         }
 
         public void start(Pose target, double[] errThreshold, double[] maxVel) {
@@ -47,7 +46,10 @@ import java.util.function.Supplier;
         public boolean update() {
             double[] p = dt.getPosition();   // one odo update per cycle
             pos[0] = p[0]; pos[1] = p[1]; pos[2] = p[2];
-
+            if (!Double.isFinite(p[0]) || !Double.isFinite(p[1]) || !Double.isFinite(p[2])) {
+                dt.robotOrientedDrive(0, 0, 0);
+                return false;
+            }
             double dX = target.x - pos[0];
             double dY = target.y - pos[1];
             double dT = normalizeAngle(target.heading - pos[2]);
@@ -63,7 +65,7 @@ import java.util.function.Supplier;
             double yOut = clamp(yController.autoControl(), maxVel[1]);
             double tOut = clamp(headingController.autoControl(), maxVel[2]);
 
-            dt.fieldOrientedDrive(yOut, xOut, tOut); // original mapping; change after hand-push test
+            dt.fieldOrientedDrive(-yOut, xOut, tOut); // original mapping; change after hand-push test
             return false;
         }
 
