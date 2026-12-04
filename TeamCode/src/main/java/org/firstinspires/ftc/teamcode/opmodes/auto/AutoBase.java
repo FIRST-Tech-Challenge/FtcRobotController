@@ -12,40 +12,27 @@ import org.firstinspires.ftc.teamcode.RobotConstants;
  * Shared setup and step helpers for autonomous routines.
  *
  * To write an auto: extend this class and fill in runRoutine() with steps like
+ *     robot.launcher.spinUp();                 // start the flywheel right away
+ *     if (scanForTip(minId, maxId)) shoot();  // scan runs while the flywheel spins up
+ *     else robot.launcher.stopFlywheel();
  *     driveInches(24, RobotConstants.AUTO_POWER);
  *     turnToDegrees(90, RobotConstants.AUTO_POWER);
- *     shoot();
  *
- * Hive tipped check: robot.vision.isHiveTipped(minId, maxId), using one of the
- * RobotConstants.TAG_*_SCORING/AUDIENCE_MIN/MAX ranges for your alliance, then pick a plan.
- *
- * Safety: after AUTO_OVERDRIVE_SECONDS the remaining steps are skipped and
- * onOverdrive() runs instead (stop, or park).
+ * shoot() is the same as SimpleShootTest: wait until the flywheel has spun SPINUP_SECONDS,
+ * then open the gate and run the intake + transfer for SHOOT_TIME.
  *
  * Alliance delay: set AUTO_START_DELAY_SECONDS in RobotConstants.
- * Time left: secondsLeft() tells a routine how much of the 30 seconds remains.
- *
- * TODO features to add:
- *  - Work out where we ended up (robot.odo pose) so we know how to get to park.
- *  - Park in the right zone: each auto gets a parkInZone() and overrides onOverdrive() to call it.
- *  - Use secondsLeft() to skip shooting and go park when time is short.
  */
 public abstract class AutoBase extends LinearOpMode {
 
     protected Robot robot;
 
     private final ElapsedTime matchTimer = new ElapsedTime();
-    private boolean overdriveRunning = false;
     private String step = "init";
     private String lastShot = "none";
 
     /** Each auto puts its steps here. */
     protected abstract void runRoutine();
-
-    /** Runs if time ran out before the routine finished. TODO: park. */
-    protected void onOverdrive() {
-        robot.drive.drive(0, 0, 0);
-    }
 
     @Override
     public void runOpMode() {
@@ -65,12 +52,6 @@ public abstract class AutoBase extends LinearOpMode {
             setStep("start delay");
             waitSeconds(RobotConstants.AUTO_START_DELAY_SECONDS); // alliance delay
             runRoutine();
-
-            if (timeIsUp()) {
-                overdriveRunning = true; // lets the steps in onOverdrive() run
-                setStep("overdrive");
-                onOverdrive();
-            }
             setStep(String.format("done at %.1fs", matchTimer.seconds()));
         }
 
@@ -87,8 +68,7 @@ public abstract class AutoBase extends LinearOpMode {
         double startX = robot.odo.getXInches();
         double startY = robot.odo.getYInches();
 
-
-        while (!shouldStop() && distanceFrom(startX, startY) < inches) {
+        while (opModeIsActive() && distanceFrom(startX, startY) < inches) {
             robot.drive.drive(power, 0, 0);
             tick();
         }
@@ -101,7 +81,7 @@ public abstract class AutoBase extends LinearOpMode {
         robot.update();
         boolean turnLeft = targetDegrees > robot.odo.getHeadingDegrees();
 
-        while (!shouldStop() && (turnLeft
+        while (opModeIsActive() && (turnLeft
                 ? robot.odo.getHeadingDegrees() < targetDegrees
                 : robot.odo.getHeadingDegrees() > targetDegrees)) {
             robot.drive.drive(0, 0, turnLeft ? -power : power); // positive turn is clockwise
@@ -114,7 +94,7 @@ public abstract class AutoBase extends LinearOpMode {
     protected void driveSeconds(double seconds, double power) {
         setStep(String.format("driveSeconds(%.1f, %.2f)", seconds, power));
         ElapsedTime timer = new ElapsedTime();
-        while (!shouldStop() && timer.seconds() < seconds) {
+        while (opModeIsActive() && timer.seconds() < seconds) {
             robot.drive.drive(power, 0, 0);
             tick();
         }
@@ -124,14 +104,9 @@ public abstract class AutoBase extends LinearOpMode {
     /** Wait while the robot keeps updating (telemetry, odometry). */
     protected void waitSeconds(double seconds) {
         ElapsedTime timer = new ElapsedTime();
-        while (!shouldStop() && timer.seconds() < seconds) {
+        while (opModeIsActive() && timer.seconds() < seconds) {
             tick();
         }
-    }
-
-    /** Seconds left in the autonomous period. */
-    protected double secondsLeft() {
-        return RobotConstants.AUTO_PERIOD_SECONDS - matchTimer.seconds();
     }
 
     /**
@@ -141,7 +116,7 @@ public abstract class AutoBase extends LinearOpMode {
     protected boolean scanForTip(int minId, int maxId) {
         setStep(String.format("scanForTip(%d-%d)", minId, maxId));
         ElapsedTime timer = new ElapsedTime();
-        while (!shouldStop() && timer.seconds() < LauncherConfig.SCAN_TIME) {
+        while (opModeIsActive() && timer.seconds() < LauncherConfig.SCAN_TIME) {
             if (robot.vision.isHiveTipped(minId, maxId)) {
                 log(String.format("Hive tipped: saw tag %d-%d after %.1fs", minId, maxId, timer.seconds()));
                 return true;
@@ -154,33 +129,25 @@ public abstract class AutoBase extends LinearOpMode {
     }
 
     /**
-     * Shoot all the preloaded balls the same way the teleop auto-aim does: flywheel at
-     * TARGET_VELOCITY, then open the gate and run the intake together for SHOOT_TIME.
-     * Waits up to READY_TIMEOUT for the flywheel first (it is usually ready from spinUp() at the start).
-     * Skipped if it's time to park. Turns the flywheel and intake off at the end.
+     * Shoot all 4 preloaded balls, the same way as SimpleShootTest.
+     * Waits until the flywheel has been spinning SPINUP_SECONDS (counted from spinUp(), so
+     * time spent scanning counts), then opens the gate and runs the intake + transfer for SHOOT_TIME.
+     * Turns the flywheel, intake and transfer off at the end.
      */
     protected void shoot() {
-        if (timeToPark()) {
-            log(String.format("Shoot skipped: %.1fs left, time to park", secondsLeft()));
-            return;
-        }
         setStep("shoot: spin up");
-        robot.launcher.spinUp(); // safe if already spinning
-
-        ElapsedTime readyTimer = new ElapsedTime();
-        while (!shouldStop() && !robot.launcher.isReady()
-                && readyTimer.seconds() < LauncherConfig.READY_TIMEOUT) {
+        robot.launcher.spinUp(); // does nothing if it's already spinning
+        while (opModeIsActive() && robot.launcher.spinSeconds() < LauncherConfig.SPINUP_SECONDS) {
             tick();
         }
-        lastShot = String.format("%s at %.0f/%.0f, waited %.1fs",
-                robot.launcher.isReady() ? "READY" : "TIMEOUT", robot.launcher.getVelocity(),
-                LauncherConfig.TARGET_VELOCITY, readyTimer.seconds());
+
+        lastShot = String.format("gate opened at %.0f / %.0f after %.1fs spin",
+                robot.launcher.getVelocity(), LauncherConfig.TARGET_VELOCITY, robot.launcher.spinSeconds());
         log("Shot: " + lastShot);
 
         setStep("shoot: feeding");
         robot.launcher.feed(); // opens the gate
-        waitSeconds(LauncherConfig.GATE_OPEN_DELAY);
-        robot.intake.on();     // pushes the balls into the flywheel
+        robot.intake.on();     // intake + transfer push the balls into the flywheel
         waitSeconds(LauncherConfig.SHOOT_TIME);
 
         robot.launcher.stopFlywheel();
@@ -194,22 +161,10 @@ public abstract class AutoBase extends LinearOpMode {
         return Math.hypot(robot.odo.getXInches() - startX, robot.odo.getYInches() - startY);
     }
 
-    private boolean timeToPark() {
-        return secondsLeft() <= LauncherConfig.PARK_TIME;
-    }
-
-    private boolean shouldStop() {
-        return !opModeIsActive() || timeIsUp();
-    }
-
-    private boolean timeIsUp() {
-        return !overdriveRunning && matchTimer.seconds() >= RobotConstants.AUTO_OVERDRIVE_SECONDS;
-    }
-
     /** One pass of the loop: show the match time and let every subsystem update. */
     private void tick() {
         telemetry.addData("Step", step);
-        telemetry.addData("Match time", "%.1f (%.1f left)", matchTimer.seconds(), secondsLeft());
+        telemetry.addData("Match time", "%.1f s", matchTimer.seconds());
         telemetry.addData("Last shot", lastShot);
         robot.update();
     }

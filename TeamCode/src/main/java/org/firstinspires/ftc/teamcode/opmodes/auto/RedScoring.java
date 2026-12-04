@@ -9,11 +9,13 @@ public class RedScoring extends AutoBase {
 
     @Override
     protected void runRoutine() {
-        // give the flywheel time to get up to speed
+        // start the flywheel, then scan for the hive tags while it spins up
         robot.launcher.spinUp();
 
         if (scanForTip(RobotConstants.TAG_RED_SCORING_MIN, RobotConstants.TAG_RED_SCORING_MAX)) {
             shoot();
+        } else {
+            robot.launcher.stopFlywheel();
         }
 
         leaveAndPark();
