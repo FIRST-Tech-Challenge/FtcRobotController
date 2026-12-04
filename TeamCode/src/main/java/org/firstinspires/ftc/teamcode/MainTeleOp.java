@@ -15,9 +15,9 @@ public class MainTeleOp extends LinearOpMode {
         while (opModeIsActive()) {
             // Intake, transfer, outtake code
             // First parameter power, second parameter keybind
-            robot.intake.power(0.4, gamepad1.a);
-            robot.transfer.power(-0.5, gamepad1.b);
-            robot.outtake.power(0.75, gamepad1.y);
+            robot.intake.power(-0.4, gamepad1.a);
+            robot.transfer.power(0.5, gamepad1.b);
+            robot.outtake.power(-0.75, gamepad1.y);
 
             // Imu code
             // Reset imu if A is pressed, just for testing
@@ -31,7 +31,7 @@ public class MainTeleOp extends LinearOpMode {
 
             // Drive code
             // If left bumper is held, drive robot relative else, drive field relative
-            if (gamepad1.left_bumper)
+            while (opModeIsActive())
                 robot.drivetrain.drive(forward, right, rotate);
 //             else {
 //            }
