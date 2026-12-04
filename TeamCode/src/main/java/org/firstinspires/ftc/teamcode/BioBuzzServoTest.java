@@ -22,7 +22,7 @@ import com.qualcomm.robotcore.hardware.ServoImplEx;
 @TeleOp(name = "BioBuzz Servo Test", group = "Test")
 public class BioBuzzServoTest extends OpMode {
 
-    private static final String[] NAMES = {"blocker", "collector", "transfer", "windmill"};
+    private static final String[] NAMES = {"blocker", "collector", "extension", "transfer", "windmill"};
     private static final PwmControl.PwmRange WIDE_RANGE = new PwmControl.PwmRange(500, 2500);
 
     private final Servo[] servos = new Servo[NAMES.length];

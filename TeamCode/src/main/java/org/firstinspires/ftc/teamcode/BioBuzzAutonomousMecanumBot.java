@@ -40,6 +40,8 @@ public class BioBuzzAutonomousMecanumBot extends BioBuzzRobotBase {
         // Raise the blocker and the collector as soon as autonomous starts.
         moveServo(blocker, BLOCKER_UP_POSITION);
         moveServo(collector, COLLECTOR_UP_POSITION);
+        // Keep the extension tucked in during autonomous.
+        moveServo(extension, EXTENSION_RETRACTED_POSITION);
     }
 
     @Override
