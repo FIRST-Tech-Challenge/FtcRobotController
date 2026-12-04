@@ -1,17 +1,14 @@
 package org.firstinspires.ftc.teamcode;
 
 import static com.pedropathing.api.Paths.line;
-import static java.lang.Math.atan2;
 
 import com.pedropathing.api.PoseFactory;
-import com.pedropathing.drivetrain.DrivePowers;
 import com.pedropathing.follower.Follower;
 import com.pedropathing.follower.ManualDrive;
 import com.pedropathing.ivy.Scheduler;
 import static com.pedropathing.ivy.groups.Groups.sequential;
 import static com.pedropathing.ivy.pedro.PedroCommands.follow;
-import com.pedropathing.math.Pose;
-import com.pedropathing.paths.Path;
+
 import com.qualcomm.hardware.rev.RevColorSensorV3;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
@@ -89,7 +86,7 @@ public class mainDrivePedroPathing extends LinearOpMode {
 
         boolean nectarLaunch=true, pass=true, override=false;
 
-        follower.setPose(p.of(11, 114, 0));
+        follower.setPose(pedroPathingPosition.autoFinal);
 
         telemetry.addData("Status", "Initialized");
         telemetry.update();
@@ -234,9 +231,9 @@ public class mainDrivePedroPathing extends LinearOpMode {
             }
 
             //reset position
-            if (this.gamepad1.xWasPressed()){
+            /*if (this.gamepad1.xWasPressed()){
                 follower.setPose(p.of(10.5, 10.5, 90));
-            }
+            }*/
 
             follower.update();
 
