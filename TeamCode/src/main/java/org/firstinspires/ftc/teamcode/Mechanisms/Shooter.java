@@ -20,10 +20,10 @@ public class Shooter {
     // Highest allowed flywheel speed (RPM) for safety and motor limits.
     private static final double MAX_RPM = 5500.0;
 
-    // to tune Temporarily set kP = 0 and bangBangThresholdRPM = 9999, then spin at 3000 RPM:
+    // to tune Temporarily set kP = 0 and bangBangThresholdRPM = 9999, then spin at desired RPM:
     // If Actual RPM is too low -> increase  kV slightly
     // If Actual RPM is too high  -> decrease kV slightly
-    public static double kV = 0.000080;
+    public static double kV = 0.00017;
 
     // minimum power to overcome bearing drag
     // If wheel is sluggish to start or settles slightly below target at ALL speeds -> increase
@@ -130,7 +130,7 @@ public class Shooter {
 
     // Returns the flywheel's actual measured speed in RPM from its encoder.
     public double getCurrentRPM() {
-        return -(shooterMotor.getVelocity() / COUNTS_PER_REV) * 60.0;
+        return (shooterMotor.getVelocity() / COUNTS_PER_REV) * 60.0;
     }
 
     // Returns the current robot battery voltage, or 0.0 if no voltage sensor is found.

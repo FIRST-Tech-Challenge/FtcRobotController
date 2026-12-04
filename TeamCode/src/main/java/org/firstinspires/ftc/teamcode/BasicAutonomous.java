@@ -22,9 +22,9 @@ public class BasicAutonomous extends LinearOpMode {
             (WHEEL_DIAMETER_INCHES * Math.PI);
 
     // Change this to the distance you want to move forward
-    static final double TARGET_INCHES = 24.0;
-    static final double DRIVE_SPEED = 0.4;
-    static final double TIMEOUT_SEC = 4.0;
+    static final double TARGET_INCHES = 50.0;
+    static final double DRIVE_SPEED = 0.7;
+    static final double TIMEOUT_SEC = 30.0;
 
     private final MecanumDrive drive = new MecanumDrive();
     private DcMotor[] motors;

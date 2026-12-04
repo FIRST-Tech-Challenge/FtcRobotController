@@ -27,8 +27,8 @@ public class MainTeleOp extends OpMode {
     private static final double TRIGGER_THRESHOLD = 0.1;
 
     // Set to true to start in Field-Centric drive, or false to start in Robot-Centric drive.
-    private boolean fieldCentric = true;
-    private boolean lastDpadUp = false;
+    private boolean fieldCentric = false;
+    private boolean lastDpadUp = true;
 
     @Override
     public void init() {
@@ -61,34 +61,36 @@ public class MainTeleOp extends OpMode {
 
         // Apply joystick deadbands to eliminate stick drift
         forward = applyDeadband(forward, DEADBAND);
-        strafe  = applyDeadband(strafe,  DEADBAND);
-        rotate  = applyDeadband(rotate,  DEADBAND);
+        strafe = applyDeadband(strafe, DEADBAND);
+        rotate = applyDeadband(rotate, DEADBAND);
 
         // Precision / Slow Mode
         if (gamepad1.y) {
             forward *= SLOW_MODE_SCALE;
-            strafe  *= SLOW_MODE_SCALE;
+            strafe *= SLOW_MODE_SCALE;
         }
-/*
-        if (gamepad1.back) {
+
+        if (gamepad1.dpad_down) {
             drive.resetYaw();
-            }
-            // D-Pad Up toggles once per press between Field-Centric and Robot-Centric driving.
-            boolean dpadUp = gamepad1.dpad_up;
-            if (dpadUp && !lastDpadUp) {
-                fieldCentric = !fieldCentric;
-            }
-            lastDpadUp = dpadUp;
-
+        }
+        // toggles once per press between Field-Centric and Robot-Centric driving.
+        boolean dpadUp = gamepad1.dpad_up;
+        if (dpadUp && !lastDpadUp) {
+            fieldCentric = !fieldCentric;
             if (fieldCentric) {
-                drive.driveFieldRelative(forward, strafe, rotate);
-            } else {
-                drive.drive(forward, strafe, rotate);
+                drive.resetYaw();
             }
+        }
+        lastDpadUp = dpadUp;
+
+        if (fieldCentric) {
+            drive.driveFieldRelativeWithHeadingHold(forward, strafe, rotate);
+        } else {
+            drive.driveRobotCentricWithHeadingHold(forward, strafe, rotate);
+        }
 
 
-        */
-        drive.driveRobotCentricWithHeadingHold(forward, strafe, rotate);
+        //drive.driveRobotCentricWithHeadingHold(forward, strafe, rotate);
         //drive.driveFieldRelative(forward, strafe, rotate);
 
         boolean intakeOnlyBtn = gamepad1.left_trigger > TRIGGER_THRESHOLD;
@@ -96,7 +98,7 @@ public class MainTeleOp extends OpMode {
         boolean ejectBtn = gamepad1.right_bumper;
         boolean readyToShoot = shooter.isAtSpeed(75.0);
         intake.update(intakeOnlyBtn, bothBtn, ejectBtn, readyToShoot);
-        // X = 2700 RPM flywheel preset, B = 3000 RPM preset, A = stop flywheel.
+        // X = lower RPM flywheel preset, B = higher RPM preset, A = stop flywheel.
         shooter.runShooter(gamepad1.x, gamepad1.b, gamepad1.a);
 
         // Add target and actual RPM to your telemetry screen to check performance live:

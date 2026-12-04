@@ -18,13 +18,13 @@ public class MecanumDrive {
     // Controls how aggressively the robot snaps back to its target heading.
     // Increase if it's sluggish to correct; decrease if it oscillates back and forth rapidly.
     // Making this 'public static' allows live tuning via FTC Dashboard.
-    public static double kP = 0.15;
+    public static double kP = 1.0;
 
     // Angular rate threshold (rad/s) to avoid capturing fast spin from bumps/impacts.
-    public static double maxHoldAngularVelocityRadPerSec = 0.6;
+    public static double maxHoldAngularVelocityRadPerSec = 0.35;
 
     // Small heading deadband so tiny angle jitter doesn't cause micro-corrections.
-    public static double headingDeadbandDeg = 1.0;
+    public static double headingDeadbandDeg = 2.0;
     private double targetHeading = 0.0;
     private double currentHeadingError = 0.0;
     private boolean wasTurning = false;
@@ -179,7 +179,7 @@ public class MecanumDrive {
                 currentHeadingError = 0.0;
             }
 
-            outputRotate = kP * currentHeadingError;
+            outputRotate = -kP * currentHeadingError;
             outputRotate = Math.max(-0.5, Math.min(0.5, outputRotate));
         } else {
             outputRotate = 0.0;
@@ -189,8 +189,38 @@ public class MecanumDrive {
     this.drive(forward, strafe, outputRotate);
 }
 
-    public void driveFieldRelative(double forward, double strafe, double rotate) {
+    public void driveFieldRelativeWithHeadingHold(double forward, double strafe, double rotate) {
         double botHeading = getYawRadians();
+        double angularVelocity = imu.getRobotAngularVelocity(AngleUnit.RADIANS).zRotationRate;
+        double outputRotate = rotate;
+
+        if (Math.abs(rotate) > 0.05) {
+            // Driver is actively steering: let manual rotation win and mark turning state.
+            wasTurning = true;
+            currentHeadingError = 0.0;
+        } else {
+            if (wasTurning) {
+                // Capture new target heading once angular velocity settles after a manual turn.
+                if (Math.abs(angularVelocity) < maxHoldAngularVelocityRadPerSec) {
+                    targetHeading = botHeading;
+                    wasTurning = false;
+                }
+            }
+
+            if (!wasTurning) {
+                double error = targetHeading - botHeading;
+                currentHeadingError = Math.atan2(Math.sin(error), Math.cos(error));
+
+                if (Math.abs(currentHeadingError) < Math.toRadians(headingDeadbandDeg)) {
+                    currentHeadingError = 0.0;
+                }
+
+                outputRotate = -kP * currentHeadingError;
+                outputRotate = Math.max(-0.5, Math.min(0.5, outputRotate));
+            } else {
+                outputRotate = 0.0;
+            }
+        }
 
         // Apply a 2D Rotation Matrix to transform field-relative commands
         // into robot-relative coordinates
@@ -200,6 +230,6 @@ public class MecanumDrive {
         double rotStrafe = strafe * cosAngle - forward * sinAngle;
         double rotForward = strafe * sinAngle + forward * cosAngle;
 
-        this.drive(rotForward, rotStrafe, rotate);
+        this.drive(rotForward, rotStrafe, outputRotate);
     }
 }

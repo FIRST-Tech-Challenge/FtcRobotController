@@ -2,6 +2,7 @@ package org.firstinspires.ftc.teamcode.Mechanisms;
 
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
+import com.qualcomm.robotcore.hardware.DcMotorSimple;
 import com.qualcomm.robotcore.hardware.HardwareMap;
 
 public class Intake {
@@ -13,7 +14,7 @@ public class Intake {
     private static final double TRANSFER_TICKS_PER_REV = 28.0;
 
     // Transfer speed (RPM) when pushing game pieces into the shooter or running alone.
-    private static final double TRANSFER_FEED_POWER = 0.75;
+    private static final double TRANSFER_FEED_POWER = 0.5;
 
     // Power (-1.0 to 1.0) sent to the front intake roller when pulling game pieces in.
     private static final double INTAKE_COLLECT_POWER = 1.0;
@@ -23,7 +24,7 @@ public class Intake {
         transferMotor = hardwareMap.get(DcMotorEx.class, "transfer");
 
         // Flip setDirection to REVERSE if the intake roller or transfer spins backward.
-        intakeMotor.setDirection(DcMotor.Direction.FORWARD);
+        intakeMotor.setDirection(DcMotor.Direction.REVERSE);
         transferMotor.setDirection(DcMotor.Direction.FORWARD);
 
         // Intake has NO encoder
