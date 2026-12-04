@@ -59,6 +59,7 @@ import java.util.ArrayList;
 import java.util.List;
 import com.qualcomm.robotcore.hardware.PwmControl;
 @Autonomous
+@Disabled
 public class RedAuto1 extends LinearOpMode {
     private VisionPortal visionPortal;
     private AprilTagProcessor aprilTag;

@@ -66,6 +66,7 @@ import java.util.ArrayList;
 import java.util.List;
 import com.qualcomm.robotcore.hardware.PwmControl;
 @TeleOp
+@Disabled
 public class BallFinderTest extends LinearOpMode {
     private VisionPortal visionPortal;
     private AprilTagProcessor aprilTag;

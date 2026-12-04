@@ -80,7 +80,7 @@ public class mainDrivePedroPathing extends LinearOpMode {
 
         double[] spinnerPower = {0, 2900, 3000, 3300, 3600, 3900, 4200};
 
-        double launchPollen = 0.53, launchNectar = 0.1, flowerPickup0Up=0, flowerPickUp1Up=1, flowerPickup0Down=0.36, flowerPickUp1Down=0.64;
+        double launchPollen = 0.53, launchNectar = 0.1, flowerPickup0Up=0, flowerPickUp1Up=1, flowerPickup0Down=0.32, flowerPickUp1Down=0.68;
 
         double pollenHueLow=80, pollenHueHigh=110, redNectarHueLow=15, redNectarHueHigh=30, blueNectarHueLow=220, blueNectarHueHigh=250;
         double hue0, hue1, distance0, distance1;
@@ -201,13 +201,16 @@ public class mainDrivePedroPathing extends LinearOpMode {
                 spinnerTimer = 0;
             }
 
-            if (this.gamepad2.leftBumperWasPressed() && !nectarLaunch) {
-                launcherBackplate.setPosition(launchNectar);
-                nectarLaunch=true;
-            }
-            if (this.gamepad2.rightBumperWasPressed() && nectarLaunch) {
-                launcherBackplate.setPosition(launchPollen);
-                nectarLaunch=false;
+            if (!nectarLaunch) {
+                if (this.gamepad2.rightBumperWasPressed()){
+                    launcherBackplate.setPosition(launchNectar);
+                    nectarLaunch=true;
+                }
+            }else if (nectarLaunch) {
+                if(this.gamepad2.rightBumperWasPressed()) {
+                    launcherBackplate.setPosition(launchPollen);
+                    nectarLaunch = false;
+                }
             }
 
             if (this.gamepad1.left_trigger > 0.25) {
