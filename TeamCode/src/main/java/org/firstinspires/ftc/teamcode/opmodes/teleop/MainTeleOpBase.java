@@ -340,6 +340,8 @@ public abstract class MainTeleOpBase extends LinearOpMode {
         FR.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
         BR.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
 
+        flower.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
+
 
         // -------------------------
         // Pinpoint configuration
@@ -438,9 +440,9 @@ public abstract class MainTeleOpBase extends LinearOpMode {
             intake.setPower(-intakePower);
         }
 
-        if (gamepad1.a) {
+        if (gamepad2.a) {
             flower.setPower(flowerToggle);
-        } else if (gamepad1.b) {
+        } else if (gamepad2.b) {
              flower.setPower(-flowerToggle);
         } else {
             flower.setPower(0);
@@ -856,83 +858,21 @@ public abstract class MainTeleOpBase extends LinearOpMode {
 
         double time = ledTimer.seconds();
 
-        // -----------------------------------------------------
-        // LEFT LED: ROBOT STATUS
-        // -----------------------------------------------------
-
-        switch (launchBlockReason) {
-
-            case AUTO_AIM_OFF:
-                lightLeft.setPosition(
-                        Math.sin(time * Math.PI) > 0
-                                ? LED_RED : LED_OFF
-                );
-                break;
-
-            case NO_TARGET_DETECTED:
-                // Slow red pulse
-                lightLeft.setPosition(
-                        Math.sin(time * Math.PI * 2) > 0
-                                ? LED_RED : LED_OFF
-                );
-                break;
-
-            case INCORRECT_TARGET:
-                // Fast orange blink
-                lightLeft.setPosition(
-                        ((int)(time * 4) % 2 == 0)
-                                ? LED_ORANGE : LED_RED
-                );
-                break;
-
-            case YAW_NOT_ALIGNED:
-                // Blue indicates rotational alignment needed
-                lightLeft.setPosition(LED_BLUE);
-                break;
-
-            case AXIAL_NOT_ALIGNED:
-                // Cyan indicates distance alignment needed
-                lightLeft.setPosition(LED_CYAN);
-                break;
-
-            case LAUNCHER_SPINNING_UP:
-                if (AUTOLAUNCH) {
-                    lightLeft.setPosition(
-                            ((int)(time * 3) % 2 == 0)
-                                    ? LED_GREEN : LED_WHITE
-                    );
-                    break;
-                }
-                // Pulsing yellow
-                double pulse = (Math.sin(time * Math.PI) + 1) / 2;
-
-                lightLeft.setPosition(
-                        blendColor(LED_RED, LED_VIOLET, pulse)
-                );
-                break;
-
-            case READY:
-                if (AUTOLAUNCH) {
-                    // Alternating green and white
-                    lightLeft.setPosition(
-                            ((int)(time * 3) % 2 == 0)
-                                    ? LED_GREEN : LED_WHITE
-                    );
-                } else {
-                    lightLeft.setPosition(LED_GREEN);
-                }
-                break;
-        }
         if (ballCount == 0) {
             lightRight.setPosition(LED_OFF);
+            lightLeft.setPosition(LED_OFF);
         } else if (ballCount == 1) {
             lightRight.setPosition(LED_RED);
+            lightLeft.setPosition(LED_RED);
         }  else if (ballCount == 2) {
             lightRight.setPosition(LED_ORANGE);
+            lightLeft.setPosition(LED_ORANGE);
         }  else if (ballCount == 3) {
             lightRight.setPosition(LED_YELLOW);
+            lightLeft.setPosition(LED_YELLOW);
         }  else if (ballCount == 4) {
             lightRight.setPosition(LED_GREEN);
+            lightLeft.setPosition(LED_GREEN);
             intake.setPower(-intakePower);
         }
     }
