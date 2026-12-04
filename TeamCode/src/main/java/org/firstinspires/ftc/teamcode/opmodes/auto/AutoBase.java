@@ -1,6 +1,7 @@
 package org.firstinspires.ftc.teamcode.opmodes.auto;
 
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
+import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.util.ElapsedTime;
 import com.qualcomm.robotcore.util.RobotLog;
 
@@ -39,6 +40,7 @@ public abstract class AutoBase extends LinearOpMode {
         robot = new Robot(hardwareMap, telemetry);
         telemetry = robot.telemetry; // our lines go to the Driver Hub and Dashboard too
         robot.init();
+        brakeFlower();
 
         // Live telemetry during INIT so you can check pose, tags and warnings before START.
         setStep("waiting for START");
@@ -156,6 +158,18 @@ public abstract class AutoBase extends LinearOpMode {
     }
 
     // ---- Helpers ----
+
+    /** The flower works like a gate. Brake keeps it from dropping while auto never powers it. */
+    private void brakeFlower() {
+        DcMotor flower = hardwareMap.tryGet(DcMotor.class, RobotConstants.FLOWER_MOTOR);
+        if (flower == null) {
+            log("Flower not in config, skipped brake");
+            return;
+        }
+        flower.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
+        flower.setPower(0);
+        log("Flower OK (brake)");
+    }
 
     private double distanceFrom(double startX, double startY) {
         return Math.hypot(robot.odo.getXInches() - startX, robot.odo.getYInches() - startY);

@@ -22,6 +22,7 @@ public final class RobotConstants {
     public static final String FEEDER_SERVO      = "feeder";
     public static final String INTAKE_MOTOR      = "intake";
     public static final String TRANSFER_MOTOR    = "transfer";
+    public static final String FLOWER_MOTOR      = "flower";
     public static final String LIME_LITE_SERVO = "limelightservo";
     public static final String LED_RIGHT = "lightRight";
     public static final String LED_LEFT = "lightLeft";
