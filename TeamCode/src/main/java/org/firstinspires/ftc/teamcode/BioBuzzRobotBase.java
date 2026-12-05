@@ -26,6 +26,9 @@ public abstract class BioBuzzRobotBase extends OpMode {
      */
     public static final DcMotorSimple.Direction LAUNCHER_DIRECTION = DcMotorSimple.Direction.FORWARD;
     public static final DcMotorSimple.Direction INTAKE_DIRECTION = DcMotorSimple.Direction.REVERSE;
+    // The blocker's rotation is flipped so it turns the other way: at 1.0 it was hitting its
+    // hard stop only halfway up. Set back to FORWARD if it now goes the wrong way.
+    public static final Servo.Direction BLOCKER_DIRECTION = Servo.Direction.REVERSE;
 
 
     // Declare OpMode members.
@@ -65,30 +68,26 @@ public abstract class BioBuzzRobotBase extends OpMode {
 
     public static final double TRANSFER_STOW_POSITION = 0.33; // resting, down (measured on the robot with Servo Test)
     public static final double TRANSFER_TILT_POSITION = 0.13;  // up toward the flywheel (measured on the robot)
-    public static final double WINDMILL_GUARDING_POSITION = 0.2;
-    public static final double WINDMILL_SHOOTING_POSITION = 0.05; // ~45 deg the other way (left) from guarding; servo range is 0-1, so negatives just clamp to 0
+    public static final double WINDMILL_GUARDING_POSITION = 0.75;
+    public static final double WINDMILL_SHOOTING_POSITION = 0.2; // the other way (left) from guarding
 
     /*
-     * Blocker positions on the 0-1 servo scale. On this robot these servos only
-     * respond near the middle of their range (0.5 works, 0.0 and 1.0 don't), so the starting
-     * positions are 0.5 and the moves are measured from there.
-     * Find the exact numbers with "BioBuzz Servo Test" (d-pad up/down nudges by 0.01) and put
-     * them here. If a servo moves the wrong way, use 0.5 minus the offset instead of plus.
+     * Servo positions only go from 0.0 to 1.0; anything below 0 is treated as 0 and anything
+     * above 1 as 1. Find the numbers with "BioBuzz Servo Test" (d-pad up/down nudges by 0.01).
+     * The blocker uses its full range, turning the way BLOCKER_DIRECTION says. (Servo Test
+     * doesn't flip it, so there 0 and 1 are swapped compared to here.)
      */
-    public static final double BLOCKER_DOWN_POSITION = 0.30;
-    // Up now turns the other way from down (below 0.30 instead of above it), because going
-    // the old way the servo hit its end stop before the blocker was all the way up.
-    // Same 0.10 travel as before; make it smaller (e.g. 0.15) to go further up.
-    public static final double BLOCKER_UP_POSITION = 0.20;
+    public static final double BLOCKER_DOWN_POSITION = 0.0;
+    public static final double BLOCKER_UP_POSITION = 1.0;
 
     /*
      * Extension that reaches out to grab balls from the flowers. It replaces the old collector
      * (same servo, new name and positions): one servo, two positions, toggled by the left
      * trigger. Starts retracted (tucked in), which is the position the servo is calibrated to.
-     * TODO: placeholder values, find the real ones with "BioBuzz Servo Test" ("extension").
+     * Values from on-robot tuning (danel).
      */
-    public static final double EXTENSION_RETRACTED_POSITION = 0.50; // tucked in, starting position
-    public static final double EXTENSION_EXTENDED_POSITION = 0.80;  // reaching out to the flower
+    public static final double EXTENSION_RETRACTED_POSITION = 0.0;  // tucked in, starting position
+    public static final double EXTENSION_EXTENDED_POSITION = 0.50;  // reaching out to the flower
 
     // The power last sent to each drive motor, kept here so OpModes can show it in telemetry.
     protected double leftFrontPower;
@@ -162,6 +161,7 @@ public abstract class BioBuzzRobotBase extends OpMode {
         // The blocker gets its first position in start(), the same way the servo test
         // drives it, so it doesn't fight anything during init.
         blocker = hardwareMap.tryGet(Servo.class, "blocker");
+        if (blocker != null) blocker.setDirection(BLOCKER_DIRECTION);
 
         // The extension goes to its tucked-in (not extended) position as soon as INIT is
         // pressed, and stays there until the left trigger extends it in TeleOp.
