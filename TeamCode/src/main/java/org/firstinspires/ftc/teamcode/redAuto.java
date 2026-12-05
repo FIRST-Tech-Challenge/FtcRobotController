@@ -41,29 +41,30 @@ public class redAuto extends LinearOpMode {
     private final PoseFactory poseFactory = PoseFactory.degrees();
 
 
-    private final Pose start = poseFactory.of(47, 9, 90);
-    private final Pose point1 = poseFactory.of(37.1863, 11.0707, 60);
-    private final Pose point2Start = poseFactory.of(37.1863, 11.0707, 60);
-    private final Pose point2 = poseFactory.of(15.3396, 46.9443, 0);
-    private final Pose point2Control1 = poseFactory.of(29.9617, 49.3294, 0);
-    private final Pose point3Start = poseFactory.of(15.3396, 46.9443, 0);
-    private final Pose point3 = poseFactory.of(33.6517, 122.5699, -60);
-    private final Pose point3Control1 = poseFactory.of(45.6389, 44.3778, 0);
+    private final Pose start = poseFactory.of(46.8915, 7.7322, 90);
+    private final Pose point1 = poseFactory.of(35.361, 22.7344, 50);
+    private final Pose point2Start = poseFactory.of(35.361, 22.7344, 50);
+    private final Pose point2 = poseFactory.of(12.4128, 46.7514, 0);
+    private final Pose point2Control1 = poseFactory.of(15.9112, 35.92, 0);
+    private final Pose point2Control2 = poseFactory.of(30.5147, 48.0478, 0);
+    private final Pose point3Start = poseFactory.of(12.4128, 46.7514, 0);
+    private final Pose point3 = poseFactory.of(33.7465, 117.4081, -50);
+    private final Pose point3Control1 = poseFactory.of(47.6032, 44.3778, 0);
     private final Pose point3Control2 = poseFactory.of(20.5254, 89.2253, 0);
-    private final Pose point4Start = poseFactory.of(33.6517, 122.5699, -60);
+    private final Pose point4Start = poseFactory.of(33.7465, 117.4081, -50);
     private final Pose point4 = poseFactory.of(47.0956, 125.1628, 270);
     private final Pose point4Control1 = poseFactory.of(47.0659, 109.1072, 0);
     private final Pose point5Start = poseFactory.of(47.0956, 125.1628, 270);
-    private final Pose point5 = poseFactory.of(33.8469, 122.6157, -60);
-    private final Pose point5Control1 = poseFactory.of(47.1422, 109.5145, 0);
-    private final Pose point6Start = poseFactory.of(33.8469, 122.6157, -60);
+    private final Pose point5 = poseFactory.of(33.961, 117.2843, -50);
+    private final Pose point5Control1 = poseFactory.of(47.5792, 108.2315, 0);
+    private final Pose point6Start = poseFactory.of(33.961, 117.2843, -50);
     private final Pose point6 = poseFactory.of(10.8745, 118.2816, 0);
 
     public Path startToLaunch1() {
         return line(start, point1).linear(start, point1);
         }
     public Path launch1ToFlower1() {
-        return curve(point2Start, point2Control1, point2).linear(point2Start, point2);
+        return curve(point2Start, point2Control1, point2Control2, point2).linear(point2Start, point2);
         }
     public Path flower1ToLaunch2() {
         return curve(point3Start, point3Control1, point3Control2, point3).linear(point3Start, point3);
@@ -86,7 +87,7 @@ public class redAuto extends LinearOpMode {
                 waitMs(500),
 
                 instant(()-> {
-                    launcher0.setPower(1);
+                    launcher0.setPower(-1);
                     launcher1.setPower(1);
                     transfer0.setPower(1);
                     transfer1.setPower(1);
@@ -125,7 +126,7 @@ public class redAuto extends LinearOpMode {
         return sequential(
                 instant(()-> {
                     intake.setPower(1);
-                    launcher0.setPower(-1);
+                    launcher0.setPower(1);
                     launcher1.setPower(-1);
                     transfer0.setPower(1);
                     transfer1.setPower(1);
