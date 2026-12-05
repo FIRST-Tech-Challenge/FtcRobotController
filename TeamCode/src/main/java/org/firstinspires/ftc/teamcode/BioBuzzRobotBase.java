@@ -77,7 +77,7 @@ public abstract class BioBuzzRobotBase extends OpMode {
      * them here. If a servo moves the wrong way, use 0.5 minus the offset instead of plus.
      */
     public static final double BLOCKER_DOWN_POSITION = 0.30;
-    public static final double BLOCKER_UP_POSITION = 0.45;      // ~45 deg up; halved the travel so it doesn't go too far back
+    public static final double BLOCKER_UP_POSITION = 0.40;      // ~45 deg up; halved the travel so it doesn't go too far back
     public static final double COLLECTOR_UP_POSITION = 0.80;    // starting position
     public static final double COLLECTOR_DOWN_POSITION = 0.20;  // ~60 deg down on a 180 deg servo
 
