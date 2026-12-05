@@ -8,25 +8,29 @@ import com.qualcomm.robotcore.util.ElapsedTime;
 import java.util.List;
 
 /*
- * Starter autonomous for the BioBuzz StarterBot. Hardware setup and drive math come from
+ * Shooting autonomous for the BioBuzz StarterBot. Hardware setup and drive math come from
  * BioBuzzRobotBase, so there is nothing to redeclare here.
  *
- * Routine: drive forward for a fixed time, turn in place to face the AprilTag seen by the
- * Limelight, then run the same shoot sequence as the teleop (spin up the launcher, feed, tilt
- * the transfer and fire), reset the windmill and transfer to their starting positions, then
- * stop. If there is no Limelight, or no tag is centered in time, it shoots from where it is.
- * Replace the drive step with your real positioning.
+ * Routine: turn in place to face the AprilTag seen by the Limelight, run the same shoot
+ * sequence as the teleop (spin up the launcher, feed, tilt the transfer and fire), reset the
+ * windmill and transfer, then drive: forward 0.2 s, strafe 0.3 s, forward 5 s, strafe 0.5 s.
+ * If there is no Limelight, or no tag is centered in time, it shoots from where it is.
  */
-@Autonomous(name = "Biobuzz Autonomous", group = "StarterBot", preselectTeleOp = "Mec BioBuzz StarterBot Teleop")
+@Autonomous(name = "ShootingAutonomous", group = "StarterBot", preselectTeleOp = "Mec BioBuzz StarterBot Teleop")
 //@Disabled
-public class BioBuzzAutonomousMecanumBot extends BioBuzzRobotBase {
+public class ShootingAutonomous extends BioBuzzRobotBase {
 
-    enum AutoState { DRIVING, TURNING, SPINNING_UP, FEEDING, FIRING, RESET, DONE }
+    enum AutoState { TURNING, SPINNING_UP, FEEDING, FIRING, RESET, FORWARD_1, STRAFE_1, FORWARD_2, STRAFE_2, DONE }
 
-    static final double DRIVE_DURATION = 1.5;
-    static final double DRIVE_POWER = 0.5;
     // How long RESET waits for the windmill and transfer to get back before finishing.
     static final double RESET_DURATION = 0.5;
+
+    // Drive moves after the shot. Positive strafe power is to the right.
+    static final double MOVE_POWER = 0.5;
+    static final double FORWARD_1_DURATION = 0.2;
+    static final double STRAFE_1_DURATION = 0.3;
+    static final double FORWARD_2_DURATION = 5.0;
+    static final double STRAFE_2_DURATION = 0.5;
 
     // Turning toward the tag.
     static final double TURN_GAIN = 0.02;       // turn power per degree of error (tune this)
@@ -37,7 +41,7 @@ public class BioBuzzAutonomousMecanumBot extends BioBuzzRobotBase {
 
     private final ElapsedTime runtime = new ElapsedTime();
     private final ElapsedTime stateTimer = new ElapsedTime();
-    private AutoState state = AutoState.DRIVING;
+    private AutoState state = AutoState.TURNING;
 
     private boolean tagVisible = false;
     private int tagId = -1;
@@ -59,6 +63,8 @@ public class BioBuzzAutonomousMecanumBot extends BioBuzzRobotBase {
         // Raise the blocker and the collector as soon as autonomous starts.
         moveServo(blocker, BLOCKER_UP_POSITION);
         moveServo(collector, COLLECTOR_UP_POSITION);
+        // Without a Limelight there is nothing to turn toward, so go straight to the shot.
+        if (limelight == null) beginShot();
     }
 
     @Override
@@ -69,18 +75,6 @@ public class BioBuzzAutonomousMecanumBot extends BioBuzzRobotBase {
         boolean windmillShooting = false;
 
         switch (state) {
-            case DRIVING:
-                mecanumDrive(DRIVE_POWER, 0, 0);
-                if (stateTimer.seconds() >= DRIVE_DURATION) {
-                    mecanumDrive(0, 0, 0);
-                    if (limelight != null) {
-                        changeState(AutoState.TURNING);
-                    } else {
-                        beginShot();
-                    }
-                }
-                break;
-
             case TURNING:
                 if (tagVisible && Math.abs(tagTx) <= TURN_TOLERANCE_DEG) {
                     mecanumDrive(0, 0, 0);
@@ -129,11 +123,34 @@ public class BioBuzzAutonomousMecanumBot extends BioBuzzRobotBase {
                 // (windmillShooting stays false, so the windmill line below holds it at guarding.)
                 if (transfer != null) transfer.setPosition(TRANSFER_STOW_POSITION);
                 if (stateTimer.seconds() >= RESET_DURATION) {
-                    changeState(AutoState.DONE);
+                    changeState(AutoState.FORWARD_1);
+                    // The shot is over: lower the blocker to its starting position.
+                    moveServo(blocker, BLOCKER_DOWN_POSITION);
                 }
                 break;
 
+            case FORWARD_1:
+                mecanumDrive(MOVE_POWER, 0, 0);
+                if (stateTimer.seconds() >= FORWARD_1_DURATION) changeState(AutoState.STRAFE_1);
+                break;
+
+            case STRAFE_1:
+                mecanumDrive(0, MOVE_POWER, 0);
+                if (stateTimer.seconds() >= STRAFE_1_DURATION) changeState(AutoState.FORWARD_2);
+                break;
+
+            case FORWARD_2:
+                mecanumDrive(MOVE_POWER, 0, 0);
+                if (stateTimer.seconds() >= FORWARD_2_DURATION) changeState(AutoState.STRAFE_2);
+                break;
+
+            case STRAFE_2:
+                mecanumDrive(0, MOVE_POWER, 0);
+                if (stateTimer.seconds() >= STRAFE_2_DURATION) changeState(AutoState.DONE);
+                break;
+
             case DONE:
+                mecanumDrive(0, 0, 0);
                 break;
         }
 
@@ -176,10 +193,11 @@ public class BioBuzzAutonomousMecanumBot extends BioBuzzRobotBase {
         stateTimer.reset();
     }
 
-    // Starts the shoot sequence by spinning up the launcher. Skips it if there is no launcher.
+    // Starts the shoot sequence by spinning up the launcher. With no launcher, skip the shot
+    // and go straight to the drive moves.
     private void beginShot() {
         if (launcher == null) {
-            changeState(AutoState.DONE);
+            changeState(AutoState.FORWARD_1);
             return;
         }
         launcher.setVelocity(LAUNCHER_TARGET_VELOCITY);

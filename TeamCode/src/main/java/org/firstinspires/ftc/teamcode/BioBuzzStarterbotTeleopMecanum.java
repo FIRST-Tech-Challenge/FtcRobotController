@@ -42,7 +42,11 @@ public class BioBuzzStarterbotTeleopMecanum extends BioBuzzRobotBase {
     boolean prevCross = false;
     boolean prevDpadLeft = false;
     boolean prevDpadRight = false;
+    boolean prevTrigger = false;
     boolean blockerUp = false;
+    // The right trigger steps through these blocker positions: down, middle, up, then back to down.
+    static final double[] BLOCKER_PRESETS = { BLOCKER_DOWN_POSITION, BLOCKER_UP_POSITION };
+    int blockerPreset = 0;
     boolean collectorDown = false;
     // Launcher speed for the current shot, chosen by the button that started it.
     int shotTarget = LAUNCHER_TARGET_VELOCITY;
@@ -84,6 +88,13 @@ public class BioBuzzStarterbotTeleopMecanum extends BioBuzzRobotBase {
     public void start() {
         moveServo(blocker, BLOCKER_DOWN_POSITION);
         moveServo(collector, COLLECTOR_DOWN_POSITION);
+    }
+
+    /** Move the blocker to one of BLOCKER_PRESETS and keep blockerUp in step with it. */
+    private void setBlockerPreset(int preset) {
+        blockerPreset = preset;
+        blockerUp = preset == BLOCKER_PRESETS.length - 1;
+        moveServo(blocker, BLOCKER_PRESETS[preset]);
     }
 
     /** End or cancel a shot: stop the launcher and send the windmill and transfer back to start. */
@@ -170,6 +181,8 @@ public class BioBuzzStarterbotTeleopMecanum extends BioBuzzRobotBase {
                 // and held by the windmill line below). Wait for them, then allow a new shot.
                 if (fireTimer.seconds() >= RESET_DURATION) {
                     shootState = ShootState.IDLE;
+                    // The sequence is over: lower the blocker to its starting position.
+                    setBlockerPreset(0);
                 }
                 break;
         }
@@ -186,9 +199,15 @@ public class BioBuzzStarterbotTeleopMecanum extends BioBuzzRobotBase {
         // D-pad left toggles the blocker up/down, d-pad right toggles the collector down/up.
         // Only send a new position when the button is pressed, like the servo test.
         if (gamepad1.dpad_left && !prevDpadLeft) {
-            blockerUp = !blockerUp;
-            moveServo(blocker, blockerUp ? BLOCKER_UP_POSITION : BLOCKER_DOWN_POSITION);
+            setBlockerPreset(blockerUp ? 0 : BLOCKER_PRESETS.length - 1);
         }
+        // The right trigger steps the blocker through every preset position in turn.
+        // The trigger is analog, so count it as pressed once it is pulled past halfway.
+        boolean triggerPressed = gamepad1.right_trigger > 0.5;
+        if (triggerPressed && !prevTrigger) {
+            setBlockerPreset((blockerPreset + 1) % BLOCKER_PRESETS.length);
+        }
+        prevTrigger = triggerPressed;
         if (gamepad1.dpad_right && !prevDpadRight) {
             collectorDown = !collectorDown;
             moveServo(collector, collectorDown ? COLLECTOR_DOWN_POSITION : COLLECTOR_UP_POSITION);
@@ -224,7 +243,7 @@ public class BioBuzzStarterbotTeleopMecanum extends BioBuzzRobotBase {
         } else {
             telemetry.addData("Windmill", "NOT CONFIGURED");
         }
-        telemetry.addData("Blocker", blocker != null ? String.format("%s pos=%.2f", blockerUp ? "UP" : "DOWN", blocker.getPosition()) : "NOT CONFIGURED");
+        telemetry.addData("Blocker", blocker != null ? String.format("preset %d/%d pos=%.2f", blockerPreset + 1, BLOCKER_PRESETS.length, blocker.getPosition()) : "NOT CONFIGURED");
         telemetry.addData("Collector", collector != null ? String.format("%s pos=%.2f", collectorDown ? "DOWN" : "UP", collector.getPosition()) : "NOT CONFIGURED");
     }
 
