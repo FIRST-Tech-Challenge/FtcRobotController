@@ -43,7 +43,7 @@ public class BioBuzzStarterbotTeleopMecanum extends BioBuzzRobotBase {
     boolean prevDpadLeft = false;
     boolean prevLeftTrigger = false;
     boolean blockerUp = false;
-    boolean collectorExtensionOut = false;
+    boolean extensionOut = false;
     // Launcher speed for the current shot, chosen by the button that started it.
     int shotTarget = LAUNCHER_TARGET_VELOCITY;
     int shotMin = LAUNCHER_MIN_VELOCITY;
@@ -73,7 +73,6 @@ public class BioBuzzStarterbotTeleopMecanum extends BioBuzzRobotBase {
         if (transfer == null) telemetry.addData("WARNING", "transfer not configured");
         if (windmill == null) telemetry.addData("WARNING", "windmill not configured");
         if (blocker == null) telemetry.addData("WARNING", "blocker not configured");
-        if (collector == null) telemetry.addData("WARNING", "collector not configured");
         if (extension == null) telemetry.addData("WARNING", "extension not configured");
     }
 
@@ -84,7 +83,7 @@ public class BioBuzzStarterbotTeleopMecanum extends BioBuzzRobotBase {
     @Override
     public void start() {
         moveServo(blocker, BLOCKER_DOWN_POSITION);
-        setCollectorExtension(false); // start tucked in: extension in, collector up
+        setExtension(false); // start tucked in
     }
 
     /** End or cancel a shot: stop the launcher and send the windmill and transfer back to start. */
@@ -192,12 +191,11 @@ public class BioBuzzStarterbotTeleopMecanum extends BioBuzzRobotBase {
         }
         prevDpadLeft = gamepad1.dpad_left;
 
-        // Left trigger toggles the collector and extension together: out (extension out,
-        // collector down) to grab balls from a flower, press again to tuck both back in.
+        // Left trigger toggles the extension out to grab balls from a flower, and back in.
         boolean leftTrigger = gamepad1.left_trigger > 0.5;
         if (leftTrigger && !prevLeftTrigger) {
-            collectorExtensionOut = !collectorExtensionOut;
-            setCollectorExtension(collectorExtensionOut);
+            extensionOut = !extensionOut;
+            setExtension(extensionOut);
         }
         prevLeftTrigger = leftTrigger;
 
@@ -230,9 +228,7 @@ public class BioBuzzStarterbotTeleopMecanum extends BioBuzzRobotBase {
             telemetry.addData("Windmill", "NOT CONFIGURED");
         }
         telemetry.addData("Blocker", blocker != null ? String.format("%s pos=%.2f", blockerUp ? "UP" : "DOWN", blocker.getPosition()) : "NOT CONFIGURED");
-        telemetry.addData("Collector+Extension", collectorExtensionOut ? "OUT" : "IN");
-        telemetry.addData("Collector", collector != null ? String.format("pos=%.2f", collector.getPosition()) : "NOT CONFIGURED");
-        telemetry.addData("Extension", extension != null ? String.format("pos=%.2f", extension.getPosition()) : "NOT CONFIGURED");
+        telemetry.addData("Extension", extension != null ? String.format("%s pos=%.2f", extensionOut ? "OUT" : "IN", extension.getPosition()) : "NOT CONFIGURED");
     }
 
     @Override

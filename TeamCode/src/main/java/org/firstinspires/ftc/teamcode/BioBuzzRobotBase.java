@@ -38,8 +38,7 @@ public abstract class BioBuzzRobotBase extends OpMode {
     protected Servo transfer = null;
     protected Servo windmill = null;
     protected Servo blocker = null;
-    protected Servo collector = null;
-    protected Servo extension = null;
+    protected Servo extension = null; // replaces the old collector (same servo)
 
     /*
      * These two variables are used to control the velocity of the launcher motor.
@@ -70,20 +69,22 @@ public abstract class BioBuzzRobotBase extends OpMode {
     public static final double WINDMILL_SHOOTING_POSITION = 0.05; // ~45 deg the other way (left) from guarding; servo range is 0-1, so negatives just clamp to 0
 
     /*
-     * Blocker and collector positions on the 0-1 servo scale. On this robot these servos only
+     * Blocker positions on the 0-1 servo scale. On this robot these servos only
      * respond near the middle of their range (0.5 works, 0.0 and 1.0 don't), so the starting
      * positions are 0.5 and the moves are measured from there.
      * Find the exact numbers with "BioBuzz Servo Test" (d-pad up/down nudges by 0.01) and put
      * them here. If a servo moves the wrong way, use 0.5 minus the offset instead of plus.
      */
     public static final double BLOCKER_DOWN_POSITION = 0.30;
-    public static final double BLOCKER_UP_POSITION = 0.40;      // ~45 deg up; halved the travel so it doesn't go too far back
-    public static final double COLLECTOR_UP_POSITION = 0.80;    // starting position
-    public static final double COLLECTOR_DOWN_POSITION = 0.20;  // ~60 deg down on a 180 deg servo
+    // Up now turns the other way from down (below 0.30 instead of above it), because going
+    // the old way the servo hit its end stop before the blocker was all the way up.
+    // Same 0.10 travel as before; make it smaller (e.g. 0.15) to go further up.
+    public static final double BLOCKER_UP_POSITION = 0.20;
 
     /*
-     * Extension that reaches out to grab balls from the flowers. Works like the collector:
-     * one servo, two positions, toggled by a button. Starts retracted (tucked in).
+     * Extension that reaches out to grab balls from the flowers. It replaces the old collector
+     * (same servo, new name and positions): one servo, two positions, toggled by the left
+     * trigger. Starts retracted (tucked in), which is the position the servo is calibrated to.
      * TODO: placeholder values, find the real ones with "BioBuzz Servo Test" ("extension").
      */
     public static final double EXTENSION_RETRACTED_POSITION = 0.50; // tucked in, starting position
@@ -158,26 +159,23 @@ public abstract class BioBuzzRobotBase extends OpMode {
         windmill = hardwareMap.tryGet(Servo.class, "windmill");
         if (windmill != null) windmill.setPosition(WINDMILL_GUARDING_POSITION);
 
-        // Blocker and collector get their first position in start(), the same way the servo
-        // test drives them, so they don't fight anything during init.
+        // The blocker gets its first position in start(), the same way the servo test
+        // drives it, so it doesn't fight anything during init.
         blocker = hardwareMap.tryGet(Servo.class, "blocker");
-        collector = hardwareMap.tryGet(Servo.class, "collector");
 
         // The extension goes to its tucked-in (not extended) position as soon as INIT is
-        // pressed, and stays there until the right trigger extends it in TeleOp.
+        // pressed, and stays there until the left trigger extends it in TeleOp.
+        // It's the servo that used to be the collector, so the old "collector" name in the
+        // robot config still works until it's renamed to "extension".
         extension = hardwareMap.tryGet(Servo.class, "extension");
+        if (extension == null) extension = hardwareMap.tryGet(Servo.class, "collector");
         moveServo(extension, EXTENSION_RETRACTED_POSITION);
 
 
     }
 
-    /**
-     * The collector and the extension move together as one mechanism.
-     * Out: extension reaches out and the collector goes down to grab balls from a flower.
-     * In: extension tucks in and the collector goes up (the starting position).
-     */
-    protected void setCollectorExtension(boolean out) {
-        moveServo(collector, out ? COLLECTOR_DOWN_POSITION : COLLECTOR_UP_POSITION);
+    /** Send the extension out to grab balls from a flower (true) or tuck it back in (false). */
+    protected void setExtension(boolean out) {
         moveServo(extension, out ? EXTENSION_EXTENDED_POSITION : EXTENSION_RETRACTED_POSITION);
     }
 

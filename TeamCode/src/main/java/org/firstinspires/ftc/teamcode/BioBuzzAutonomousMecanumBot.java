@@ -37,9 +37,9 @@ public class BioBuzzAutonomousMecanumBot extends BioBuzzRobotBase {
     public void start() {
         runtime.reset();
         stateTimer.reset();
-        // Raise the blocker and keep the collector and extension tucked in during autonomous.
+        // Raise the blocker and keep the extension tucked in during autonomous.
         moveServo(blocker, BLOCKER_UP_POSITION);
-        setCollectorExtension(false);
+        setExtension(false);
     }
 
     @Override
