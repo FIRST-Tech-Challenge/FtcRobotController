@@ -15,7 +15,7 @@ public class TeleOpMeet1 extends LinearOpMode {
     private static final double RPS_TOLERANCE = 0.10;
 
     private DcMotor frontLeft, frontRight, backLeft, backRight, intakeMotor;
-    private DcMotorEx shooterMotor;
+    private DcMotorEx nectarShooterMotor, pollenShooterMotor;
     private CRServo pollenGate;
 
     private double targetRPS = 0.53;
@@ -29,7 +29,8 @@ public class TeleOpMeet1 extends LinearOpMode {
         backLeft = hardwareMap.get(DcMotor.class, "bL");
         backRight = hardwareMap.get(DcMotor.class, "bR");
         intakeMotor = hardwareMap.get(DcMotor.class, "intake");
-        shooterMotor = hardwareMap.get(DcMotorEx.class, "shooter");
+        nectarShooterMotor = hardwareMap.get(DcMotorEx.class, "nectarShooter");
+        pollenShooterMotor = hardwareMap.get(DcMotorEx.class, "pollenShooter");
 
         // Continuous-rotation feeder: stopped during INIT.
         pollenGate = hardwareMap.get(CRServo.class, "pollenGate");
@@ -40,7 +41,8 @@ public class TeleOpMeet1 extends LinearOpMode {
         frontLeft.setDirection(DcMotorSimple.Direction.REVERSE);
         backLeft.setDirection(DcMotorSimple.Direction.FORWARD);
         intakeMotor.setDirection(DcMotorSimple.Direction.REVERSE);
-        shooterMotor.setDirection(DcMotorSimple.Direction.REVERSE);
+        nectarShooterMotor.setDirection(DcMotorSimple.Direction.REVERSE);
+        pollenShooterMotor.setDirection(DcMotorSimple.Direction.REVERSE);
 
         // Drive modes
         frontLeft.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
@@ -54,7 +56,8 @@ public class TeleOpMeet1 extends LinearOpMode {
         backLeft.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
         backRight.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
 
-        shooterMotor.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
+        nectarShooterMotor.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
+        pollenShooterMotor.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
 
         boolean intakeForward = true;
         boolean lastLeftDpad = false;
@@ -89,33 +92,43 @@ public class TeleOpMeet1 extends LinearOpMode {
                 boolean reverseIntake = gamepad1.y;
 
                 if (reverseIntake) {
-                    intakeMotor.setPower(-1.0);
+                    intakeMotor.setPower(-0.6);
                 } else if (gamepad1.right_bumper) {
-                    intakeMotor.setPower(1.0);
+                    intakeMotor.setPower(0.6);
                 } else {
                     intakeMotor.setPower(0.0);
                 }
-                // SHOOTER: hold right trigger to spin at 51 RPS.
+
+                // SHOOTERS: hold right trigger to spin both at target RPS.
                 boolean shooterOn = gamepad1.right_trigger > 0.2;
 
                 if (shooterOn) {
-                    shooterMotor.setVelocity(
+                    nectarShooterMotor.setVelocity(
+                            targetRPS * 360.0, AngleUnit.DEGREES);
+                    pollenShooterMotor.setVelocity(
                             targetRPS * 360.0, AngleUnit.DEGREES);
                 } else {
-                    shooterMotor.setPower(0.0);
+                    nectarShooterMotor.setPower(0.0);
+                    pollenShooterMotor.setPower(0.0);
                 }
 
-                double currentRPS = Math.abs(
-                        shooterMotor.getVelocity(AngleUnit.DEGREES)) / 360.0;
+                double nectarRPS = Math.abs(
+                        nectarShooterMotor.getVelocity(AngleUnit.DEGREES)) / 360.0;
+                double pollenRPS = Math.abs(
+                        pollenShooterMotor.getVelocity(AngleUnit.DEGREES)) / 360.0;
 
                 double minRPS = targetRPS * (1.0 - RPS_TOLERANCE);
                 double maxRPS = targetRPS * (1.0 + RPS_TOLERANCE);
 
-                boolean shooterReady = shooterOn
-                        && currentRPS >= minRPS
-                        && currentRPS <= maxRPS;
+                boolean nectarReady = shooterOn
+                        && nectarRPS >= minRPS
+                        && nectarRPS <= maxRPS;
+                boolean pollenReady = shooterOn
+                        && pollenRPS >= minRPS
+                        && pollenRPS <= maxRPS;
+                boolean shooterReady = nectarReady && pollenReady;
 
-// Hold A to feed forward; hold B to reverse.
+                // Hold A to feed forward; hold B to reverse.
                 boolean reversing = gamepad1.b;
                 boolean feeding = gamepad1.a && !reversing;
 
@@ -134,8 +147,11 @@ public class TeleOpMeet1 extends LinearOpMode {
                 telemetry.addData("Back Right Power", br);
                 telemetry.addData("Intake Forward", intakeForward);
                 telemetry.addData("Target RPS", targetRPS);
-                telemetry.addData("Actual RPS", currentRPS);
-                telemetry.addData("Shooter Ready", shooterReady);
+                telemetry.addData("Nectar RPS", nectarRPS);
+                telemetry.addData("Pollen RPS", pollenRPS);
+                telemetry.addData("Nectar Ready", nectarReady);
+                telemetry.addData("Pollen Ready", pollenReady);
+                telemetry.addData("Shooter Ready (both)", shooterReady);
                 telemetry.addData("Feeding (A held)", feeding);
                 telemetry.addData("Feeder Power", pollenGate.getPower());
                 telemetry.update();
@@ -149,7 +165,8 @@ public class TeleOpMeet1 extends LinearOpMode {
             backLeft.setPower(0.0);
             backRight.setPower(0.0);
             intakeMotor.setPower(0.0);
-            shooterMotor.setPower(0.0);
+            nectarShooterMotor.setPower(0.0);
+            pollenShooterMotor.setPower(0.0);
             pollenGate.setPower(0.0);
         }
     }
