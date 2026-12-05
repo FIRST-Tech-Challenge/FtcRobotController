@@ -171,6 +171,16 @@ public abstract class BioBuzzRobotBase extends OpMode {
 
     }
 
+    /**
+     * The collector and the extension move together as one mechanism.
+     * Out: extension reaches out and the collector goes down to grab balls from a flower.
+     * In: extension tucks in and the collector goes up (the starting position).
+     */
+    protected void setCollectorExtension(boolean out) {
+        moveServo(collector, out ? COLLECTOR_DOWN_POSITION : COLLECTOR_UP_POSITION);
+        moveServo(extension, out ? EXTENSION_EXTENDED_POSITION : EXTENSION_RETRACTED_POSITION);
+    }
+
     /** Turn on the servo's signal (as the servo test does) and send it to a position. */
     protected static void moveServo(Servo servo, double position) {
         if (servo == null) return;

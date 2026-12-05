@@ -41,11 +41,9 @@ public class BioBuzzStarterbotTeleopMecanum extends BioBuzzRobotBase {
     boolean prevTriangle = false;
     boolean prevCross = false;
     boolean prevDpadLeft = false;
-    boolean prevDpadRight = false;
-    boolean prevRightTrigger = false;
+    boolean prevLeftTrigger = false;
     boolean blockerUp = false;
-    boolean collectorDown = false;
-    boolean extensionOut = false;
+    boolean collectorExtensionOut = false;
     // Launcher speed for the current shot, chosen by the button that started it.
     int shotTarget = LAUNCHER_TARGET_VELOCITY;
     int shotMin = LAUNCHER_MIN_VELOCITY;
@@ -86,8 +84,7 @@ public class BioBuzzStarterbotTeleopMecanum extends BioBuzzRobotBase {
     @Override
     public void start() {
         moveServo(blocker, BLOCKER_DOWN_POSITION);
-        moveServo(collector, COLLECTOR_DOWN_POSITION);
-        moveServo(extension, EXTENSION_RETRACTED_POSITION);
+        setCollectorExtension(false); // start tucked in: extension in, collector up
     }
 
     /** End or cancel a shot: stop the launcher and send the windmill and transfer back to start. */
@@ -187,26 +184,22 @@ public class BioBuzzStarterbotTeleopMecanum extends BioBuzzRobotBase {
             }
         }
 
-        // D-pad left toggles the blocker up/down, d-pad right toggles the collector down/up.
+        // D-pad left toggles the blocker up/down.
         // Only send a new position when the button is pressed, like the servo test.
         if (gamepad1.dpad_left && !prevDpadLeft) {
             blockerUp = !blockerUp;
             moveServo(blocker, blockerUp ? BLOCKER_UP_POSITION : BLOCKER_DOWN_POSITION);
         }
-        if (gamepad1.dpad_right && !prevDpadRight) {
-            collectorDown = !collectorDown;
-            moveServo(collector, collectorDown ? COLLECTOR_DOWN_POSITION : COLLECTOR_UP_POSITION);
-        }
         prevDpadLeft = gamepad1.dpad_left;
-        prevDpadRight = gamepad1.dpad_right;
 
-        // Right trigger toggles the extension out (to grab balls from a flower) and back in.
-        boolean rightTrigger = gamepad1.right_trigger > 0.5;
-        if (rightTrigger && !prevRightTrigger) {
-            extensionOut = !extensionOut;
-            moveServo(extension, extensionOut ? EXTENSION_EXTENDED_POSITION : EXTENSION_RETRACTED_POSITION);
+        // Left trigger toggles the collector and extension together: out (extension out,
+        // collector down) to grab balls from a flower, press again to tuck both back in.
+        boolean leftTrigger = gamepad1.left_trigger > 0.5;
+        if (leftTrigger && !prevLeftTrigger) {
+            collectorExtensionOut = !collectorExtensionOut;
+            setCollectorExtension(collectorExtensionOut);
         }
-        prevRightTrigger = rightTrigger;
+        prevLeftTrigger = leftTrigger;
 
         if (intake != null) intake.setPower(intakePower);
         if (windmill != null) {
@@ -237,8 +230,9 @@ public class BioBuzzStarterbotTeleopMecanum extends BioBuzzRobotBase {
             telemetry.addData("Windmill", "NOT CONFIGURED");
         }
         telemetry.addData("Blocker", blocker != null ? String.format("%s pos=%.2f", blockerUp ? "UP" : "DOWN", blocker.getPosition()) : "NOT CONFIGURED");
-        telemetry.addData("Collector", collector != null ? String.format("%s pos=%.2f", collectorDown ? "DOWN" : "UP", collector.getPosition()) : "NOT CONFIGURED");
-        telemetry.addData("Extension", extension != null ? String.format("%s pos=%.2f", extensionOut ? "OUT" : "IN", extension.getPosition()) : "NOT CONFIGURED");
+        telemetry.addData("Collector+Extension", collectorExtensionOut ? "OUT" : "IN");
+        telemetry.addData("Collector", collector != null ? String.format("pos=%.2f", collector.getPosition()) : "NOT CONFIGURED");
+        telemetry.addData("Extension", extension != null ? String.format("pos=%.2f", extension.getPosition()) : "NOT CONFIGURED");
     }
 
     @Override
