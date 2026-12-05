@@ -18,13 +18,13 @@ public class MecanumDrive {
     // Controls how aggressively the robot snaps back to its target heading.
     // Increase if it's sluggish to correct; decrease if it oscillates back and forth rapidly.
     // Making this 'public static' allows live tuning via FTC Dashboard.
-    public static double kP = 0.15;
+    public static double kP = 1.0;
 
     // Angular rate threshold (rad/s) to avoid capturing fast spin from bumps/impacts.
-    public static double maxHoldAngularVelocityRadPerSec = 0.6;
+    public static double maxHoldAngularVelocityRadPerSec = 0.35;
 
     // Small heading deadband so tiny angle jitter doesn't cause micro-corrections.
-    public static double headingDeadbandDeg = 1.0;
+    public static double headingDeadbandDeg = 2.0;
     private double targetHeading = 0.0;
     private double currentHeadingError = 0.0;
     private boolean wasTurning = false;
@@ -38,17 +38,17 @@ public class MecanumDrive {
         frontRightMotor = hwMap.get(DcMotor.class, "front_right_motor");
         backRightMotor = hwMap.get(DcMotor.class, "back_right_motor");
 
-        frontLeftMotor.setDirection(DcMotorSimple.Direction.FORWARD);
-        backLeftMotor.setDirection(DcMotorSimple.Direction.FORWARD);
-        frontRightMotor.setDirection(DcMotorSimple.Direction.REVERSE);
-        backRightMotor.setDirection(DcMotorSimple.Direction.REVERSE);
+        frontLeftMotor.setDirection(DcMotorSimple.Direction.REVERSE);
+        backLeftMotor.setDirection(DcMotorSimple.Direction.REVERSE);
+        frontRightMotor.setDirection(DcMotorSimple.Direction.FORWARD);
+        backRightMotor.setDirection(DcMotorSimple.Direction.FORWARD);
 
         // Change RUN_USING_ENCODER to RUN_WITHOUT_ENCODER when encoder cables are unplugged
         // RUN_USING_ENCODER enables internal velocity regulation for consistent speed
-        frontLeftMotor.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
-        backLeftMotor.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
-        frontRightMotor.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
-        backRightMotor.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
+        frontLeftMotor.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
+        backLeftMotor.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
+        frontRightMotor.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
+        backRightMotor.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
 
         // BRAKE mode stops the robot instantly when joysticks are released rather than coasting
         frontLeftMotor.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
@@ -61,7 +61,7 @@ public class MecanumDrive {
         // Define hub orientation relative to the robot chassis
         RevHubOrientationOnRobot RevOrientation = new RevHubOrientationOnRobot(
                 RevHubOrientationOnRobot.LogoFacingDirection.LEFT,
-                RevHubOrientationOnRobot.UsbFacingDirection.DOWN);
+                RevHubOrientationOnRobot.UsbFacingDirection.BACKWARD);
 
         imu.initialize(new IMU.Parameters(RevOrientation));
 
@@ -110,6 +110,23 @@ public class MecanumDrive {
     public void stop() {
         drive(0.0, 0.0, 0.0);
     }
+
+    public int getFrontLeftTicks() {
+        return frontLeftMotor.getCurrentPosition();
+    }
+
+    public int getBackLeftTicks() {
+        return backLeftMotor.getCurrentPosition();
+    }
+
+    public int getFrontRightTicks() {
+        return frontRightMotor.getCurrentPosition();
+    }
+
+    public int getBackRightTicks() {
+        return backRightMotor.getCurrentPosition();
+    }
+
 
     /**
      * Use this method directly to test robot-centric driving.
@@ -162,7 +179,7 @@ public class MecanumDrive {
                 currentHeadingError = 0.0;
             }
 
-            outputRotate = kP * currentHeadingError;
+            outputRotate = -kP * currentHeadingError;
             outputRotate = Math.max(-0.5, Math.min(0.5, outputRotate));
         } else {
             outputRotate = 0.0;
@@ -172,8 +189,38 @@ public class MecanumDrive {
     this.drive(forward, strafe, outputRotate);
 }
 
-    public void driveFieldRelative(double forward, double strafe, double rotate) {
+    public void driveFieldRelativeWithHeadingHold(double forward, double strafe, double rotate) {
         double botHeading = getYawRadians();
+        double angularVelocity = imu.getRobotAngularVelocity(AngleUnit.RADIANS).zRotationRate;
+        double outputRotate = rotate;
+
+        if (Math.abs(rotate) > 0.05) {
+            // Driver is actively steering: let manual rotation win and mark turning state.
+            wasTurning = true;
+            currentHeadingError = 0.0;
+        } else {
+            if (wasTurning) {
+                // Capture new target heading once angular velocity settles after a manual turn.
+                if (Math.abs(angularVelocity) < maxHoldAngularVelocityRadPerSec) {
+                    targetHeading = botHeading;
+                    wasTurning = false;
+                }
+            }
+
+            if (!wasTurning) {
+                double error = targetHeading - botHeading;
+                currentHeadingError = Math.atan2(Math.sin(error), Math.cos(error));
+
+                if (Math.abs(currentHeadingError) < Math.toRadians(headingDeadbandDeg)) {
+                    currentHeadingError = 0.0;
+                }
+
+                outputRotate = -kP * currentHeadingError;
+                outputRotate = Math.max(-0.5, Math.min(0.5, outputRotate));
+            } else {
+                outputRotate = 0.0;
+            }
+        }
 
         // Apply a 2D Rotation Matrix to transform field-relative commands
         // into robot-relative coordinates
@@ -183,6 +230,6 @@ public class MecanumDrive {
         double rotStrafe = strafe * cosAngle - forward * sinAngle;
         double rotForward = strafe * sinAngle + forward * cosAngle;
 
-        this.drive(rotForward, rotStrafe, rotate);
+        this.drive(rotForward, rotStrafe, outputRotate);
     }
 }
