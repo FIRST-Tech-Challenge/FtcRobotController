@@ -9,12 +9,13 @@ import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import org.firstinspires.ftc.teamcode.Mechanisms.Intake;
 import org.firstinspires.ftc.teamcode.Mechanisms.MecanumDrive;
 import org.firstinspires.ftc.teamcode.Mechanisms.Shooter;
+import org.firstinspires.ftc.teamcode.Mechanisms.ShooterIORev;
 
 @TeleOp(name = "Mecanum Drive", group = "TeleOp")
 public class MainTeleOp extends OpMode {
     MecanumDrive drive = new MecanumDrive();
     Intake intake = new Intake();
-    Shooter shooter = new Shooter();
+    Shooter shooter;
     double forward, strafe, rotate;
 
     // Raise if joysticks drift on their own; lower if small stick pushes feel sluggish.
@@ -28,13 +29,13 @@ public class MainTeleOp extends OpMode {
 
     // Set to true to start in Field-Centric drive, or false to start in Robot-Centric drive.
     private boolean fieldCentric = false;
-    private boolean lastDpadUp = true;
+    private boolean lastDpadUp = false;
 
     @Override
     public void init() {
         drive.init(hardwareMap);
         intake.init(hardwareMap);
-        shooter.init(hardwareMap);
+        shooter = new Shooter(new ShooterIORev(hardwareMap));
 
         telemetry = new MultipleTelemetry(telemetry, FtcDashboard.getInstance().getTelemetry());
 
@@ -109,7 +110,7 @@ public class MainTeleOp extends OpMode {
         telemetry.addData("Yaw (deg)",        "%.1f", drive.getYawDegrees());
         telemetry.addData("Fwd / Strf / Rot", "%.2f / %.2f / %.2f", forward, strafe, rotate);
         telemetry.addData("Battery Voltage",   "%.1fV", shooter.getBatteryVoltage());
-        telemetry.addData("Slow Mode",        gamepad1.right_bumper ? "ON" : "off");
+        telemetry.addData("Slow Mode",        gamepad1.y ? "ON" : "off");
         telemetry.update();
 
     }
