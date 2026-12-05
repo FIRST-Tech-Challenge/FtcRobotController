@@ -9,7 +9,7 @@ public class Pathfinder {
     // FINALS
 
     public final double buffer = 20.0;
-    public final double thetaBuffer = 5.0;
+    public final double thetaBuffer = 10.0;
     public final double damp = 0.5;
     public final double velocityBuffer = 5.0;
 
@@ -81,10 +81,10 @@ public class Pathfinder {
     {
         return Math.abs(tarX-x) <= buffer
                 && Math.abs(tarY-y) <= buffer
-               // && Math.abs((tarHead%360)-(theta%360)) <= thetaBuffer
+                && Math.abs((tarHead%360)-(theta%360)) <= thetaBuffer
                 && Math.abs(dx) <= velocityBuffer
-                && Math.abs(dy) <= velocityBuffer;
-               // && Math.abs(dTheta) <= velocityBuffer;
+                && Math.abs(dy) <= velocityBuffer
+                && Math.abs(dTheta) <= velocityBuffer;
     }
 
 
@@ -100,7 +100,7 @@ public class Pathfinder {
 
             xMov = Math.min(maxRange, Math.max(((Math.floor(Math.abs(tarX-x)))/maxRange)*(1.0/10.0), 0.05));
             yMov = Math.min(maxRange, Math.max(((Math.floor(Math.abs(tarY-y)))/maxRange)*(1.0/10.0), 0.05));
-            headMov = Math.min(maxHeading, Math.max((Math.floor(Math.abs(headDist))/maxHeading)*(1.0/5.0), 0.2));
+            headMov = Math.min(maxHeading, Math.max((Math.floor(Math.abs(headDist))/maxHeading)*(1.0/5.0),0.1));
 
             if(tarX-x < 0)
             {
@@ -110,7 +110,8 @@ public class Pathfinder {
             {
                 yMov *= -1;
             }
-            if(headDist < 0)
+            //Reversing this for fun
+            if(headDist > 0)
             {
                 headMov *= -1;
             }

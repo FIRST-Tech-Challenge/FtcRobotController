@@ -25,8 +25,7 @@ public class Drivetrain {
 
         gamepad = gm;
 
-        TL.setDirection(DcMotorSimple.Direction.REVERSE);
-        BL.setDirection(DcMotorSimple.Direction.REVERSE);
+        BR.setDirection(DcMotorSimple.Direction.REVERSE);
 
         TR.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
         TL.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
@@ -75,10 +74,11 @@ public class Drivetrain {
         Xmov2 = (spot.x * Math.cos(Math.toRadians(theta)) - (spot.y * Math.sin(Math.toRadians(theta))));
         Ymov2 = (spot.x * Math.sin(Math.toRadians(theta)) + (spot.y * Math.cos(Math.toRadians(theta))));
 
-        double leftFrontPower = Xmov2 + Ymov2;
-        double rightFrontPower = Xmov2 - Ymov2;
-        double leftBackPower = Xmov2 - Ymov2;
-        double rightBackPower = Xmov2 + Ymov2;
+        //I reversed the sign on the Ymov for fun
+        double leftFrontPower = Xmov2 - Ymov2 + spot.theta;
+        double rightFrontPower = Xmov2 + Ymov2 - spot.theta;
+        double leftBackPower = Xmov2 + Ymov2 + spot.theta;
+        double rightBackPower = Xmov2 - Ymov2 - spot.theta;
 
 
         double max = Math.max(Math.abs(leftFrontPower), Math.abs(rightFrontPower));

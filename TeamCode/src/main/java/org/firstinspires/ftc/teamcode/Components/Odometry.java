@@ -74,9 +74,10 @@ public class Odometry {
 
     // Constructor (You should know that)
     public Odometry(HardwareMap hwMap){
-        odoRight = hwMap.get(DcMotorEx.class, "topRightMotor");
+        odoRight = hwMap.get(DcMotorEx.class, "intake");
         odoLeft = hwMap.get(DcMotorEx.class, "bottomLeftMotor");
-        odoBack = hwMap.get(DcMotorEx.class, "bottomRightMotor");
+        odoBack = hwMap.get(DcMotorEx.class, "odo");
+
 
         resetEncoders();
 
@@ -93,14 +94,14 @@ public class Odometry {
 
     public void updateCurPos()
     {
-        Cn1 = C*(odoRight.getCurrentPosition()/odoTPR) - prevCn1;
+        Cn1 = C*(-odoRight.getCurrentPosition()/odoTPR) - prevCn1;
         Cn2 = C*(-odoLeft.getCurrentPosition()/odoTPR) - prevCn2;
         Cn3 = C*(odoBack.getCurrentPosition()/odoTPR) - prevCn3;
 
-        TCn1 = C*(odoRight.getCurrentPosition()/odoTPR);
+        TCn1 = C*(-odoRight.getCurrentPosition()/odoTPR);
         TCn2 = C*(-odoLeft.getCurrentPosition()/odoTPR);
 
-        prevCn1 = C*(odoRight.getCurrentPosition()/odoTPR);
+        prevCn1 = C*(-odoRight.getCurrentPosition()/odoTPR);
         prevCn2 = C*(-odoLeft.getCurrentPosition()/odoTPR);
         prevCn3 = C*(odoBack.getCurrentPosition()/odoTPR);
 

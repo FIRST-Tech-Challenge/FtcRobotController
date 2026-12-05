@@ -26,10 +26,13 @@ public class testAuto extends OpMode {
         odo = new Odometry(hardwareMap);
         path = new Pathfinder();
 
-        myPath.add(new Point(200,200,0));
         myPath.add(new Point(400,0,0));
-        myPath.add(new Point(800,-200,0));
-        myPath.add(new Point(1600,0,0));
+        myPath.add(new Point(400,200,180));
+
+
+//        myPath.add(new Point(400,0,0));
+//        myPath.add(new Point(600,-200,0));
+//        myPath.add(new Point(800,0,0));
 
     }
 
