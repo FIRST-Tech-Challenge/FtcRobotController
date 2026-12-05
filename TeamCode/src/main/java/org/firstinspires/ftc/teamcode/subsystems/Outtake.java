@@ -17,10 +17,7 @@ public class Outtake {
         // If the button is held, power motor to power else set power to 0
         if (button) {
             // Limits power value to between -1 and 1
-            outtakeMotor.setPower(Math.max(-1.0, Math.min(1.0, power)));
-        } else {
-            outtakeMotor.setPower(0);
-
+            outtakeMotor.setPower(Math.max(-1.0, Math.min(1.0, power)) - outtakeMotor.getPower());
         }
     }
 }
