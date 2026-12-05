@@ -7,6 +7,8 @@ import com.qualcomm.robotcore.hardware.HardwareMap;
 import com.qualcomm.robotcore.hardware.Servo;
 import com.qualcomm.robotcore.hardware.VoltageSensor;
 
+import org.firstinspires.ftc.robotcore.external.navigation.CurrentUnit;
+
 import static org.firstinspires.ftc.teamcode.aim.AimConfig.*;
 
 /**
@@ -43,6 +45,13 @@ public class Shooter {
     }
 
     public double targetRpm() { return targetRpm; }
+
+    /** Diagnostics: power sent, current drawn, and which hub/port the configured name maps to. */
+    public String diagnostics() {
+        return String.format("power %.2f  current %.2f A  port %d on %s",
+                flywheel.getPower(), flywheel.getCurrent(CurrentUnit.AMPS),
+                flywheel.getPortNumber(), flywheel.getConnectionInfo());
+    }
 
     /** Raw servo position for calibration only (AimTuner). */
     public void setHoodServo(double position) {

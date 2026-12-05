@@ -18,10 +18,30 @@ package org.firstinspires.ftc.teamcode.aim;
 public class AimConfig {
 
     // ---------------------------------------------------------------- hardware names
-    public static String TURRET_MOTOR   = "turret";
-    public static String FLYWHEEL_MOTOR = "flywheel";
-    public static String HOOD_SERVO     = "hood";      // ignored if HAS_ADJUSTABLE_HOOD = false
+    public static String TURRET_MOTOR   = "Turret";
+    public static String FLYWHEEL_MOTOR = "Shooter";
+    public static String HOOD_SERVO     = "Hood";      // ignored if HAS_ADJUSTABLE_HOOD = false
     public static String PINPOINT       = "pinpoint";
+    public static String TRANSFER_MOTOR = "Transfer";
+    public static String GATE_SERVO     = "Gate";
+    public static String BACK_TRANSFER_SERVO = "BackTransfer";
+
+    // ---------------------------------------------------------------- feeder (see Feeder.java)
+    /** Transfer motor power while the shoot trigger is held (forward, full power). */
+    public static double TRANSFER_POWER = 1.0;
+    /**
+     * Gate servo positions. CLOSED holds the ball back; OPEN lets it into the flywheel.
+     * >>> MEASURE with Aim Tuner (gamepad2 dpad) <<<
+     */
+    public static double GATE_CLOSED = 0.18;
+    public static double GATE_OPEN   = 0;
+    /**
+     * BackTransfer servo moves with the gate: HOLD = wheel pressed on the ball resting against the
+     * closed gate (so it spins in place instead of stalling the transfer), FIRE = its position
+     * while the gate is open. >>> MEASURE with Aim Tuner (gamepad2 dpad) <<<
+     */
+    public static double BACK_TRANSFER_HOLD = 0.0;
+    public static double BACK_TRANSFER_FIRE = 0.03;
 
     // ---------------------------------------------------------------- turret gearing
     /**
@@ -145,8 +165,8 @@ public class AimConfig {
      * Two calibration points mapping LAUNCH angle (ball direction above horizontal, not the hood
      * plate's angle) to servo position. Measure by filming shots from the side. >>> MEASURE <<<
      */
-    public static double HOOD_ANGLE_A_DEG = 35.0, HOOD_SERVO_A = 0.20;
-    public static double HOOD_ANGLE_B_DEG = 70.0, HOOD_SERVO_B = 0.80;
+    public static double HOOD_ANGLE_A_DEG = 35.0, HOOD_SERVO_A = 0;
+    public static double HOOD_ANGLE_B_DEG = 70.0, HOOD_SERVO_B = 0.07;
     /** Launch angles the hood can actually reach. >>> MEASURE <<< */
     public static double HOOD_MIN_DEG = 35.0, HOOD_MAX_DEG = 70.0;
 

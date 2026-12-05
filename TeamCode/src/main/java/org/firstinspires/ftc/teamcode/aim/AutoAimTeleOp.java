@@ -30,6 +30,7 @@ public class AutoAimTeleOp extends LinearOpMode {
     public static double START_X = 0, START_Y = 0, START_HEADING_DEG = 0;
 
     private DcMotor fl, fr, bl, br;
+    private Feeder feeder;
 
     @Override
     public void runOpMode() {
@@ -39,6 +40,7 @@ public class AutoAimTeleOp extends LinearOpMode {
         AutoAim aim = new AutoAim(hardwareMap);
         aim.loc.configure();
         aim.loc.setPose(START_X, START_Y, START_HEADING_DEG);
+        feeder = new Feeder(hardwareMap);
 
         // ---- drive (replace with yours)
         // Names and directions match Constants.drivetrainConfig (pedro/Constants.java).
@@ -84,9 +86,10 @@ public class AutoAimTeleOp extends LinearOpMode {
             fr.setPower((ry - rx - turn) / d);
             br.setPower((ry + rx - turn) / d);
 
-            // ---- feeder gate: only lets balls through while the shot is predicted good
+            // ---- feeder: transfer runs while the trigger is held; the gate opens only while
+            //      the shot is predicted good
             boolean wantShoot = gamepad1.right_trigger > 0.5;
-            setFeeding(wantShoot && aim.readyToFire());
+            feeder.set(wantShoot, wantShoot && aim.readyToFire());
 
             long now = System.nanoTime();
             telemetry.addData("loop", "%.1f ms", (now - last) * 1e-6);
@@ -95,15 +98,6 @@ public class AutoAimTeleOp extends LinearOpMode {
             telemetry.update();
         }
         aim.stop();
-    }
-
-    /**
-     * Hook this up to your transfer gate / feeder.
-     * true  = let the next ball into the flywheel, false = hold balls back.
-     * Tip: a sensor at the top of the transfer lets you release exactly one ball per "true" edge,
-     * which keeps a ball from slipping through while the wheel is still recovering.
-     */
-    private void setFeeding(boolean feed) {
-        // e.g. gate.setPosition(feed ? GATE_OPEN : GATE_CLOSED);
+        feeder.stop();
     }
 }

@@ -14,7 +14,15 @@ import java.util.List;
  *   Dpad up / down    hood servo position +/- 0.01 (hold left bumper for +/- 0.05)
  *   Dpad right / left flywheel target +/- 100 rpm (hold left bumper for +/- 500)
  *   B                 flywheel off
- *   Right trigger     feed (same setFeeding() hook as the TeleOp: connect your gate)
+ *   Right trigger     feed: transfer on, gate open, BackTransfer to FIRE (AimConfig positions)
+ *
+ * Gamepad 2 (feeder calibration):
+ *   Dpad up / down    gate servo position +/- 0.01 (hold left bumper for +/- 0.05)
+ *   Dpad right / left BackTransfer servo position +/- 0.01 (hold left bumper for +/- 0.05)
+ *   Right trigger     transfer motor on (servos stay where they are)
+ * Copy the positions it prints into GATE_CLOSED / GATE_OPEN / BACK_TRANSFER_HOLD / BACK_TRANSFER_FIRE.
+ * Both servos start at position 0 when you press START, and telemetry shows where they are.
+ * While gamepad 1's right trigger is held, they use the AimConfig positions instead.
  *
  * The hood servo does not move until you first press dpad up or down, so it can't slam into a
  * stop on start-up.
@@ -32,6 +40,10 @@ public class AimTuner extends LinearOpMode {
         loc.setPose(0, 0, 0);
         Turret turret = new Turret(hardwareMap);
         Shooter shooter = new Shooter(hardwareMap);
+        Feeder feeder = new Feeder(hardwareMap);
+
+        double gatePos = 0.0, backPos = 0.0;   // both servos start at 0 on START
+        boolean lastUp2 = false, lastDown2 = false, lastLeft2 = false, lastRight2 = false;
 
         double hoodPos = 0.5;
         boolean hoodActive = false;
@@ -71,12 +83,29 @@ public class AimTuner extends LinearOpMode {
 
             // ---- feeding, plus the lowest rpm seen while feeding (rpm sag per ball)
             boolean feed = gamepad1.right_trigger > 0.5;
-            setFeeding(feed);
+            double step2 = gamepad2.left_bumper ? 0.05 : 0.01;
+            if (gamepad2.dpad_up && !lastUp2)       gatePos += step2;
+            if (gamepad2.dpad_down && !lastDown2)   gatePos -= step2;
+            if (gamepad2.dpad_right && !lastRight2) backPos += step2;
+            if (gamepad2.dpad_left && !lastLeft2)   backPos -= step2;
+            gatePos = ShotModel.clamp(gatePos, 0, 1);
+            backPos = ShotModel.clamp(backPos, 0, 1);
+            lastUp2 = gamepad2.dpad_up; lastDown2 = gamepad2.dpad_down;
+            lastLeft2 = gamepad2.dpad_left; lastRight2 = gamepad2.dpad_right;
+            double transfer2 = gamepad2.right_trigger > 0.5 ? AimConfig.TRANSFER_POWER : 0;
+
+            if (feed) feeder.set(true, true);
+            else      feeder.setRaw(transfer2, gatePos, backPos);
             double rpm = shooter.rpm();
             if (feed) minRpmSinceFeed = Math.min(minRpmSinceFeed, rpm);
             if (gamepad1.a) minRpmSinceFeed = Double.MAX_VALUE;   // A resets the sag reading
 
             // ---- telemetry
+            telemetry.addData("Gate position (gamepad2 dpad up/down)", "%.2f%s", gatePos,
+                    feed ? String.format("  [feeding: using GATE_OPEN %.2f]", AimConfig.GATE_OPEN) : "");
+            telemetry.addData("BackTransfer position (gamepad2 dpad left/right)", "%.2f%s", backPos,
+                    feed ? String.format("  [feeding: using BACK_TRANSFER_FIRE %.2f]",
+                            AimConfig.BACK_TRANSFER_FIRE) : "");
             telemetry.addData("Turret angle", "%.1f°  (%d ticks, %.2f ticks/°)",
                     turret.angleDeg(), turret.ticks(), Turret.ticksPerDeg());
             telemetry.addData("Turret speed", "%.0f °/s", turret.velocityDps());
@@ -86,6 +115,7 @@ public class AimTuner extends LinearOpMode {
                             / (AimConfig.HOOD_SERVO_B - AimConfig.HOOD_SERVO_A)
                             * (AimConfig.HOOD_ANGLE_B_DEG - AimConfig.HOOD_ANGLE_A_DEG)) : "-");
             telemetry.addData("Flywheel target / measured", "%.0f / %.0f rpm", targetRpm, rpm);
+            telemetry.addData("Flywheel motor", shooter.diagnostics());
             telemetry.addData("Predicted exit speed", "%.0f in/s (efficiency %.2f)",
                     ShotModel.exitSpeedFromRpm(rpm, 100), AimConfig.EXIT_SPEED_EFFICIENCY);
             telemetry.addData("Lowest rpm while feeding (A resets)",
@@ -97,10 +127,6 @@ public class AimTuner extends LinearOpMode {
         }
         turret.stop();
         shooter.stop();
-    }
-
-    /** Same hook as AutoAimTeleOp: connect it to your gate / feeder. */
-    private void setFeeding(boolean feed) {
-        // e.g. gate.setPosition(feed ? GATE_OPEN : GATE_CLOSED);
+        feeder.stop();
     }
 }

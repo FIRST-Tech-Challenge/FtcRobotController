@@ -4,7 +4,7 @@ This package aims the turret at the goal using the goBILDA Pinpoint odometry, pi
 speed and hood angle for the distance, compensates for the robot driving and turning
 ("shoot on the move"), and only lets a ball into the flywheel when it is predicted to score.
 
-**Use all 10 files together.** Files from earlier versions will not compile with these.
+**Use all 11 files together.** Files from earlier versions will not compile with these.
 
 ## 1. Files
 
@@ -18,6 +18,7 @@ speed and hood angle for the distance, compensates for the robot driving and tur
 | `ShotModel.java` | Ball-flight math: flywheel rpm, hood angle, flight time and predicted miss. |
 | `Turret.java` | Turret motor control (feedforward + PID) with soft limits. |
 | `Shooter.java` | Flywheel speed control and hood servo. |
+| `Feeder.java` | Transfer motor, gate servo and BackTransfer servo. |
 | `PinpointLocalizer.java` | Reads position, velocity and turn rate from the Pinpoint. |
 | `README.md` | This guide. |
 
@@ -35,18 +36,20 @@ These must match the Driver Hub configuration exactly, or the OpMode crashes on 
 
 | Device | Name the code expects | Where to change it |
 |---|---|---|
-| Turret motor | `turret` | `AimConfig.TURRET_MOTOR` |
-| Flywheel motor | `flywheel` | `AimConfig.FLYWHEEL_MOTOR` |
-| Hood servo | `hood` | `AimConfig.HOOD_SERVO` |
+| Turret motor | `Turret` | `AimConfig.TURRET_MOTOR` |
+| Flywheel motor | `Shooter` | `AimConfig.FLYWHEEL_MOTOR` |
+| Hood servo | `Hood` | `AimConfig.HOOD_SERVO` |
 | Pinpoint | `pinpoint` | `AimConfig.PINPOINT` |
-| Drive motors | `frontLeft`, `frontRight`, `backLeft`, `backRight` | top of `AutoAimTeleOp.runOpMode()` |
+| Drive motors | `LF`, `RF`, `LB`, `RB` | top of `AutoAimTeleOp.runOpMode()` |
+| Transfer motor | `Transfer` | `AimConfig.TRANSFER_MOTOR` |
+| Gate servo | `Gate` | `AimConfig.GATE_SERVO` |
+| BackTransfer servo | `BackTransfer` | `AimConfig.BACK_TRANSFER_SERVO` |
 
 ## 4. Code you must fill in before testing
 - **Pinpoint setup** in `PinpointLocalizer.configure()`: pod offsets, pod type and encoder
   directions. If the team already has these in another OpMode, copy them in. Without them the
   position is wrong and nothing aims.
-- **Feeder gate** in `setFeeding()` at the bottom of both `AutoAimTeleOp` and `AimTuner`: open the
-  gate when `feed` is true, close it when false. Until this is filled in, nothing fires.
+- **Feeder positions** in `AimConfig`: `GATE_CLOSED`, `GATE_OPEN`, `BACK_TRANSFER_HOLD`, `BACK_TRANSFER_FIRE`. Find them with Aim Tuner (gamepad 2 dpad). `Feeder.java` runs the transfer while the trigger is held and opens the gate (moving BackTransfer with it) only when the shot is ready.
 - **Drive code** in `AutoAimTeleOp`: a basic field-centric mecanum drive is included. Check the motor
   directions, or replace it with the team's own drive code.
 
