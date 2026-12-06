@@ -30,7 +30,7 @@ import com.qualcomm.robotcore.hardware.DcMotor;
 import org.firstinspires.ftc.teamcode.pedro.Constants;
 
 import com.qualcomm.robotcore.hardware.PwmControl;
-@Autonomous(name="RedAuto", group="RedAuto")
+@Autonomous(name="redAuto", group="redAuto")
 
 public class redAuto extends LinearOpMode {
     private DcMotor intake;
@@ -82,7 +82,7 @@ public class redAuto extends LinearOpMode {
 
     private Command shoot() {
         return sequential(
-                instant(()->{spinner.setVelocity(3600/60.0*28);}),
+                instant(()->{spinner.setVelocity(3300/60.0*28);}),
 
                 waitMs(500),
 
@@ -93,7 +93,7 @@ public class redAuto extends LinearOpMode {
                     transfer1.setPower(1);
                     transfer2.setPower(1);}),
 
-                waitMs(5000),
+                waitMs(4000),
 
                 instant(()->{
                     launcher0.setPower(0);
@@ -132,7 +132,7 @@ public class redAuto extends LinearOpMode {
                     transfer1.setPower(1);
                     transfer2.setPower(1);}),
 
-                waitMs(4000),
+                waitMs(3000),
 
                 instant(()->{
                     launcher0.setPower(0);
