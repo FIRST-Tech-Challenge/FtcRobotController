@@ -86,7 +86,7 @@ public class mainDrivePedroPathing extends LinearOpMode {
 
         boolean nectarLaunch=true, pass=true, override=false;
 
-        follower.setPose(pedroPathingPosition.autoFinal);
+        follower.setPose(p.of(10.8745, 118.2816, 0));
 
         telemetry.addData("Status", "Initialized");
         telemetry.update();
