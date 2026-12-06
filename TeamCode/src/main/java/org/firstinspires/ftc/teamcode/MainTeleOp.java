@@ -7,6 +7,7 @@ import com.qualcomm.robotcore.eventloop.opmode.OpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 
 import org.firstinspires.ftc.teamcode.Mechanisms.Intake;
+import org.firstinspires.ftc.teamcode.Mechanisms.IntakeIORev;
 import org.firstinspires.ftc.teamcode.Mechanisms.MecanumDrive;
 import org.firstinspires.ftc.teamcode.Mechanisms.Shooter;
 import org.firstinspires.ftc.teamcode.Mechanisms.ShooterIORev;
@@ -14,7 +15,7 @@ import org.firstinspires.ftc.teamcode.Mechanisms.ShooterIORev;
 @TeleOp(name = "Mecanum Drive", group = "TeleOp")
 public class MainTeleOp extends OpMode {
     MecanumDrive drive = new MecanumDrive();
-    Intake intake = new Intake();
+    Intake intake;
     Shooter shooter;
     double forward, strafe, rotate;
 
@@ -34,7 +35,7 @@ public class MainTeleOp extends OpMode {
     @Override
     public void init() {
         drive.init(hardwareMap);
-        intake.init(hardwareMap);
+        intake = new Intake(new IntakeIORev(hardwareMap));
         shooter = new Shooter(new ShooterIORev(hardwareMap));
 
         telemetry = new MultipleTelemetry(telemetry, FtcDashboard.getInstance().getTelemetry());

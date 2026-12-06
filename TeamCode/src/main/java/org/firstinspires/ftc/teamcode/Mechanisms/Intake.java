@@ -6,12 +6,8 @@ import com.qualcomm.robotcore.hardware.DcMotorSimple;
 import com.qualcomm.robotcore.hardware.HardwareMap;
 
 public class Intake {
-    private DcMotor intakeMotor;
-    private DcMotorEx transferMotor;
 
-    // 1:1 goBILDA 5203 = 28 CPR (ticks per motor rev)
-    // Change if a gear or belt changes how many encoder counts equal one transfer turn.
-    private static final double TRANSFER_TICKS_PER_REV = 28.0;
+    private final IntakeIO io;
 
     // Transfer speed (RPM) when pushing game pieces into the shooter or running alone.
     private static final double TRANSFER_FEED_POWER = 0.5;
@@ -19,25 +15,19 @@ public class Intake {
     // Power (-1.0 to 1.0) sent to the front intake roller when pulling game pieces in.
     private static final double INTAKE_COLLECT_POWER = 1.0;
 
-    public void init(HardwareMap hardwareMap) {
-        intakeMotor = hardwareMap.get(DcMotor.class, "intake");
-        transferMotor = hardwareMap.get(DcMotorEx.class, "transfer");
-
-        // Flip setDirection to REVERSE if the intake roller or transfer spins backward.
-        intakeMotor.setDirection(DcMotor.Direction.REVERSE);
-        transferMotor.setDirection(DcMotor.Direction.FORWARD);
-
-        // Intake has NO encoder
-        intakeMotor.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
-        // Transfer HAS an encoder
-        transferMotor.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
-
-        intakeMotor.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
-        transferMotor.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
-
+    public Intake(IntakeIO io) {
+        this.io = io;
         stop();
     }
 
+    /**
+     * Runs the intake/transfer priority state machine once per TeleOp loop:
+     *   1. Eject (Highest Priority): Reverses both rollers to clear jams.
+     *   2. Feed & Intake: Runs intake forward, and feeds transfer ONLY when `canFeedShooter`
+     *      is true (so pieces wait safely until the flywheel reaches target RPM).
+     *   3. Intake Only: Collects pieces into storage while holding transfer stopped.
+     *   4. Idle: Stops both motors.
+     */
     public void update(
             boolean intakeOnly,
             boolean bothButton,
@@ -45,27 +35,22 @@ public class Intake {
             boolean canFeedShooter
     ) {
         if (ejectButton) {
-            intakeMotor.setPower(-INTAKE_COLLECT_POWER);
-            transferMotor.setPower(-TRANSFER_FEED_POWER);
+            io.setIntakePower(-INTAKE_COLLECT_POWER);
+            io.setTransferPower(-TRANSFER_FEED_POWER);
         } else if (bothButton) {
-            intakeMotor.setPower(INTAKE_COLLECT_POWER);
+            io.setIntakePower(INTAKE_COLLECT_POWER);
             //  condition ? value_if_true : value_if_false
-            transferMotor.setPower(canFeedShooter ? TRANSFER_FEED_POWER : 0.0);
+            io.setTransferPower(canFeedShooter ? TRANSFER_FEED_POWER : 0.0);
         } else if (intakeOnly) {
-            intakeMotor.setPower(INTAKE_COLLECT_POWER);
-            setTransferRPM(0.0);
+            io.setIntakePower(INTAKE_COLLECT_POWER);
+            io.setTransferPower(0.0);
         } else {
             stop();
         }
     }
 
-    public void setTransferRPM(double rpm) {
-        double ticksPerSec = (rpm * TRANSFER_TICKS_PER_REV) / 60.0;
-        transferMotor.setVelocity(ticksPerSec);
-    }
-
     public void stop() {
-        intakeMotor.setPower(0.0);
-        transferMotor.setPower(0.0);
+        io.setIntakePower(0.0);
+        io.setTransferPower(0.0);
     }
 }
