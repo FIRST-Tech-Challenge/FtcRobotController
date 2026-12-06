@@ -84,7 +84,7 @@ public class mainDrivePedroPathing extends LinearOpMode {
 
         NormalizedRGBA colors0, colors1;
 
-        boolean nectarLaunch=true, pass=true, override=false;
+        boolean nectarLaunch=false, pass=true, override=false;
 
         follower.setPose(p.of(10.8745, 118.2816, 0));
 
@@ -92,7 +92,7 @@ public class mainDrivePedroPathing extends LinearOpMode {
         telemetry.update();
         waitForStart();
 
-        launcherBackplate.setPosition(launchNectar);
+        launcherBackplate.setPosition(launchPollen);
         flower0.setPosition(flowerPickup0Up);
         flower1.setPosition(flowerPickUp1Up);
 
@@ -180,7 +180,23 @@ public class mainDrivePedroPathing extends LinearOpMode {
             }
 
             if (this.gamepad2.leftTriggerWasReleased()) {
+                intake.setPower(0);
+            }
+
+            if (this.gamepad2.dpadLeftWasPressed()){
                 intake.setPower(-1);
+            } else if (this.gamepad2.dpadRightWasPressed()) {
+                intake.setPower(0);
+            }
+
+            if (this.gamepad2.leftStickButtonWasPressed()){
+                transfer0.setPower(1);
+                transfer1.setPower(1);
+                transfer2.setPower(1);
+            } else if (this.gamepad2.rightStickButtonWasPressed()) {
+                transfer0.setPower(0);
+                transfer1.setPower(0);
+                transfer2.setPower(0);
             }
 
             if (this.gamepad2.dpad_down && powerLevel > 0 && spinnerTimer == 0) {
@@ -195,11 +211,11 @@ public class mainDrivePedroPathing extends LinearOpMode {
             if (getRuntime() - spinnerTimer >= 0.4) {
                 spinnerTimer = 0;
             }
-            if (powerLevel!=4){
+            if (powerLevel!=3){
                 if (this.gamepad2.leftBumperWasPressed()){
-                    powerLevel=4;
+                    powerLevel=3;
                 }
-            } else if (powerLevel==4) {
+            } else if (powerLevel==3) {
                 if (this.gamepad2.leftBumperWasPressed()){
                     powerLevel=0;
                 }

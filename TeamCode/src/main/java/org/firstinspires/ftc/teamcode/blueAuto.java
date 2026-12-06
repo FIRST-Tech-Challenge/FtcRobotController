@@ -19,6 +19,7 @@ import static com.pedropathing.ivy.Scheduler.schedule;
 import static com.pedropathing.ivy.groups.Groups.sequential;
 
 import com.qualcomm.hardware.rev.RevColorSensorV3;
+import com.qualcomm.robotcore.eventloop.opmode.Disabled;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.hardware.CRServoImplEx;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
@@ -30,6 +31,7 @@ import com.qualcomm.robotcore.hardware.DcMotor;
 import org.firstinspires.ftc.teamcode.pedro.Constants;
 
 import com.qualcomm.robotcore.hardware.PwmControl;
+@Disabled
 @Autonomous(name="blueAuto", group="blueAuto")
 
 public class blueAuto extends LinearOpMode {
@@ -84,9 +86,9 @@ public class blueAuto extends LinearOpMode {
 
     private Command shoot() {
         return sequential(
-                instant(()->{spinner.setVelocity(3300/60.0*28);}),
+                instant(()->{spinner.setVelocity(3500/60.0*28);}),
 
-                waitMs(500),
+                waitMs(1000),
 
                 instant(()-> {
                     launcher0.setPower(-1);
@@ -95,7 +97,7 @@ public class blueAuto extends LinearOpMode {
                     transfer1.setPower(1);
                     transfer2.setPower(1);}),
 
-                waitMs(5000),
+                waitMs(3500),
 
                 instant(()->{
                     launcher0.setPower(0);

@@ -42,49 +42,49 @@ public class redAuto extends LinearOpMode {
 
 
     private final Pose start = poseFactory.of(46.8915, 7.7322, 90);
-    private final Pose point1 = poseFactory.of(35.361, 22.7344, 50);
-    private final Pose point2Start = poseFactory.of(35.361, 22.7344, 50);
-    private final Pose point2 = poseFactory.of(12.4128, 46.7514, 0);
+    private final Pose point1 = poseFactory.of(39.239, 22.5415, 59);
+    private final Pose point2Start = poseFactory.of(39.239, 22.5415, 59);
+    private final Pose point2 = poseFactory.of(11.4128, 46.7514, 0);
     private final Pose point2Control1 = poseFactory.of(15.9112, 35.92, 0);
     private final Pose point2Control2 = poseFactory.of(30.5147, 48.0478, 0);
     private final Pose point3Start = poseFactory.of(12.4128, 46.7514, 0);
-    private final Pose point3 = poseFactory.of(33.7465, 117.4081, -50);
+    private final Pose point3 = poseFactory.of(36.6821, 117.5366, -59);
     private final Pose point3Control1 = poseFactory.of(47.6032, 44.3778, 0);
     private final Pose point3Control2 = poseFactory.of(20.5254, 89.2253, 0);
-    private final Pose point4Start = poseFactory.of(33.7465, 117.4081, -50);
+    private final Pose point4Start = poseFactory.of(36.6821, 117.5366, -59);
     private final Pose point4 = poseFactory.of(47.0956, 125.1628, 270);
     private final Pose point4Control1 = poseFactory.of(47.0659, 109.1072, 0);
     private final Pose point5Start = poseFactory.of(47.0956, 125.1628, 270);
-    private final Pose point5 = poseFactory.of(33.961, 117.2843, -50);
+    private final Pose point5 = poseFactory.of(36.5471, 117.2843, -59);
     private final Pose point5Control1 = poseFactory.of(47.5792, 108.2315, 0);
-    private final Pose point6Start = poseFactory.of(33.961, 117.2843, -50);
-    private final Pose point6 = poseFactory.of(10.8745, 118.2816, 0);
+    private final Pose point6Start = poseFactory.of(36.5471, 117.2843, -59);
+    private final Pose point6 = poseFactory.of(12.8745, 118.2816, 0);
 
     public Path startToLaunch1() {
         return line(start, point1).linear(start, point1);
-        }
+    }
     public Path launch1ToFlower1() {
         return curve(point2Start, point2Control1, point2Control2, point2).linear(point2Start, point2);
-        }
-    public Path flower1ToLaunch2() {
+    }
+    public Path flower1ToLaunch1() {
         return curve(point3Start, point3Control1, point3Control2, point3).linear(point3Start, point3);
-        }
+    }
     public Path launch2ToFlower2() {
         return curve(point4Start, point4Control1, point4).linear(point4Start, point4);
-        }
+    }
     public Path flower2ToLaunch2() {
         return curve(point5Start, point5Control1, point5).linear(point5Start, point5);
-        }
+    }
     public Path launch2ToPark() {
         return line(point6Start, point6).linear(point6Start, point6);
-        }
+    }
 
 
     private Command shoot() {
         return sequential(
-                instant(()->{spinner.setVelocity(3300/60.0*28);}),
+                instant(()->{spinner.setVelocity(3280/60.0*28);}),
 
-                waitMs(500),
+                waitMs(1000),
 
                 instant(()-> {
                     launcher0.setPower(-1);
@@ -93,7 +93,7 @@ public class redAuto extends LinearOpMode {
                     transfer1.setPower(1);
                     transfer2.setPower(1);}),
 
-                waitMs(4000),
+                waitMs(3500),
 
                 instant(()->{
                     launcher0.setPower(0);
@@ -106,12 +106,12 @@ public class redAuto extends LinearOpMode {
     }
 
     private Command flowerArmUp(){
-            return sequential(
-                    instant(()->{
-                        flower0.setPosition(0);
-                        flower1.setPosition(1);
-                    })
-            );
+        return sequential(
+                instant(()->{
+                    flower0.setPosition(0);
+                    flower1.setPosition(1);
+                })
+        );
     }
     private Command flowerArmDown(){
         return sequential(
@@ -156,7 +156,7 @@ public class redAuto extends LinearOpMode {
                 ),
                 intakeBalls(),
                 parallel(
-                        follow(follower, flower1ToLaunch2()),
+                        follow(follower, flower1ToLaunch1()),
                         sequential(
                                 waitUntil(() -> follower.completion() > 0.3),
                                 flowerArmUp()
