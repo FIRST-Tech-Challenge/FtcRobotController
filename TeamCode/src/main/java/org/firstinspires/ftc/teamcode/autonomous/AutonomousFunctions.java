@@ -49,10 +49,14 @@ import org.firstinspires.ftc.vision.apriltag.AprilTagDetection;
 import org.firstinspires.ftc.vision.apriltag.AprilTagProcessor;
 import org.firstinspires.ftc.vision.apriltag.AprilTagSingleDetection;
 
+import java.util.Arrays;
 import java.util.List;
 
 
 public abstract class AutonomousFunctions extends LinearOpMode {
+
+
+
 
     // Declare OpMode members.
     protected DcMotor leftFrontDrive = null;
@@ -128,13 +132,44 @@ public abstract class AutonomousFunctions extends LinearOpMode {
     //this becomes true if the webcam sees at least one April Tag, and stays false if it doesn't.
     //this becomes updated by the function detectAprilTags().
     public boolean aprilTagDetected = (false);
+    //stores the list of April Tags detected by the camera.
+    //this becomes updated by the function detectAprilTags().
+    public List<AprilTagDetection> aprilTagDetections;
+
+    //Stores the team color ("red" or "blue") to indicate whether the bot is part of red team or blue team.
+    //Defaults to "red".
+    public String teamColor = "red";
+
+    // List of integer AprilTag IDs assigned to Red Team alliance (IDs 4, 5, 6)
+    public final List<Integer> RED_TEAM_APRIL_TAG_IDS = Arrays.asList(30, 31, 32, 33,34, 35, 36, 37 );
+
+    // List of integer AprilTag IDs assigned to Blue Team alliance (IDs 1, 2, 3)
+    public final List<Integer> BLUE_TEAM_APRIL_TAG_IDS = Arrays.asList(38, 39, 40, 41, 42, 43, 44, 45);
+
+    public List<Integer>   TeamAprilTagsIDs = RED_TEAM_APRIL_TAG_IDS;
+
+    /**
+     * Sets the team color to either "red" or "blue".
+     *
+     * @param color The team color string ("red" or "blue").
+     */
+    public void setTeamColor(String color) {
+        if (color != null && (color.equalsIgnoreCase("red") || color.equalsIgnoreCase("blue"))) {
+            this.teamColor = color.toLowerCase();
+            if (this.teamColor.equals("red"))
+                TeamAprilTagsIDs = RED_TEAM_APRIL_TAG_IDS;
+            else
+                TeamAprilTagsIDs = BLUE_TEAM_APRIL_TAG_IDS;
+        } else {
+            telemetry.addData("Warning", "Invalid team color: %s. Must be 'red' or 'blue'.", color);
+        }
+    }
 
     /**
      * Initializes all hardware components from the hardware map, sets motor directions,
      * configures brake behaviors, encoder run modes, and PIDF coefficients.
      */
     protected void initialize_hardware() {
-
         /*
          * Initialize the hardware variables. Note that the strings used here as parameters
          * to 'get' must correspond to the names assigned during the robot configuration
@@ -381,9 +416,18 @@ public abstract class AutonomousFunctions extends LinearOpMode {
         rightBackDrive.setPower(rightBackPower);
     }
 
+    /**
+     * Detects AprilTags using the AprilTag vision processor, updates the detection status,
+     * and streams detailed position and orientation telemetry to the Driver Station.
+     * <p>
+     * This method retrieves all active detections from the camera, updates the {@code aprilTagDetected}
+     * flag, and formats telemetry output including detection counts, 3D translation (XYZ in inches),
+     * orientation (Pitch, Roll, Yaw), and Range/Bearing/Elevation (RBE) metrics.
+     */
     private void detectAprilTags() {
 
-        List<AprilTagDetection> currentDetections = aprilTag.getDetections();
+        aprilTagDetections = aprilTag.getDetections();
+        List<AprilTagDetection> currentDetections = aprilTagDetections;
         telemetry.addData("# AprilTags Detected", currentDetections.size());
         if (currentDetections.size() > 0) {
             aprilTagDetected = (true);
@@ -430,12 +474,39 @@ public abstract class AutonomousFunctions extends LinearOpMode {
             telemetry.addLine("RBE = Range, Bearing & Elevation");
         }// end method telemetryAprilTag()
     }
-        protected void shootForAprilTag(double seconds){
-        telemetry.log().add(String.format("Looking for team color april tags before shooting"));
+    /**
+     * Scans for team-specific AprilTags for up to the specified timeout duration.
+     * <p>
+     * Continuously calls {@link #detectAprilTags()} to update vision detections. If a visible
+     * AprilTag's ID matches one of the team's designated AprilTag IDs (defined in {@code TeamAprilTagsIDs}),
+     * it triggers the launcher motor via {@link #shootFor(double)} for 5 seconds and exits the detection loop.
+     *
+     * @param seconds Maximum duration in seconds to search for matching team AprilTags before timing out.
+     */
+    protected void shootForAprilTag(double seconds) {
+        boolean teamAprilTagsDetected = false;
+
+        telemetry.log().add(String.format("Looking for team color April tags before shooting"));
         runtime.reset();
-        while (opModeIsActive() && runtime.seconds() < seconds) {
+        while (opModeIsActive() && runtime.seconds() < seconds && !teamAprilTagsDetected ) {
             detectAprilTags();
-            // Add code to check if the detected april tags are correct code and shoot if they are.
+
+            if (aprilTagDetections != null && TeamAprilTagsIDs != null) {
+                for (AprilTagDetection detection : aprilTagDetections) {
+                    if (detection instanceof AprilTagSingleDetection) {
+                        AprilTagSingleDetection singleDet = (AprilTagSingleDetection) detection;
+                        if (TeamAprilTagsIDs.contains(singleDet.id)) {
+                            teamAprilTagsDetected = true;
+                            break;
+                        }
+                    }
+                }
+            }
+
+            if (teamAprilTagsDetected) {
+                shootFor(5);
+            }
+
             sleep(50);
         }
 
