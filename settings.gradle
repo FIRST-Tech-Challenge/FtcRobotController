@@ -8,3 +8,4 @@ pluginManagement {
 
 include ':FtcRobotController'
 include ':TeamCode'
+startParameter.offline = true
