@@ -48,16 +48,16 @@ public class redAuto extends LinearOpMode {
     private final Pose point2Control1 = poseFactory.of(15.9112, 35.92, 0);
     private final Pose point2Control2 = poseFactory.of(30.5147, 48.0478, 0);
     private final Pose point3Start = poseFactory.of(12.4128, 46.7514, 0);
-    private final Pose point3 = poseFactory.of(36.6821, 117.5366, -59);
+    private final Pose point3 = poseFactory.of(39.6821, 117.5366, -59);
     private final Pose point3Control1 = poseFactory.of(47.6032, 44.3778, 0);
     private final Pose point3Control2 = poseFactory.of(20.5254, 89.2253, 0);
-    private final Pose point4Start = poseFactory.of(36.6821, 117.5366, -59);
+    private final Pose point4Start = poseFactory.of(39.6821, 117.5366, -59);
     private final Pose point4 = poseFactory.of(47.0956, 125.1628, 270);
     private final Pose point4Control1 = poseFactory.of(47.0659, 109.1072, 0);
     private final Pose point5Start = poseFactory.of(47.0956, 125.1628, 270);
-    private final Pose point5 = poseFactory.of(36.5471, 117.2843, -59);
+    private final Pose point5 = poseFactory.of(39.5471, 117.2843, -59);
     private final Pose point5Control1 = poseFactory.of(47.5792, 108.2315, 0);
-    private final Pose point6Start = poseFactory.of(36.5471, 117.2843, -59);
+    private final Pose point6Start = poseFactory.of(39.5471, 117.2843, -59);
     private final Pose point6 = poseFactory.of(12.8745, 118.2816, 0);
 
     public Path startToLaunch1() {
