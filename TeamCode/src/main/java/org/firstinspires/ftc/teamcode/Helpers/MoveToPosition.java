@@ -19,7 +19,7 @@ import java.util.function.Supplier;
 
         PID xController = new PID(0.02, 1e-4, 0, () -> pos[0]);
         PID yController = new PID(0.02, 1e-4, 0, () -> pos[1]);
-        PID headingController = new PID(5, 0, 0.3, () -> pos[2]);
+        PID headingController = new PID(1, 0, 0.3, () -> pos[2]);
 
         public static class Pose {
             public double x, y, heading; // cm, cm, radians
@@ -65,7 +65,7 @@ import java.util.function.Supplier;
             double yOut = clamp(yController.autoControl(), maxVel[1]);
             double tOut = clamp(headingController.autoControl(), maxVel[2]);
 
-            dt.fieldOrientedDrive(-yOut, xOut, tOut); // original mapping; change after hand-push test
+            dt.fieldOrientedDrive(-yOut, -xOut, tOut); // original mapping; change after hand-push test
             return false;
         }
 

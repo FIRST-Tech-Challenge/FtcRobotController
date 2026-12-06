@@ -34,7 +34,7 @@ public class mtpTest extends OpMode {
         telemetry.addData("Odo Pos:", dt.toString());
     }
 
-    private int step= 0;
+    private int step= 2;
 
     @Override
     public void loop() {
@@ -51,7 +51,7 @@ public class mtpTest extends OpMode {
                 step = 11;
                 break;
             case 2:
-                motionController.start(new MoveToPosition.Pose(-25, -50, 0.5*Math.PI), errThreshold, maxVel);
+                motionController.start(new MoveToPosition.Pose(0, 0, 0.5*Math.PI), errThreshold, maxVel);
                 step = 12;
                 break;
             case 10: //first movement
@@ -73,13 +73,7 @@ public class mtpTest extends OpMode {
 
 
 
-        if (!started) {
-            motionController.start(new MoveToPosition.Pose(50, 0, 0), errThreshold, maxVel);
-            started = true;
-        }
-        if (!done) {
-            done = motionController.update();
-        } else dt.robotOrientedDrive(0,0,0);
+
 
 
         telemetry.addData("Step", step);
