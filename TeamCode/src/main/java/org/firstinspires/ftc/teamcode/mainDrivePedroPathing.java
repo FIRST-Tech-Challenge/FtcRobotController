@@ -77,7 +77,7 @@ public class mainDrivePedroPathing extends LinearOpMode {
 
         double[] spinnerPower = {0, 2900, 3000, 3300, 3600, 3900, 4200};
 
-        double launchPollen = 0.53, launchNectar = 0.1, flowerPickup0Up=0, flowerPickUp1Up=1, flowerPickup0Down=0.28, flowerPickUp1Down=0.7;
+        double launchPollen = 0.53, launchNectar = 0.1, flowerPickup0Up=0, flowerPickUp1Up=0.98, flowerPickup0Down=0.28, flowerPickUp1Down=0.7;
 
         double pollenHueLow=80, pollenHueHigh=110, redNectarHueLow=15, redNectarHueHigh=30, blueNectarHueLow=220, blueNectarHueHigh=250;
         double hue0, hue1, distance0, distance1;
