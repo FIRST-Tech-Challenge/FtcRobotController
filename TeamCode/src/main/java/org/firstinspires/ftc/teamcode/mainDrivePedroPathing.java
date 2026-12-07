@@ -74,7 +74,7 @@ public class mainDrivePedroPathing extends LinearOpMode {
         PIDFCoefficients pidfSpinner = new PIDFCoefficients(spinnerP, spinnerI, spinnerD, spinnerF);
         spinner.setPIDFCoefficients(DcMotor.RunMode.RUN_USING_ENCODER, pidfSpinner);
 
-        double scale; // for the movement of the robot
+        double scale=0.8; // for the movement of the robot
         follower = Constants.create(hardwareMap);
 
         int powerLevel = 0;
@@ -111,16 +111,18 @@ public class mainDrivePedroPathing extends LinearOpMode {
 
             override = this.gamepad2.y;
 
-            if(this.gamepad1.left_bumper){
+            if(this.gamepad1.rightBumperWasPressed()){
                 Scheduler.schedule(sequential(follow(follower,
                         line(follower.pose(), p.of(39.239, 22.5415, 59)).linear(follower.pose(), p.of(39.239, 22.5415, 59)))));
-            }
-            if(this.gamepad1.right_bumper){
+            } else if(this.gamepad1.leftBumperWasPressed()){
                 Scheduler.schedule(sequential(follow(follower,
                         line(follower.pose(), p.of(39.239, 118.5415, -59)).linear(follower.pose(), p.of(39.239, 118.5415, -59)))));
-            }
-            if (this.gamepad1.bWasPressed()){
+            } else if (this.gamepad1.bWasPressed()){
                 follower.setPose(p.of(10.5, 10.5, 90));
+            } else if (this.gamepad1.right_bumper || this.gamepad1.left_bumper || this.gamepad1.b) {
+                //intentionally empty
+            } else {
+                ManualDrive.driveOrHold(follower,-gamepad1.left_stick_y*scale, -gamepad1.left_stick_x*scale, -gamepad1.right_stick_x*scale);
             }
 
             if(this.gamepad2.left_trigger_pressed){
