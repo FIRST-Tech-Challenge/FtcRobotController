@@ -63,21 +63,11 @@ public class redAuto extends LinearOpMode {
     public Path startToLaunch1() {
         return line(start, point1).linear(start, point1);
     }
-    public Path launch1ToFlower1() {
-        return curve(point2Start, point2Control1, point2Control2, point2).linear(point2Start, point2);
-    }
-    public Path flower1ToLaunch1() {
-        return curve(point3Start, point3Control1, point3Control2, point3).linear(point3Start, point3);
-    }
-    public Path launch2ToFlower2() {
-        return curve(point4Start, point4Control1, point4).linear(point4Start, point4);
-    }
-    public Path flower2ToLaunch2() {
-        return curve(point5Start, point5Control1, point5).linear(point5Start, point5);
-    }
-    public Path launch2ToPark() {
-        return line(point6Start, point6).linear(point6Start, point6);
-    }
+    public Path launch1ToFlower1() {return curve(point2Start, point2Control1, point2Control2, point2).linear(point2Start, point2);}
+    public Path flower1ToLaunch1() {return curve(point3Start, point3Control1, point3Control2, point3).linear(point3Start, point3);}
+    public Path launch2ToFlower2() {return curve(point4Start, point4Control1, point4).linear(point4Start, point4);}
+    public Path flower2ToLaunch2() {return curve(point5Start, point5Control1, point5).linear(point5Start, point5);}
+    public Path launch2ToPark() {return line(point6Start, point6).linear(point6Start, point6);}
 
 
     private Command shoot() {

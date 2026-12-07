@@ -5,10 +5,15 @@ import static com.pedropathing.api.Paths.line;
 import com.pedropathing.api.PoseFactory;
 import com.pedropathing.follower.Follower;
 import com.pedropathing.follower.ManualDrive;
+import com.pedropathing.ivy.Command;
 import com.pedropathing.ivy.Scheduler;
+
+import static com.pedropathing.ivy.commands.Commands.waitUntil;
+import static com.pedropathing.ivy.groups.Groups.parallel;
 import static com.pedropathing.ivy.groups.Groups.sequential;
 import static com.pedropathing.ivy.pedro.PedroCommands.follow;
 
+import com.pedropathing.math.Pose;
 import com.qualcomm.hardware.rev.RevColorSensorV3;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
@@ -105,6 +110,18 @@ public class mainDrivePedroPathing extends LinearOpMode {
             distance1 = color1.getDistance(DistanceUnit.CM);
 
             override = this.gamepad2.y;
+
+            if(this.gamepad1.left_bumper){
+                Scheduler.schedule(sequential(follow(follower,
+                        line(follower.pose(), p.of(39.239, 22.5415, 59)).linear(follower.pose(), p.of(39.239, 22.5415, 59)))));
+            }
+            if(this.gamepad1.right_bumper){
+                Scheduler.schedule(sequential(follow(follower,
+                        line(follower.pose(), p.of(39.239, 118.5415, -59)).linear(follower.pose(), p.of(39.239, 118.5415, -59)))));
+            }
+            if (this.gamepad1.bWasPressed()){
+                follower.setPose(p.of(10.5, 10.5, 90));
+            }
 
             if(this.gamepad2.left_trigger_pressed){
                 //intake
@@ -243,20 +260,20 @@ public class mainDrivePedroPathing extends LinearOpMode {
 
 
             //code to run to goal position
-            if (this.gamepad1.bWasPressed()){
-                Scheduler.reset();
-                Scheduler.schedule(sequential(follow(follower,line(follower.pose(), p.of(58,58,90)).linear(follower.pose(), p.of(58,58,90)))));
-                Scheduler.execute();
-            } else if (this.gamepad1.b){
-                Scheduler.execute();
-            } else{
-                ManualDrive.driveOrHold(follower,-gamepad1.left_stick_y*scale, -gamepad1.left_stick_x*scale, -gamepad1.right_stick_x*scale);
-            }
+//            if (this.gamepad1.bWasPressed()){
+//                Scheduler.reset();
+//                Scheduler.schedule(sequential(follow(follower,line(follower.pose(), p.of(58,58,90)).linear(follower.pose(), p.of(58,58,90)))));
+//                Scheduler.execute();
+//            } else if (this.gamepad1.b){
+//                Scheduler.execute();
+//            } else{
+//                ManualDrive.driveOrHold(follower,-gamepad1.left_stick_y*scale, -gamepad1.left_stick_x*scale, -gamepad1.right_stick_x*scale);
+//            }
 
             //reset position
-            /*if (this.gamepad1.xWasPressed()){
+            if (this.gamepad1.bWasPressed()){
                 follower.setPose(p.of(10.5, 10.5, 90));
-            }*/
+            }
 
             follower.update();
 
