@@ -26,13 +26,17 @@ public class autofireTest {
     private final double[] lowerRedCoords = {59.25, 56.56};
     private final double[] upperRedCoords = {59.25, 87.44};
 
+    private final double blueAuto = 3500; // This was marked with @disabled no clue if we're using it. Will use other
+    private final double blueAutoWith14607 = 3300;
+    private final double redAuto = 3280;
+
     public autofireTest(Follower follower) {
         this.follower = follower;
     }
 
     private void aimAtCoord(double[] coordinate, Pose currentPose) {
         // Heading (radians) from the robot to the goal:
-        // atan2(goalY - robotY, goalX - robotX)
+        // atan(goalY - robotY, goalX - robotX)
         double targetX = coordinate[0];
         double targetY = coordinate[1];
 
@@ -54,7 +58,25 @@ public class autofireTest {
         // Add code that does distance to power calc here:
 
     }
-    void fire(Color color) {
+    private void launchBall(Color color, Pose pose) {
+        // In the auto mode, we fire from 37.85 and 37.87 inches
+        // Direction to goal = 124.7 relative to goal
+        // Heading set = 123 degrees
+
+        // So, we know 37.86 (average of the two distances) is the ideal distance to shoot from, based on our RPMs defined above
+        // So there is a curve around the goal that we can shoot from
+        // Every point on the curve is same distance from goal
+        // So, we just need to either back up or reverse until we get to a spot on that curve
+        // We are already angled correctly
+
+        //But we also need to be carful because if we shoot at an angle too great, it'll hit the sides of the goal
+        // This is just something that needs to be tested in person, but we know that 124.7 is valid
+        // So I'm just going to say 235.3 (360-124.7) through 124.7 is only what we allow
+        // 124.7 through 235.3 is forbidden
+
+
+    }
+    void fireSequence(Color color) {
         follower.update();
         Pose currentPose = follower.getPose();
 
