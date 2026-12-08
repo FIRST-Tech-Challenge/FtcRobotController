@@ -29,7 +29,17 @@ public class autofireTest {
     public autofireTest(Follower follower) {
         this.follower = follower;
     }
+    private void aimAtCord(cordinate: double[], pose) {
+        // Formula to find radian to aim at:
+        // atan((robot x coordinate - goal x coordinate) / (robot y coordinate - robot x coordinate))
+        targetX = cordinate[0];
+        targetY = cordinate[1];
 
+        targetHeading = math.atan((currentPose.getY() - targetY) / (currentPose.getX() - targetX));
+
+        // Rotate to targetHeading while maintaining current x,y
+        follower.hold(new Pose(currentPose.x(), currentPose.y(), targetHeading));
+    }
     void fire(Color color) {
         follower.update();
         Pose currentPose = follower.getPose();
