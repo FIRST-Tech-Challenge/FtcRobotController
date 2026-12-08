@@ -74,6 +74,11 @@ public class autofireTest {
         // So I'm just going to say 235.3 (360-124.7) through 124.7 is only what we allow
         // 124.7 through 235.3 is forbidden
 
+        // Oh, it should be noted this is NOT the most ideal solution
+        // The most ideal solution is to use calculatePower() which would control the velocity of the flywheel so we can shoot from ANY distance
+        // BUT we don't have a formula yet to convert distance to velocity.
+        // We need to record the velocity that works from a bunch of different distances to find this
+        // Unknown if we'll have time for that before next competition
 
     }
     void fireSequence(Color color) {
