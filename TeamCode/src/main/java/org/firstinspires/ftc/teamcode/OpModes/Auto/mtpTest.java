@@ -1,4 +1,6 @@
 package org.firstinspires.ftc.teamcode.OpModes.Auto;
+import com.acmerobotics.dashboard.FtcDashboard;
+import com.acmerobotics.dashboard.telemetry.MultipleTelemetry;
 import com.qualcomm.robotcore.eventloop.opmode.OpMode;
 import com.qualcomm.robotcore.eventloop.opmode.Autonomous;
 
@@ -10,19 +12,21 @@ public class mtpTest extends OpMode {
     private Drivetrain dt;
 
     private double[] errThreshold = {
-            1.5, 1.5, 0.03 //cm,cm,radians CHANGETHE ANGLE OF ERROR TO TEST IF THIS WORKS
+            1.5, 1.5, 0.05 //cm,cm,radians CHANGETHE ANGLE OF ERROR TO TEST IF THIS WORKS
     };
     private double[] maxVel = {
-            0.6,0.6,0.35
+            0.6,0.6,0.3
     };
     private boolean started, done = false;
     private MoveToPosition motionController;
 
     @Override
     public void init() {
-        dt = new Drivetrain(hardwareMap);
-        motionController = new MoveToPosition();
 
+        telemetry = new MultipleTelemetry(telemetry, FtcDashboard.getInstance().getTelemetry());
+        dt = new Drivetrain(hardwareMap);
+        dt.odo.reset();
+        motionController = new MoveToPosition();
         motionController.dt = dt;
 
 
@@ -38,8 +42,6 @@ public class mtpTest extends OpMode {
 
     @Override
     public void loop() {
-
-        dt.updateOdo();
 
         switch (step) {
             case 0:

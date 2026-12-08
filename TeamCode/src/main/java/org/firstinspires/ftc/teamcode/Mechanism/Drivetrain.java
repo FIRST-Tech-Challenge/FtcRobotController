@@ -37,7 +37,7 @@ public class Drivetrain {
         backLeft.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
         backRight.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
 
-        odo = new Odometry(hardwareMap, 63.5f, 152.4f); // fix for new drivetrain 6 inch y 2.5 inch x
+        odo = new Odometry(hardwareMap, -38.1f, -152.0f); // fix for new drivetrain 1.5 inch y 6 inch x
         this.resetOdo();
     }
     public Drivetrain(@NonNull HardwareMap hardwareMap, float xOffset, float yOffset) {
@@ -130,8 +130,6 @@ public class Drivetrain {
      * to correctly transform field vectors into robot vectors.
      */
     public void fieldOrientedDrive(double forward, double sideways, double rotation) {
-        odo.update();
-
 
         // Use raw heading directly — no normalization needed
         double currentAngle = -odo.getPinpoint().getHeading();

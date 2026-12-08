@@ -6,6 +6,7 @@ import com.qualcomm.robotcore.eventloop.opmode.OpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.qualcomm.robotcore.util.ElapsedTime;
 
+import org.firstinspires.ftc.teamcode.Mechanism.FlowerMechanism;
 import org.firstinspires.ftc.teamcode.Mechanism.Flywheel;
 import org.firstinspires.ftc.teamcode.Mechanism.Intake;
 import org.firstinspires.ftc.teamcode.Mechanism.Drivetrain;
@@ -18,6 +19,7 @@ public class FullRobot extends OpMode  {
     private Flywheel shooter;
     private boolean primed;
     private boolean runWheel;
+    private FlowerMechanism flower;
     private double flywheelTarget;
     private ElapsedTime transferTimer = new ElapsedTime();
     private boolean transferring = false;
@@ -34,7 +36,8 @@ public class FullRobot extends OpMode  {
         i = new Intake(hardwareMap);
         t = new Top(hardwareMap);
         shooter = new Flywheel(hardwareMap);
-
+        flower = new FlowerMechanism(hardwareMap);
+        flower.undeploy();
         runWheel = false;
         flywheelTarget = 3750;
     }
@@ -64,6 +67,10 @@ public class FullRobot extends OpMode  {
                     i.runIInTIn();
                 else i.CEASEALLINTAKING();
 
+        if(gamepad1.triangleWasPressed())
+            flower.deploy();
+        if (gamepad1.dpadUpWasPressed())
+            flower.undeploy();
 
         if(gamepad1.crossWasPressed())
             runWheel = !runWheel;
