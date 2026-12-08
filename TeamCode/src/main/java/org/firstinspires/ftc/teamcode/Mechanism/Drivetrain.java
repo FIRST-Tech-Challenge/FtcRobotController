@@ -201,11 +201,6 @@ public class Drivetrain {
     @Override
     public String toString() {
         return  "Slow: " + isSlow() + "\n" +
-                "Front Left: "  + frontLeft.getPower()  + "\n" +
-                "Front Right: " + frontRight.getPower() + "\n" +
-                "Back Left: "   + backLeft.getPower()   + "\n" +
-                "Back Right: "  + backRight.getPower()  + "\n" +
-                odo.toString()  + "\n" +
                 "Raw odo: " + Arrays.toString(getPositionRaw()) +
                 "Battery Voltage: " + voltageSensor.getVoltage();
     }
