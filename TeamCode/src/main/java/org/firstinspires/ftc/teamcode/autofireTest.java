@@ -14,7 +14,7 @@ public class autofireTest {
     - Fire
     */
 
-    public enum Color { RED, BLUE }
+    public enum Color {RED, BLUE}
 
     // Pedro path has 0,0 as the bottom left, 144,144 at top right
     private final Follower follower;
@@ -23,23 +23,26 @@ public class autofireTest {
     // **COORDINATES NOT CHECKED**
     private final double[] lowerBlueCoords = {84.75, 56.56};
     private final double[] upperBlueCoords = {84.75, 87.44};
-    private final double[] lowerRedCoords  = {59.25, 56.56};
-    private final double[] upperRedCoords  = {59.25, 87.44};
+    private final double[] lowerRedCoords = {59.25, 56.56};
+    private final double[] upperRedCoords = {59.25, 87.44};
 
     public autofireTest(Follower follower) {
         this.follower = follower;
     }
-    private void aimAtCord(cordinate: double[], pose) {
-        // Formula to find radian to aim at:
-        // atan((robot x coordinate - goal x coordinate) / (robot y coordinate - robot x coordinate))
-        targetX = cordinate[0];
-        targetY = cordinate[1];
 
-        targetHeading = math.atan((currentPose.getY() - targetY) / (currentPose.getX() - targetX));
+    private void aimAtCoord(double[] coordinate, Pose currentPose) {
+        // Heading (radians) from the robot to the goal:
+        // atan2(goalY - robotY, goalX - robotX)
+        double targetX = coordinate[0];
+        double targetY = coordinate[1];
 
-        // Rotate to targetHeading while maintaining current x,y
-        follower.hold(new Pose(currentPose.x(), currentPose.y(), targetHeading));
+        double targetHeading = Math.atan2(targetY - currentPose.getY(),
+                targetX - currentPose.getX());
+
+        // Rotate to targetHeading while keeping the current x, y
+        follower.holdPoint(new Pose(currentPose.getX(), currentPose.getY(), targetHeading));
     }
+
     void fire(Color color) {
         follower.update();
         Pose currentPose = follower.getPose();
@@ -47,15 +50,15 @@ public class autofireTest {
         double y = currentPose.getY(); // Y position in inches
         if (y >= 72) { // Top half (y = 0 is the bottom)
             if (color == Color.RED) {
-                // upper red code
+                aimAtCoord(upperRedCoords, currentPose);
             } else {
-                // upper blue code
+                aimAtCoord(upperBlueCoords, currentPose);
             }
         } else { // Bottom half
             if (color == Color.RED) {
-                // lower red code
+                aimAtCoord(lowerRedCoords, currentPose);
             } else {
-                // lower blue code
+                aimAtCoord(lowerBlueCoords, currentPose);
             }
         }
     }
