@@ -14,7 +14,7 @@ public class autofireTest {
     - Fire
     */
 
-    public enum Alliance { RED, BLUE }
+    public enum Color { RED, BLUE }
 
     // Pedro path has 0,0 as the bottom left, 144,144 at top right
     private final Follower follower;
@@ -30,19 +30,19 @@ public class autofireTest {
         this.follower = follower;
     }
 
-    void fire(Alliance color) {
+    void fire(Color color) {
         follower.update();
         Pose currentPose = follower.getPose();
 
         double y = currentPose.getY(); // Y position in inches
         if (y >= 72) { // Top half (y = 0 is the bottom)
-            if (color == Alliance.RED) {
+            if (color == Color.RED) {
                 // upper red code
             } else {
                 // upper blue code
             }
         } else { // Bottom half
-            if (color == Alliance.RED) {
+            if (color == Color.RED) {
                 // lower red code
             } else {
                 // lower blue code
