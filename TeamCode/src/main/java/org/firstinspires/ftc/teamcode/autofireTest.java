@@ -42,7 +42,18 @@ public class autofireTest {
         // Rotate to targetHeading while keeping the current x, y
         follower.holdPoint(new Pose(currentPose.getX(), currentPose.getY(), targetHeading));
     }
+    private void calculatePower(double[] goalCoordinate, double[] currentCoordinate) {
+        goalX = goalCoordinate[0];
+        goalY = goalCoordinate[1];
+        robotX = currentCoordinate[0];
+        robotY = currentCoordinate[1];
 
+        // Use Pythagorean theorem to find distance
+        double distance = Math.sqrt(math.pow(robotX-goalX, 2) + math.pow(robotY-goalY, 2));
+
+        // Add code that does distance to power calc here:
+
+    }
     void fire(Color color) {
         follower.update();
         Pose currentPose = follower.getPose();
