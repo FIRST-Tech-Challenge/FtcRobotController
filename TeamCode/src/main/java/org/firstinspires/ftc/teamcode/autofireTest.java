@@ -79,7 +79,7 @@ public class autofireTest {
         // BUT we don't have a formula yet to convert distance to velocity.
         // We need to record the velocity that works from a bunch of different distances to find this
         // Unknown if we'll have time for that before next competition
-
+        // Then again, the robot is pretty fast, so the difference is likely not *that* big
     }
     void fireSequence(Color color) {
         follower.update();
