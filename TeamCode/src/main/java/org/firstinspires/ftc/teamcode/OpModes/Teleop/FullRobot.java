@@ -88,11 +88,8 @@ public class FullRobot extends OpMode  {
             flywheelTarget -= 50;
 
         telemetry.addData("Flywheel RPMS", shooter.getFlywheelRPM());
-        telemetry.addData("Flywheel Position in ticks", shooter.getFlywheelPosition());
         telemetry.addData("Flywheel Target", flywheelTarget);
         telemetry.addData("Good to shoot?", primed);
-        telemetry.addData("Output power", shooter.getMotorOutput());
-
 
         telemetry.addData("Drtivetrain", dt.toString());
     }
