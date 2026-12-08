@@ -88,13 +88,13 @@ public abstract class MainTeleOpBase extends LinearOpMode {
     }
     //This function allows FTC Dashboard to order the telemetry correctly
 
-    public static double vel = 1900;
+    public static double vel = 1880;
     public static double LAUNCH_INTAKE_SPEED = 0.7;
     public static double LAUNCH_VELOCITY_TOLERANCE = 41;
     public static double intakePower = -0.8;
     public static double transferPower = 0.7;
 
-    public static int CORRECT_READINGS_BEFORE_SHOOT = 10;
+    public static int CORRECT_READINGS_BEFORE_SHOOT = 1;
 
     // Feeder / Limelight servo
     public static double position = 0.15;
@@ -107,15 +107,15 @@ public abstract class MainTeleOpBase extends LinearOpMode {
     public static double AXIAL_D = 0.0;
     public static double AXIAL_F = 0.0;
 
-    public static double MAX_AUTO_AXIAL = 0.35;
+    public static double MAX_AUTO_AXIAL = 0.30;
 
-    public static double AXIAL_ERROR_TOL = 1.5;
+    public static double AXIAL_ERROR_TOL = 2;
     public static double YAW_ERROR_TOL = 2;
 
     // Automatic yaw
-    public static double yawGain = 0.05;
-    public static double rotationVelocityGain = 0.12;
-    public static double maxAutoYaw = 0.35;
+    public static double yawGain = 0.03;
+    public static double rotationVelocityGain = 0.08;
+    public static double maxAutoYaw = 0.30;
 
     // Limelight
     public static final int pythonPipeline = 3;
@@ -622,6 +622,8 @@ public abstract class MainTeleOpBase extends LinearOpMode {
         } else if (!launcherReady) {
             launchBlockReason = LaunchBlockReason.LAUNCHER_SPINNING_UP;
             goodReadings -= 1;
+            axial = 0;
+            yaw = 0;
         } else {
             launchBlockReason = LaunchBlockReason.READY;
             aimLocked = true;
@@ -629,6 +631,8 @@ public abstract class MainTeleOpBase extends LinearOpMode {
             if (goodReadings >= CORRECT_READINGS_BEFORE_SHOOT) {
                 AUTOLAUNCH = true;
             }
+            axial = 0;
+            yaw = 0;
         }
     }
 
@@ -717,8 +721,8 @@ public abstract class MainTeleOpBase extends LinearOpMode {
 
     public static double BALL_0_TO_1 = 450;
     public static double BALL_1_TO_2 = 1100;
-    public static double BALL_2_TO_3 = 1750;
-    public static double BALL_3_TO_4 = 2300;
+    public static double BALL_2_TO_3 = 1700;
+    public static double BALL_3_TO_4 = 2200;
 
     // Lower thresholds prevent count fluctuations
     public static double BALL_HYSTERESIS = 50;
