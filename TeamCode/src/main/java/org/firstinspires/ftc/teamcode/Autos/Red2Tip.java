@@ -74,7 +74,7 @@ public class Red2Tip extends OpMode {
                         ),
                         sequential(   // ...while driving:
                                 Commands.waitMs(500),   // wait 0.5s into the drive
-                                autoCommand.rampTogg   // ramp UP -> DOWN
+                                autoCommand.holdBalls   // ramp UP -> Hold
                         )
                 ),
                 selectShootingPoint(AutoPaths.Red2TipPoints.far),   // switch to the recorded FAR shooting waypoint (flywheel speed + turret aim)
@@ -82,12 +82,13 @@ public class Red2Tip extends OpMode {
                 Commands.waitMs(SHOOTING_WINDOW_MS),   // keep shooting for 3.3s
                 autoCommand.shooterTogg,   // STOP shooting
                 follow(follower, AutoPaths.Red2TipPaths.farShootToFlowerWait()),   // DRIVE: far shooting spot -> far flower wait spot (47, 117)
-                autoCommand.flowerCollectFarShoot(follower),   // COLLECT at far flower: intake on, drive in to (47, 127.5), wait 0.75s, jiggle, wait 0.5s, half-jiggle back to (47, 125), drive back to wait spot (the shooting inside this helper is commented out)
-                follow(   // DRIVE: far flower wait spot (47, 117) -> curve through (70, 100) -> back to the far shooting spot
+                autoCommand.flowerCollectFarShoot(follower),
+                autoCommand.holdBalls,
+                follow(
                         follower, AutoPaths.Red2TipPaths.shootThingy()
                 ),
-                selectShootingPoint(AutoPaths.Red2TipPoints.far),   // re-select the FAR shooting waypoint (resets turret aim)
-                autoCommand.shooterTogg,   // START shooting (last volley)
+                selectShootingPoint(AutoPaths.Red2TipPoints.far),
+                autoCommand.shooterTogg,
                 Commands.waitMs(SHOOTING_WINDOW_MS),   // keep shooting for 3.3s
                 autoCommand.stopShooter,   // STOP shooting and stop the feed
                 follow(follower, AutoPaths.Red2TipPaths.park())   // DRIVE + PARK: far shooting spot -> curve through (40, 115) -> park (15, 116)
