@@ -156,7 +156,7 @@ public class autofireTest {
                         .build()
         );
     }
-    private void launchBall(Color color) {
+    private void launchBall(Color color, int power) {
         spinner = hardwareMap.get(DcMotorEx.class, "spinner");
         spinner.setDirection(DcMotor.Direction.REVERSE);
         spinner.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
@@ -168,7 +168,6 @@ public class autofireTest {
         // So it's all statically set
         // ......
 
-        int power = getGoalPowerSetting(color); // Get power
         spinner.setVelocity(power / 60.0 * 28); // Just grabbed this straight from auto
 
         // Stop
@@ -187,11 +186,13 @@ public class autofireTest {
                 while (!canLaunch(color, pose)) {
                     telemetry.addData("Can't launch");
                     moveToFiringPosition(color, pose);
+                    launchBall(getGoalPowerSetting(color););
                 }
             } else {
                 while (!canLaunch(color, pose)) {
                     telemetry.addData("Can't launch");
                     moveToFiringPosition(color, pose);
+                    launchBall(getGoalPowerSetting(color););
                 }
             }
         } else { // Bottom half
@@ -200,11 +201,13 @@ public class autofireTest {
                 while (!canLaunch(color, pose)) {
                     telemetry.addData("Can't launch");
                     moveToFiringPosition(color, pose);
+                    launchBall(getGoalPowerSetting(color););
                 }
             } else {
                 while (!canLaunch(color, pose)) {
                     telemetry.addData("Can't launch");
                     moveToFiringPosition(color, pose);
+                    launchBall(getGoalPowerSetting(color););
                 }
             }
         }
