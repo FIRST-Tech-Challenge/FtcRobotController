@@ -30,6 +30,11 @@ public class autofireTest {
     private final double blueAutoWith14607 = 3300;
     private final double redAuto = 3280;
 
+    // Launch spot limits (see notes in launchBall)
+    private final double idealLaunchDistance = 37.86; // inches from goal
+    private final double launchDistanceTolerance = 2.0; // inches either side of ideal **NOT TESTED**
+    private final double maxLaunchAngle = 124.7; // degrees; robot->goal direction must be within [-124.7, 124.7]
+
     public autofireTest(Follower follower) {
         this.follower = follower;
     }
@@ -57,6 +62,34 @@ public class autofireTest {
 
         // Add code that does distance to power calc here:
 
+    }
+
+    // Same top/bottom half logic as fireSequence
+    private double[] getGoalCoords(Color color, Pose pose) {
+        if (pose.getY() >= 72) {
+            return color == Color.RED ? upperRedCoords : upperBlueCoords;
+        } else {
+            return color == Color.RED ? lowerRedCoords : lowerBlueCoords;
+        }
+    }
+
+    // Returns true if we're on the "curve" around the goal (right distance) and not at a forbidden angle
+    public boolean canLaunch(Color color, Pose pose) {
+        double[] goal = getGoalCoords(color, pose);
+
+        double dx = goal[0] - pose.getX();
+        double dy = goal[1] - pose.getY();
+
+        // Distance check: must be close to the ideal distance
+        double distance = Math.hypot(dx, dy);
+        if (Math.abs(distance - idealLaunchDistance) > launchDistanceTolerance) {
+            return false;
+        }
+
+        // Angle check: direction from robot to goal, in degrees from -180 to 180
+        // 124.7 through 235.3 (i.e. beyond +/-124.7) is forbidden
+        double angleToGoal = Math.toDegrees(Math.atan2(dy, dx));
+        return wha.abs(angleToGoal) <= maxLaunchAngle;
     }
     private void launchBall(Color color, Pose pose) {
         // In the auto mode, we fire from 37.85 and 37.87 inches
