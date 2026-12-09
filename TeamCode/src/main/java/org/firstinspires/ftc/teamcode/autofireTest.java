@@ -52,13 +52,13 @@ public class autofireTest {
         follower.holdPoint(new Pose(currentPose.getX(), currentPose.getY(), targetHeading));
     }
     private void calculatePower(double[] goalCoordinate, double[] currentCoordinate) {
-        goalX = goalCoordinate[0];
-        goalY = goalCoordinate[1];
-        robotX = currentCoordinate[0];
-        robotY = currentCoordinate[1];
+        double goalX = goalCoordinate[0];
+        double goalY = goalCoordinate[1];
+        double robotX = currentCoordinate[0];
+        double robotY = currentCoordinate[1];
 
         // Use Pythagorean theorem to find distance
-        double distance = Math.sqrt(math.pow(robotX-goalX, 2) + math.pow(robotY-goalY, 2));
+        double distance = Math.sqrt(Math.pow(robotX-goalX, 2) + Math.pow(robotY-goalY, 2));
 
         // Add code that does distance to power calc here:
 
@@ -122,14 +122,26 @@ public class autofireTest {
         if (y >= 72) { // Top half (y = 0 is the bottom)
             if (color == Color.RED) {
                 aimAtCoord(upperRedCoords, currentPose);
+                while (!canLaunch(color, pose)) {
+                    telemetry.addData("Can't launch");
+                    // Add code to correct here
+                }
+                }
             } else {
-                aimAtCoord(upperBlueCoords, currentPose);
+            while (!canLaunch(color, pose)) {
+                    telemetry.addData("Can't launch");
+                }
             }
         } else { // Bottom half
             if (color == Color.RED) {
                 aimAtCoord(lowerRedCoords, currentPose);
+                while (!canLaunch(color, pose)) {
+                    telemetry.addData("Can't launch");
+                }
             } else {
-                aimAtCoord(lowerBlueCoords, currentPose);
+                while (!canLaunch(color, pose)) {
+                   telemetry.addData("Can't launch");
+               }
             }
         }
     }
