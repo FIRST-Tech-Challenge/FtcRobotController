@@ -2,7 +2,7 @@ package org.firstinspires.ftc.teamcode;
 
 import com.pedropathing.follower.Follower;
 import com.pedropathing.geometry.Pose;
-
+import com.pedropathing.geometry.BezierLine;
 public class autofireTest {
 
     /*
@@ -89,7 +89,7 @@ public class autofireTest {
     }
 
     // Returns true if we're on the "curve" around the goal (right distance) and not at a forbidden angle
-    public boolean canLaunch(Color color, Pose pose) {
+    private boolean canLaunch(Color color, Pose pose) {
         double[] goal = getGoalCoords(color, pose);
 
         double dx = goal[0] - pose.getX();
@@ -106,18 +106,18 @@ public class autofireTest {
         double angleToGoal = Math.toDegrees(Math.atan2(dy, dx));
         return wha.abs(angleToGoal) <= maxLaunchAngle;
     }
-    private void launchBall(Color color, Pose pose) {
+    private void moveToFiringPosition(Color color, Pose pose) {
         // In the auto mode, we fire from 37.85 and 37.87 inches
-        // Direction to goal = 124.7 relative to goal
+        // Direction to goalCoords = 124.7 relative to goalCoords
         // Heading set = 123 degrees
 
         // So, we know 37.86 (average of the two distances) is the ideal distance to shoot from, based on our RPMs defined above
-        // So there is a curve around the goal that we can shoot from
-        // Every point on the curve is same distance from goal
+        // So there is a curve around the goalCoords that we can shoot from
+        // Every point on the curve is same distance from goalCoords
         // So, we just need to either back up or reverse until we get to a spot on that curve
         // We are already angled correctly
 
-        //But we also need to be carful because if we shoot at an angle too great, it'll hit the sides of the goal
+        //But we also need to be carful because if we shoot at an angle too great, it'll hit the sides of the goalCoords
         // This is just something that needs to be tested in person, but we know that 124.7 is valid
         // So I'm just going to say 235.3 (360-124.7) through 124.7 is only what we allow
         // 124.7 through 235.3 is forbidden
@@ -128,6 +128,29 @@ public class autofireTest {
         // We need to record the velocity that works from a bunch of different distances to find this
         // Unknown if we'll have time for that before next competition
         // Then again, the robot is pretty fast, so the difference is likely not *that* big
+
+        // Now for the execution: We are already facing the correct way, so the question is just: Is the curve in front of us, or behind us? If so, how far do we need to move to get to it?
+
+        double[] goalCoords = getGoalCoords(color, pose);
+        double dx = goalCoords[0] - pose.getX();
+        double dy = goalCoords[1] - pose.getY();
+
+        double distanceToGoal = Math.hypot(dx, dy);
+
+        double ux = dx / distanceToGoal;
+        double uy = dy / distanceToGoal;
+        double heading = Math.atan2(dy, dx); // keep facing the goalCoords
+
+        double targetX = goalCoords[0] - ux * idealLaunchDistance;
+        double targetY = goalCoords[1] - uy * idealLaunchDistance;
+
+        Pose target = new Pose(targetX, targetY, heading);
+        follower.followPath(
+                follower.pathBuilder()
+                        .addPath(new BezierLine(pose, target))
+                        .setConstantHeadingInterpolation(heading)
+                        .build()
+        );
     }
     void fireSequence(Color color) {
         follower.update();
