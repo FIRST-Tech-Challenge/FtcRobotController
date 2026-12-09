@@ -1,11 +1,12 @@
 package org.firstinspires.ftc.teamcode;
 import com.qualcomm.hardware.limelightvision.Limelight3A;
+import com.qualcomm.robotcore.eventloop.opmode.Autonomous;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.util.ElapsedTime;
 
-@TeleOp(name = "Ball Detector Dive", group = "Linear OpMode")
+@Autonomous(name = "Ball Detector Dive", group = "Linear OpMode")
 public class ballDetectorDrive extends LinearOpMode {
     private Limelight3A limelight;
     private ElapsedTime runtime = new ElapsedTime();
@@ -21,6 +22,11 @@ public class ballDetectorDrive extends LinearOpMode {
         backLeftDrive = hardwareMap.get(DcMotor.class, "LR");
         frontRightDrive = hardwareMap.get(DcMotor.class, "RF");
         backRightDrive = hardwareMap.get(DcMotor.class, "RR");
+
+        frontLeftDrive.setDirection(DcMotor.Direction.REVERSE);
+        backLeftDrive.setDirection(DcMotor.Direction.REVERSE);
+        frontRightDrive.setDirection(DcMotor.Direction.FORWARD);
+        backRightDrive.setDirection(DcMotor.Direction.FORWARD);
 
         // 2. Start Limelight pipeline and sensor stream
         limelight.pipelineSwitch(0);

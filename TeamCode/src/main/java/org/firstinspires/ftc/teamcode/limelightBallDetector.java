@@ -24,11 +24,11 @@ public class limelightBallDetector extends LinearOpMode {
     private DcMotor backLeftDrive = null;
     private DcMotor frontRightDrive = null;
     private DcMotor backRightDrive = null;
-    private static final double KP_STEER = 0.03;  // Power per degree of horizontal error (tx)
-    private static final double KP_DRIVE = 0.04;  // Power per degree of vertical error (ty)
+    private static final double KP_STEER = 0.01;  // Power per degree of horizontal error (tx)
+    private static final double KP_DRIVE = -0.02;  // Power per degree of vertical error (ty)
 
-    private static final double TARGET_TY = 0.0;  // Target ty value when at the desired stopping distance
-    private static final double MAX_POWER = 0.5;  // Limit drive speed for safety
+    private static final double TARGET_TY = -18.5;  // Target ty value when at the desired stopping distance
+    private static final double MAX_POWER = 0.4;  // Limit drive speed for safety
 
     @Override
     public void runOpMode() throws InterruptedException {
@@ -164,11 +164,11 @@ public class limelightBallDetector extends LinearOpMode {
         LLResult result = limelight.getLatestResult();
 
         if (result != null && result.isValid()) {
-            double tx = result.getTx(); // Horizontal offset (-HFOV/2 to HFOV/2)
-            double ty = result.getTy(); // Vertical offset
+            double tx = LimelightFilters.filterTx(result.getTx());
+            double ty = LimelightFilters.filterTy(result.getTy());
 
             // 1. Calculate turn power to center the target (tx -> 0)
-            double yawPower = -tx * KP_STEER;
+            double yawPower = tx * KP_STEER;
 
             // 2. Calculate forward power to reach the target distance (ty -> TARGET_TY)
             double driveError = TARGET_TY - ty;
@@ -179,12 +179,12 @@ public class limelightBallDetector extends LinearOpMode {
             axialPower = Range.clip(axialPower, -MAX_POWER, MAX_POWER);
 
             // 4. Mecanum Drive math (Axial drive + Yaw turn)
-            double frontLeft  = axialPower + yawPower;
-            double frontRight = axialPower - yawPower;
-            double backLeft   = axialPower + yawPower;
-            double backRight  = axialPower - yawPower;
+            double frontLeftPower  = axialPower  + yawPower;
+            double frontRightPower = axialPower  - yawPower;
+            double backLeftPower   = axialPower  + yawPower;
+            double backRightPower  = axialPower  - yawPower;
 
-            return new double[]{frontLeft, frontRight, backLeft, backRight};
+            return new double[]{frontLeftPower, frontRightPower, backLeftPower, backRightPower};
         }
 
         // Return zero power if target lost
