@@ -41,9 +41,9 @@ public class autofireTest {
             87.44
     };
 
-    private final double blueAuto = 3500; // This was marked with @disabled no clue if we're using it. Will use other
-    private final double blueAutoWith14607 = 3300;
-    private final double redAuto = 3280;
+    private final double bluePowerArchived = 3500; // This was marked with @disabled no clue if we're using it. Will use other
+    private final double bluePower = 3300; //blueAutoWith14607
+    private final double redPower = 3280;
 
     // Launch spot limits (see notes in launchBall)
     private final double idealLaunchDistance = 37.86; // inches from goal
@@ -87,7 +87,11 @@ public class autofireTest {
             return color == Color.RED ? lowerRedCoords : lowerBlueCoords;
         }
     }
-
+    private int getGoalPowerSetting(Color color) {
+        // This function is pretty similar to getGoalCoords except it returns the power setting
+        // Also it doesn't care what the pose is
+        return color == Color.Red ? redPower : bluePower;
+    }
     // Returns true if we're on the "curve" around the goal (right distance) and not at a forbidden angle
     private boolean canLaunch(Color color, Pose pose) {
         double[] goal = getGoalCoords(color, pose);
@@ -151,6 +155,14 @@ public class autofireTest {
                         .setConstantHeadingInterpolation(heading)
                         .build()
         );
+    }
+    private void launchBall(Color color, Pose pose) {
+        // Now if we were cool people we'd be dynamically calculating power as I ranted about in moveToFiringPosition()
+        // But we're not
+        // So it's all statically set
+        // ......
+
+        double[] goalCoords = getGoalCoords(color, pose);
     }
     void fireSequence(Color color) {
         follower.update();
