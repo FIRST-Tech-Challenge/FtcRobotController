@@ -162,11 +162,12 @@ public class autofireTest {
                 aimAtCoord(upperRedCoords, currentPose);
                 while (!canLaunch(color, pose)) {
                     telemetry.addData("Can't launch");
-                    // Add code to correct here
+                    moveToFiringPosition(color, pose);
                 }
             } else {
                 while (!canLaunch(color, pose)) {
                     telemetry.addData("Can't launch");
+                    moveToFiringPosition(color, pose);
                 }
             }
         } else { // Bottom half
@@ -174,10 +175,12 @@ public class autofireTest {
                 aimAtCoord(lowerRedCoords, currentPose);
                 while (!canLaunch(color, pose)) {
                     telemetry.addData("Can't launch");
+                    moveToFiringPosition(color, pose);
                 }
             } else {
                 while (!canLaunch(color, pose)) {
                     telemetry.addData("Can't launch");
+                    moveToFiringPosition(color, pose);
                 }
             }
         }
