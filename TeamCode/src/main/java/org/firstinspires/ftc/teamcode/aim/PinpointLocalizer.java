@@ -19,8 +19,7 @@ import static org.firstinspires.ftc.teamcode.aim.AimConfig.*;
  * than our loop, so its getVelX/getVelY/getHeadingVelocity are less noisy. We use those, and
  * difference only the velocity to get acceleration (which IS noisy, so it is low-pass filtered).
  *
- * Your existing Pinpoint setup (pod offsets, encoder directions, resolution) still applies:
- * do it in your OpMode, or paste it into configure() below.
+ * configure() applies the team's Pinpoint setup from the Pedro Pathing Constants file.
  */
 public class PinpointLocalizer {
 
@@ -38,10 +37,15 @@ public class PinpointLocalizer {
         pinpoint = hw.get(GoBildaPinpointDriver.class, PINPOINT);
     }
 
-    /** Put your team's real Pinpoint setup here (or keep doing it in the OpMode). */
+    /**
+     * Pinpoint setup, matching Constants.localizerConfig in the Pedro Pathing project:
+     *   name "pinpoint" (AimConfig.PINPOINT), goBILDA 4-bar pods, both encoders FORWARD,
+     *   offsets and distances in inches.
+     * The pod offsets here (-1.77, -1.44) are the re-measured ones. Pedro's Constants still had
+     * the old values (-0.055, -0.030): copy these into Constants so both stay in sync.
+     */
     public void configure() {
-        // Same values as Constants.localizerConfig (pedro/Constants.java). Keep the two in sync.
-        pinpoint.setOffsets(-0.055012426038426675, -0.029660683917248343, DistanceUnit.INCH);
+        pinpoint.setOffsets(-1.77, -1.44, DistanceUnit.INCH);   // x pod offset, y pod offset
         pinpoint.setEncoderResolution(GoBildaPinpointDriver.GoBildaOdometryPods.goBILDA_4_BAR_POD);
         pinpoint.setEncoderDirections(GoBildaPinpointDriver.EncoderDirection.FORWARD,
                                       GoBildaPinpointDriver.EncoderDirection.FORWARD);

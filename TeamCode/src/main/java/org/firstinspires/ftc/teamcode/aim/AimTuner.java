@@ -24,8 +24,7 @@ import java.util.List;
  * Both servos start at position 0 when you press START, and telemetry shows where they are.
  * While gamepad 1's right trigger is held, they use the AimConfig positions instead.
  *
- * The hood servo does not move until you first press dpad up or down, so it can't slam into a
- * stop on start-up.
+ * The hood servo moves to position 0 on START, and dpad up / down step it from there.
  */
 @TeleOp(name = "Aim Tuner", group = "aim")
 public class AimTuner extends LinearOpMode {
@@ -45,8 +44,8 @@ public class AimTuner extends LinearOpMode {
         double gatePos = 0.0, backPos = 0.0;   // both servos start at 0 on START
         boolean lastUp2 = false, lastDown2 = false, lastLeft2 = false, lastRight2 = false;
 
-        double hoodPos = 0.5;
-        boolean hoodActive = false;
+        double hoodPos = 0.0;                  // hood servo starts at 0 on START
+        boolean hoodActive = true;
         double targetRpm = 0;
         boolean lastUp = false, lastDown = false, lastLeft = false, lastRight = false;
         double minRpmSinceFeed = Double.MAX_VALUE;

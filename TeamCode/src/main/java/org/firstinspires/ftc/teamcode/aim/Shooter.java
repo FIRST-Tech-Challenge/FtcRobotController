@@ -24,6 +24,8 @@ public class Shooter {
     private final Servo hood;              // null if the hood is fixed
     private final VoltageSensor battery;
     private double targetRpm = 0;
+    private double integral = 0;           // accumulated power correction (I term), in power units
+    private long lastNanos = 0;
 
     public Shooter(HardwareMap hw) {
         flywheel = hw.get(DcMotorEx.class, FLYWHEEL_MOTOR);
@@ -67,7 +69,11 @@ public class Shooter {
 
     /** Call once per loop. */
     public void update() {
+        long now = System.nanoTime();
+        double dt = lastNanos == 0 ? 0 : Math.min((now - lastNanos) / 1e9, 0.1);
+        lastNanos = now;
         if (targetRpm <= 0) {
+            integral = 0;
             flywheel.setPower(0);
             return;
         }
@@ -75,17 +81,26 @@ public class Shooter {
         double err = targetRpm - rpm;
         double power;
         if (err > FLYWHEEL_BOOST_BAND_RPM) {
-            power = 1.0;                                  // recover as fast as possible
+            power = 1.0;                                  // recover as fast as possible; hold the I term
         } else {
             double volts = battery.getVoltage();
             double comp = volts > 6 ? 12.0 / volts : 1.0;
-            power = (FLYWHEEL_KV * targetRpm + FLYWHEEL_KP * err) * comp;
+            // The I term removes the steady-state error P alone leaves when KV underestimates the
+            // power needed (friction, counter roller): without it the wheel settles ~100 rpm low.
+            double ff = FLYWHEEL_KV * targetRpm + FLYWHEEL_KP * err;
+            double next = ShotModel.clamp(integral + FLYWHEEL_KI * err * dt,
+                                          -FLYWHEEL_I_MAX, FLYWHEEL_I_MAX);
+            double unclamped = (ff + next) * comp;
+            // Anti-windup: don't keep integrating in the direction the output is already saturated.
+            if (!((unclamped > 1 && err > 0) || (unclamped < 0 && err < 0))) integral = next;
+            power = (ff + integral) * comp;
         }
         flywheel.setPower(ShotModel.clamp(power, 0, 1));  // never brake the wheel with reverse power
     }
 
     public void stop() {
         targetRpm = 0;
+        integral = 0;
         flywheel.setPower(0);
     }
 }

@@ -157,4 +157,25 @@ public class Turret {
     public double targetDeg()   { return targetDeg; }
     public double targetVelDps(){ return targetVelDps; }
     public boolean atLimit()    { return limited; }
+
+    /** True if some copy of this wrapped angle (deg, robot frame) is inside the soft limits. */
+    public static boolean canReach(double wrappedDeg) {
+        for (int k = -3; k <= 3; k++) {
+            double cand = wrappedDeg + 360.0 * k;
+            if (cand >= TURRET_MIN_DEG && cand <= TURRET_MAX_DEG) return true;
+        }
+        return false;
+    }
+
+    /**
+     * Forget the aim-direction rate. Call when the aim point jumps (e.g. switching between the
+     * robot's own position and the zone-entry point), so the jump isn't read as a fast turn.
+     */
+    public void resetAimRate() {
+        lastFieldAimRad = Double.NaN;
+        filtAimRate = 0;
+        lastFfVel = 0;
+        targetVelDps = 0;
+        targetAccDps2 = 0;
+    }
 }

@@ -129,7 +129,7 @@ If 1–3 fail, fix the Pinpoint setup (section 4) before going on.
 ### Test 6: Goal position
 Put the goal's x, y and z (center of the opening, in inches) and the robot's starting pose into the
 top of `AutoAimTeleOp`, **in the same field coordinates the Pinpoint uses**. Also set
-`GOAL_OPENING_DIAMETER_IN` in `AimConfig` from the game manual.
+`GOAL_OPENING_WIDTH_IN`, `GOAL_OPENING_HEIGHT_IN` and `GOAL_OPENING_TILT_DEG` in `AimConfig`. `GOAL_Z` is the height of the opening's center.
 
 From here on use **Auto Aim TeleOp**. Choose the alliance during INIT (X = blue, B = red).
 
@@ -182,7 +182,7 @@ leave as fast as the flywheel recovers. If the gate waits a long time between ba
 - **Turret aims at the wrong place:** Pinpoint setup, start pose, or goal coordinates use
   different field coordinates; or the turret wasn't on its zero mark at start.
 - **READY never turns true:** check "miss range" and "miss lateral". Large range miss → exit speed or
-  hood calibration is off (tests 3 and 5) or `GOAL_OPENING_DIAMETER_IN` is too small. "AT LIMIT"
+  hood calibration is off (tests 3 and 5) or the goal opening size or tilt in `AimConfig` is wrong. "AT LIMIT"
   → the goal is outside the turret's range.
 - **Close shots never fire:** up close the ideal steep arc needs more hood angle than the hood can
   reach. If the hood can physically go higher, raise `HOOD_MAX_DEG`.
@@ -199,3 +199,16 @@ leave as fast as the flywheel recovers. If the gate waits a long time between ba
 - The flywheel spins to 12 % above the minimum speed for that distance, and the hood picks the
   steep arc. When the wheel slows after a shot, the hood re-aims for the speed the wheel actually
   has, and the gate only opens when the predicted landing point is inside the goal.
+
+## 10. Calibrating on the field (Auto Aim TeleOp)
+1. Stand still at a spot and shoot (hold **right bumper** with the right trigger to fire even if READY is false).
+2. Nudge until shots go in: **dpad up/down** = flywheel speed ±1 % (short → up, long → down),
+   **dpad left/right** = turret aim ±0.5° left/right. **A** resets the nudges.
+3. Press **Y** to save. The nudges become a point in `SPEED_BIAS_TABLE` / `TURRET_TRIM_TABLE` at
+   that distance ("dist" on the CALIBRATE line), the nudges go back to 0, and the aim stays the same.
+   Between saved spots the code blends; beyond the nearest/farthest spot it uses that spot's values.
+4. Repeat at 3–5 spots, close to far. **X** deletes the saved point nearest your distance.
+5. Saved points live in `/sdcard/FIRST/aim_calibration.csv` and load every run. To make them
+   permanent in the code, copy the `SPEED_BIAS_TABLE` / `TURRET_TRIM_TABLE` lines from telemetry
+   into `AimConfig.java` (or `adb pull /sdcard/FIRST/aim_calibration.csv`). While
+   `USE_SAVED_CALIBRATION = true` the file overrides those AimConfig tables.

@@ -150,10 +150,21 @@ public class AimConfig {
      * Real exit speed / the no-slip average above. The rhino wheel compresses and the ball slips a
      * little, so this is below 1; 0.85 is a starting guess. Calibrate it (README step 4). >>> MEASURE <<<
      */
-    public static double EXIT_SPEED_EFFICIENCY = 0.85;
+    // Calibrated 2026-12-08: from one spot the code asked for 2100 rpm with 0.85, but 3300 rpm scored
+    // consistently. rpm scales as 1 / efficiency, so 0.85 * 2100 / 3300 = 0.54.
+    // 2026-12-09: raised a little to 0.57 (shots were slightly too hard).
+    // 2026-12-09 later: balls ~6 in short at 0.57, so LOWERED to 0.55 (lower efficiency = the code
+    // asks for MORE rpm). Short shots -> lower this; long shots -> raise it.
+    // 2026-12-09 low arc: balls went well over at 0.55, so RAISED to 0.60 (about 8 % less rpm).
+    // 2026-12-09 later: nearly all shots short at 0.60, so LOWERED to 0.57 (about 5 % more rpm).
+    public static double EXIT_SPEED_EFFICIENCY = 0.57;
     public static double FLYWHEEL_MAX_RPM = 6000.0;
     public static double FLYWHEEL_KV = 1.0 / 6000.0;  // power per wheel rpm at 12 V
     public static double FLYWHEEL_KP = 0.0008;        // power per rpm of error
+    /** Power per (rpm of error x second). Removes the steady-state offset P alone leaves. */
+    public static double FLYWHEEL_KI = 0.0015;
+    /** Limit on the I term's power correction, so it can't wind up. */
+    public static double FLYWHEEL_I_MAX = 0.3;
     /** If the wheel is more than this far below target, apply full power to recover (bang-bang). */
     public static double FLYWHEEL_BOOST_BAND_RPM = 150.0;
 
@@ -165,34 +176,95 @@ public class AimConfig {
      * Two calibration points mapping LAUNCH angle (ball direction above horizontal, not the hood
      * plate's angle) to servo position. Measure by filming shots from the side. >>> MEASURE <<<
      */
-    public static double HOOD_ANGLE_A_DEG = 35.0, HOOD_SERVO_A = 0;
-    public static double HOOD_ANGLE_B_DEG = 70.0, HOOD_SERVO_B = 0.07;
+    public static double HOOD_ANGLE_A_DEG = 47.58, HOOD_SERVO_A = 0;
+    public static double HOOD_ANGLE_B_DEG = 73, HOOD_SERVO_B = 0.08;
     /** Launch angles the hood can actually reach. >>> MEASURE <<< */
-    public static double HOOD_MIN_DEG = 35.0, HOOD_MAX_DEG = 70.0;
+    public static double HOOD_MIN_DEG = 47.58, HOOD_MAX_DEG = 74;
 
     /**
      * Adjustable hood only. Every target has a MINIMUM launch speed (at one special angle); at that
      * speed no hood change can rescue a slower ball. So we spin the wheel for
-     * SPEED_HEADROOM x minimum speed and shoot the steep (high) arc. When the wheel sags after a
-     * shot, the hood flattens toward the minimum-speed angle and the ball still goes in, as long
-     * as the sag is less than about (1 - 1/SPEED_HEADROOM): 1.10 absorbs ~9 %, 1.15 ~13 %.
-     * More headroom = more sag tolerated and a steeper entry, but more rpm and longer flight.
+     * SPEED_HEADROOM x minimum speed. At that speed two arcs hit the goal: a flat (low) one and a
+     * steep (high) one, on either side of the minimum-speed angle. When the wheel sags after a
+     * shot, the hood moves toward the minimum-speed angle (up on the low arc, down on the high arc)
+     * and the ball still goes in, as long as the sag is less than about (1 - 1/SPEED_HEADROOM).
+     * On the LOW arc, more headroom = flatter arc but more rpm.
      */
-    public static double SPEED_HEADROOM = 1.12;
+    // 2026-12-09: 1.12 -> 1.06. The flywheel now has more mass and sags less, and 1.12 gave too much
+    // power and too high an arc. 1.06 absorbs about a 5 % rpm drop per shot.
+    // 2026-12-09 later: 1.06 -> 1.03 for a flatter arc (absorbs about a 3 % rpm drop per shot).
+    public static double SPEED_HEADROOM = 1.03;
+    /**
+     * 2026-12-09: true = shoot the flat (low) arc at the same rpm; the high arc was far too steep.
+     * Example at 70 in out and 58 in up: low arc about 59 deg, high arc about 71 deg.
+     */
+    public static boolean USE_LOW_ARC = true;
 
     /**
      * Empirical speed fudge vs distance. Drag and spin make the real ball fall short of the
      * no-drag math; tune each entry until shots from that distance land in the middle of the goal.
      * Pairs of {distance in, multiplier}.
      */
+    // 2026-12-09: far shots (start corner, about 71 in) went over and close shots fell short, so
+    // far distances get less speed and close ones more. Starting guesses: tune each row.
+    // Over at that distance -> lower its value by 0.02; short -> raise it by 0.02.
     public static double[][] SPEED_BIAS_TABLE = {
-            {24, 1.00}, {60, 1.00}, {100, 1.00}, {150, 1.00}
+            {24, 1.05}, {48, 1.00}, {72, 0.95}, {150, 0.95}
     };
+
+    // ---------------------------------------------------------------- calibration (AimCalibration)
+    /**
+     * Turret angle offset (deg) vs distance to the goal: + = aim more to the LEFT. Filled in by
+     * pressing Y in the Auto Aim TeleOp. Empty = no offset. Pairs of {distance in, degrees}.
+     */
+    public static double[][] TURRET_TRIM_TABLE = {};
+    /**
+     * Load the tables saved from the TeleOp (/sdcard/FIRST/aim_calibration.csv) at start-up. They
+     * REPLACE SPEED_BIAS_TABLE and TURRET_TRIM_TABLE above. Set false to use only the values here.
+     */
+    public static boolean USE_SAVED_CALIBRATION = true;
+    /** A saved point replaces any existing point within this distance (in). */
+    public static double CAL_MERGE_DISTANCE_IN = 6.0;
+    /** Dpad steps in the TeleOp: flywheel speed (fraction, 0.01 = 1 %) and turret angle (deg). */
+    public static double TRIM_SPEED_STEP = 0.01;
+    public static double TRIM_TURRET_STEP_DEG = 0.5;
 
     // ---------------------------------------------------------------- firing window
     /** Diameter of the goal opening the ball must pass through. >>> MEASURE from the manual <<< */
-    public static double GOAL_OPENING_DIAMETER_IN = 12.0;
+    /**
+     * The goal opening is a 20 in wide x 14 in tall rectangle, tilted. WIDTH is side to side (as
+     * the robot sees it); HEIGHT is the other side, measured along the tilted face.
+     */
+    public static double GOAL_OPENING_WIDTH_IN  = 20.0;
+    public static double GOAL_OPENING_HEIGHT_IN = 14.0;
+    /**
+     * Tilt of the opening from horizontal: 0 = flat on top (ball drops in), 90 = vertical window
+     * facing the robot (ball flies in sideways). The opening is assumed to face the robot, with its
+     * top edge farther from the robot than its bottom edge.
+     * GOAL_Z in AutoAimTeleOp must be the height of the opening's CENTER.
+     */
+    public static double GOAL_OPENING_TILT_DEG = 60.0;
     public static double BALL_DIAMETER_IN = 3.0;
     /** Fraction of the theoretical slack we are willing to use (safety margin). */
     public static double MISS_BUDGET_FRACTION = 0.6;
+
+    // ---------------------------------------------------------------- scoring zone
+    /*
+     * The robot is "in the scoring zone" wherever a ball fired at the target flywheel speed would go
+     * in: the rpm is under FLYWHEEL_MAX_RPM, the hood can reach the angle, the predicted miss fits
+     * the opening, and the turret can point there. Outside it, the gate stays closed and the robot
+     * aims from the first point along its direction of travel that is in the zone (or, if there is
+     * none ahead, the nearest one behind it), so it is already lined up and spun up on entry.
+     */
+    /** How far ahead / behind along the direction of travel to look for the zone, in. */
+    public static double ZONE_SEARCH_MAX_IN = 144.0;
+    /** Search step, in (refined by bisection afterwards). */
+    public static double ZONE_SEARCH_STEP_IN = 3.0;
+    /** Below this speed (in/s) the robot counts as standing still: search along the line to the goal. */
+    public static double ZONE_MIN_SPEED_IN_S = 3.0;
+    /**
+     * The zone ends at the goal: the robot is out once its y is more than this past the goal's y
+     * (0 = out as soon as robot y > goal y, i.e. y > 58 for the red goal).
+     */
+    public static double ZONE_PAST_GOAL_Y_MARGIN_IN = 0.0;
 }

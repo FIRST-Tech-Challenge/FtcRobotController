@@ -52,12 +52,23 @@ public class ShotModel {
         return EXIT_SPEED_EFFICIENCY * (1.0 + ratio) / 2.0;
     }
 
+    /**
+     * Live speed trim from the TeleOp dpad (1.0 = none). It multiplies the bias table, so the hood
+     * re-solves consistently: the code knows the ball really is that much slower or faster.
+     */
+    public static double speedTrim = 1.0;
+
+    /** Speed multiplier at this distance: SPEED_BIAS_TABLE x the live trim. */
+    public static double speedBias(double distance) {
+        return interp(SPEED_BIAS_TABLE, distance) * speedTrim;
+    }
+
     public static double exitSpeedFromRpm(double wheelRpm, double distance) {
-        return flywheelSurface(wheelRpm) * exitPerSurface() / interp(SPEED_BIAS_TABLE, distance);
+        return flywheelSurface(wheelRpm) * exitPerSurface() / speedBias(distance);
     }
 
     public static double rpmForExitSpeed(double exitSpeed, double distance) {
-        double surface = exitSpeed * interp(SPEED_BIAS_TABLE, distance) / exitPerSurface();
+        double surface = exitSpeed * speedBias(distance) / exitPerSurface();
         return surface * 60.0 / (Math.PI * FLYWHEEL_WHEEL_DIAMETER_IN);
     }
 
@@ -149,10 +160,10 @@ public class ShotModel {
         Plan p = new Plan();
         double prefRad, vWant;
         if (HAS_ADJUSTABLE_HOOD) {
-            // minimum speed to reach (d, dz) at all, then add headroom and take the steep arc
+            // minimum speed to reach (d, dz) at all, then add headroom and take the low (flat) or high arc
             vWant = minSpeed(d, dz) * SPEED_HEADROOM;
-            prefRad = solveAngle(vWant, d, dz, Math.PI / 2);
-            // the steep arc needs more hood than we have: shoot at the limit and pick the speed for it
+            prefRad = solveAngle(vWant, d, dz, USE_LOW_ARC ? 0 : Math.PI / 2);   // low or high root
+            // the arc needs more (or less) hood than we have: shoot at the limit and pick the speed for it
             double lo = Math.toRadians(HOOD_MIN_DEG), hi = Math.toRadians(HOOD_MAX_DEG);
             if (prefRad > hi || prefRad < lo) {
                 prefRad = clamp(prefRad, lo, hi);
@@ -203,19 +214,28 @@ public class ShotModel {
     }
 
     /**
-     * Allowed long/short miss (in) from goal center for a ball coming down at entryDeg into a
-     * horizontal opening. The ball's center must stay ball_radius / sin(entry) away from each rim,
-     * so a steep entry (close to 90 deg) leaves the most room.
+     * Allowed long/short miss (in) from goal center, measured like rangeMissIn: horizontally, where
+     * the ball crosses the height of the opening's center. The opening is tilted
+     * GOAL_OPENING_TILT_DEG from horizontal and the ball comes down at entryDeg.
+     *
+     * The ball meets the opening's face at (entry + tilt) degrees. A horizontal miss d at center
+     * height moves the crossing point along the face by d * sin(entry) / sin(entry + tilt), and the
+     * ball's center must stay ball_radius / sin(entry + tilt) inside each edge. So:
+     *   allowed d = (HEIGHT/2 * sin(entry + tilt) - ball_radius) / sin(entry)
+     * Flat opening (tilt 0): HEIGHT/2 - r / sin(entry), steep entries best.
+     * Vertical window (tilt 90): (HEIGHT/2 * cos(entry) - r) / sin(entry), flat entries best.
      */
     public static double allowedRangeMiss(double entryDeg) {
-        double s = Math.sin(Math.toRadians(ShotModel.clamp(entryDeg, 5, 90)));
-        double slack = GOAL_OPENING_DIAMETER_IN / 2.0 - BALL_DIAMETER_IN / (2.0 * s);
+        double e = Math.toRadians(ShotModel.clamp(entryDeg, 5, 90));
+        double hit = Math.sin(e + Math.toRadians(GOAL_OPENING_TILT_DEG));   // <= 0: hits the back
+        if (hit <= 0.05) return 0;
+        double slack = (GOAL_OPENING_HEIGHT_IN / 2.0 * hit - BALL_DIAMETER_IN / 2.0) / Math.sin(e);
         return Math.max(0, slack) * MISS_BUDGET_FRACTION;
     }
 
     /** Allowed left/right miss (in) from goal center. */
     public static double allowedLateralMiss() {
-        return Math.max(0, (GOAL_OPENING_DIAMETER_IN - BALL_DIAMETER_IN) / 2.0) * MISS_BUDGET_FRACTION;
+        return Math.max(0, (GOAL_OPENING_WIDTH_IN - BALL_DIAMETER_IN) / 2.0) * MISS_BUDGET_FRACTION;
     }
 
     // ------------------------------------------------------------------ small utilities

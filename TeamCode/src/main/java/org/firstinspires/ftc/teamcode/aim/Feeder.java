@@ -46,6 +46,16 @@ public class Feeder {
         backTransfer.setPosition(fire ? BACK_TRANSFER_FIRE : BACK_TRANSFER_HOLD);
     }
 
+    /**
+     * @param transferPower transfer motor power: + = intake / toward the flywheel, - = reverse
+     * @param fire          open the gate (and move BackTransfer with it) to let a ball into the flywheel
+     */
+    public void set(double transferPower, boolean fire) {
+        transfer.setPower(ShotModel.clamp(transferPower, -1, 1));
+        gate.setPosition(fire ? GATE_OPEN : GATE_CLOSED);
+        backTransfer.setPosition(fire ? BACK_TRANSFER_FIRE : BACK_TRANSFER_HOLD);
+    }
+
     /** Direct servo positions, for calibration in Aim Tuner. */
     public void setRaw(double transferPower, double gatePos, double backTransferPos) {
         transfer.setPower(transferPower);

@@ -57,12 +57,14 @@ public class ShotSolver {
         return goalZ;
     }
 
+    public double goalX() { return goalX; }
+    public double goalY() { return goalY; }
+
     /**
      * @param loc          localizer, already updated this loop
      * @param measuredRpm  flywheel speed right now (or negative to plan with the target speed)
      */
     public Solution solve(PinpointLocalizer loc, double measuredRpm) {
-        Solution s = new Solution();
         double t = AIM_LOOKAHEAD_S;
 
         // ---- 1. predict the robot's pose and velocity a little ahead (actuator lag)
@@ -76,6 +78,16 @@ public class ShotSolver {
         double rvx = loc.vx + aX * t;
         double rvy = loc.vy + aY * t;
         double w   = loc.omega + aW * t;
+        return solveFrom(rx, ry, h, rvx, rvy, w, measuredRpm);
+    }
+
+    /**
+     * Solve for a robot at a given pose and velocity (field frame): the real one (solve()), or a
+     * hypothetical one, e.g. the point where the robot will enter the scoring zone.
+     */
+    public Solution solveFrom(double rx, double ry, double h, double rvx, double rvy, double w,
+                              double measuredRpm) {
+        Solution s = new Solution();
         s.headingAtReleaseRad = h;
 
         // ---- 2. turret axis position and velocity (robot velocity + omega x offset)
