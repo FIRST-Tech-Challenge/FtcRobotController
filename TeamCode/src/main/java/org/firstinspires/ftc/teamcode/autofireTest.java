@@ -141,23 +141,22 @@ public class autofireTest {
                     telemetry.addData("Can't launch");
                     // Add code to correct here
                 }
+            } else {
+                while (!canLaunch(color, pose)) {
+                    telemetry.addData("Can't launch");
+                }
             }
-        } else {
-            while (!canLaunch(color, pose)) {
-                telemetry.addData("Can't launch");
-            }
-        }
-    } else { // Bottom half
-        if (color == Color.RED) {
-            aimAtCoord(lowerRedCoords, currentPose);
-            while (!canLaunch(color, pose)) {
-                telemetry.addData("Can't launch");
-            }
-        } else {
-            while (!canLaunch(color, pose)) {
-                telemetry.addData("Can't launch");
+        } else { // Bottom half
+            if (color == Color.RED) {
+                aimAtCoord(lowerRedCoords, currentPose);
+                while (!canLaunch(color, pose)) {
+                    telemetry.addData("Can't launch");
+                }
+            } else {
+                while (!canLaunch(color, pose)) {
+                    telemetry.addData("Can't launch");
+                }
             }
         }
     }
-}
 }
