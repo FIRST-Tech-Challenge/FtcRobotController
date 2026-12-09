@@ -1,5 +1,8 @@
 package org.firstinspires.ftc.teamcode;
 
+import static org.firstinspires.ftc.robotcore.external.BlocksOpModeCompanion.gamepad1;
+import static org.firstinspires.ftc.robotcore.external.BlocksOpModeCompanion.telemetry;
+
 import com.pedropathing.follower.Follower;
 import com.pedropathing.geometry.Pose;
 import com.pedropathing.geometry.BezierLine;
@@ -188,11 +191,19 @@ public class autofireTest {
                     moveToFiringPosition(color, pose);
                     launchBall(getGoalPowerSetting(color););
                 }
+                else {
+                    // If we can't launch, vibrate the controller.
+                    gamepad1.rumble(200);
+                }
             } else {
                 if (canLaunch(color, pose)) {
                     telemetry.addData("Can't launch");
                     moveToFiringPosition(color, pose);
                     launchBall(getGoalPowerSetting(color););
+                }
+                else {
+                    // If we can't launch, vibrate the controller.
+                    gamepad1.rumble(200);
                 }
             }
         } else { // Bottom half
@@ -203,11 +214,19 @@ public class autofireTest {
                     moveToFiringPosition(color, pose);
                     launchBall(getGoalPowerSetting(color););
                 }
+                else {
+                    // If we can't launch, vibrate the controller.
+                    gamepad1.rumble(200);
+                }
             } else {
                 if (canLaunch(color, pose)) {
                     telemetry.addData("Can't launch");
                     moveToFiringPosition(color, pose);
                     launchBall(getGoalPowerSetting(color););
+                }
+                else {
+                    // If we can't launch, vibrate the controller.
+                    gamepad1.rumble(200);
                 }
             }
         }
