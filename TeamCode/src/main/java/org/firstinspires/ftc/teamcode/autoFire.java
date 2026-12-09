@@ -6,7 +6,7 @@ import static org.firstinspires.ftc.robotcore.external.BlocksOpModeCompanion.tel
 import com.pedropathing.follower.Follower;
 import com.pedropathing.geometry.Pose;
 import com.pedropathing.geometry.BezierLine;
-public class autofireTest {
+public class autoFire {
 
     /*
     So just
@@ -53,7 +53,7 @@ public class autofireTest {
     private final double launchDistanceTolerance = 2.0; // inches either side of ideal **NOT TESTED**
     private final double maxLaunchAngle = 124.7; // degrees; robot->goal direction must be within [-124.7, 124.7]
 
-    public autofireTest(Follower follower) {
+    public autoFire(Follower follower) {
         this.follower = follower;
     }
 
