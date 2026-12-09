@@ -41,9 +41,9 @@ public class autofireTest {
             87.44
     };
 
-    private final double bluePowerArchived = 3500; // This was marked with @disabled no clue if we're using it. Will use other
-    private final double bluePower = 3300; //blueAutoWith14607
-    private final double redPower = 3280;
+    private final int bluePowerArchived = 3500; // This was marked with @disabled no clue if we're using it. Will use other
+    private final int bluePower = 3300; //blueAutoWith14607
+    private final int redPower = 3280;
 
     // Launch spot limits (see notes in launchBall)
     private final double idealLaunchDistance = 37.86; // inches from goal
@@ -156,13 +156,25 @@ public class autofireTest {
                         .build()
         );
     }
-    private void launchBall(Color color, Pose pose) {
+    private void launchBall(Color color) {
+        spinner = hardwareMap.get(DcMotorEx.class, "spinner");
+        spinner.setDirection(DcMotor.Direction.REVERSE);
+        spinner.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
+        spinner.setPIDFCoefficients(DcMotor.RunMode.RUN_USING_ENCODER,
+                new PIDFCoefficients(18, 0, 0, 14));
+
         // Now if we were cool people we'd be dynamically calculating power as I ranted about in moveToFiringPosition()
         // But we're not
         // So it's all statically set
         // ......
 
-        double[] goalCoords = getGoalCoords(color, pose);
+        int power = getGoalPowerSetting(color); // Get power
+        spinner.setVelocity(power / 60.0 * 28); // Just grabbed this straight from auto
+
+        // Stop
+        spinner.setVelocity(0);
+
+
     }
     void fireSequence(Color color) {
         follower.update();
