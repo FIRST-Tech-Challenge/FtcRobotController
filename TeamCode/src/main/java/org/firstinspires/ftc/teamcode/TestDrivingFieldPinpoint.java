@@ -100,6 +100,10 @@ public class TestDrivingFieldPinpoint extends OpMode {
         rightBack.setPower(rightBackPower);
         rightFront.setPower(rightFrontPower);
 
+        telemetry.addData("Left stick x", newForward );
+        telemetry.addData("Left stick y", newStrafe);
+        telemetry.addData("Right stick x", rotate);
+
 
         if (gamepad1.aWasPressed()) {
             pinpoint.setPosition(new Pose2D(DistanceUnit.MM,0,0, AngleUnit.DEGREES, 0));
@@ -125,10 +129,11 @@ public class TestDrivingFieldPinpoint extends OpMode {
         }
 
         if (gamepad2.right_trigger_pressed) {
-            launcher.setPower(0.65);
+            launcher.setPower(0.6);
         } else {
             launcher.setPower(0);
         }
+
         pinpoint.update();
         telemetry.addData("Robot Position", pinpoint.getPosition());
         telemetry.update();

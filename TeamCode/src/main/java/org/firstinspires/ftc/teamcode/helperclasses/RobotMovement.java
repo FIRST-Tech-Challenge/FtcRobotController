@@ -1,7 +1,6 @@
-package org.firstinspires.ftc.teamcode;
+package org.firstinspires.ftc.teamcode.helperclasses;
 
 import com.qualcomm.robotcore.hardware.DcMotor;
-import com.qualcomm.robotcore.hardware.DcMotorSimple;
 
 public class RobotMovement {
 
@@ -28,6 +27,15 @@ public class RobotMovement {
         this.backRight.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
         this.frontRight.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
 
+    }
+
+    public void moveStraightEncoder(double power, double targetVal, double currentVal){
+        if(currentVal < targetVal){
+            moveStraightForward(power);
+        }
+        else{
+            stopMovement();
+        }
     }
 
 

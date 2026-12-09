@@ -23,7 +23,7 @@ public class TestIntake extends OpMode {
         leftBack.setDirection(DcMotorSimple.Direction.REVERSE);
         leftFront.setDirection((DcMotorSimple.Direction.REVERSE));
 
-        intake.setPower(0.75);
+        intake.setPower(1);
         topLoad.setPower(1);
 
         leftBack.setPower(0.5);
