@@ -14,17 +14,32 @@ public class autofireTest {
     - Fire
     */
 
-    public enum Color {RED, BLUE}
+    public enum Color {
+        RED,
+        BLUE
+    }
 
     // Pedro path has 0,0 as the bottom left, 144,144 at top right
     private final Follower follower;
 
     // Config vars:
     // **COORDINATES NOT CHECKED**
-    private final double[] lowerBlueCoords = {84.75, 56.56};
-    private final double[] upperBlueCoords = {84.75, 87.44};
-    private final double[] lowerRedCoords = {59.25, 56.56};
-    private final double[] upperRedCoords = {59.25, 87.44};
+    private final double[] lowerBlueCoords = {
+            84.75,
+            56.56
+    };
+    private final double[] upperBlueCoords = {
+            84.75,
+            87.44
+    };
+    private final double[] lowerRedCoords = {
+            59.25,
+            56.56
+    };
+    private final double[] upperRedCoords = {
+            59.25,
+            87.44
+    };
 
     private final double blueAuto = 3500; // This was marked with @disabled no clue if we're using it. Will use other
     private final double blueAutoWith14607 = 3300;
@@ -58,7 +73,7 @@ public class autofireTest {
         double robotY = currentCoordinate[1];
 
         // Use Pythagorean theorem to find distance
-        double distance = Math.sqrt(Math.pow(robotX-goalX, 2) + Math.pow(robotY-goalY, 2));
+        double distance = Math.sqrt(Math.pow(robotX - goalX, 2) + Math.pow(robotY - goalY, 2));
 
         // Add code that does distance to power calc here:
 
@@ -126,23 +141,23 @@ public class autofireTest {
                     telemetry.addData("Can't launch");
                     // Add code to correct here
                 }
-                }
-            } else {
-            while (!canLaunch(color, pose)) {
-                    telemetry.addData("Can't launch");
-                }
             }
-        } else { // Bottom half
-            if (color == Color.RED) {
-                aimAtCoord(lowerRedCoords, currentPose);
-                while (!canLaunch(color, pose)) {
-                    telemetry.addData("Can't launch");
-                }
-            } else {
-                while (!canLaunch(color, pose)) {
-                   telemetry.addData("Can't launch");
-               }
+        } else {
+            while (!canLaunch(color, pose)) {
+                telemetry.addData("Can't launch");
+            }
+        }
+    } else { // Bottom half
+        if (color == Color.RED) {
+            aimAtCoord(lowerRedCoords, currentPose);
+            while (!canLaunch(color, pose)) {
+                telemetry.addData("Can't launch");
+            }
+        } else {
+            while (!canLaunch(color, pose)) {
+                telemetry.addData("Can't launch");
             }
         }
     }
+}
 }
