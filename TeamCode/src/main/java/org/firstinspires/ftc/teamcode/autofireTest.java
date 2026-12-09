@@ -183,13 +183,13 @@ public class autofireTest {
         if (y >= 72) { // Top half (y = 0 is the bottom)
             if (color == Color.RED) {
                 aimAtCoord(upperRedCoords, currentPose);
-                while (!canLaunch(color, pose)) {
+                if (canLaunch(color, pose)) {
                     telemetry.addData("Can't launch");
                     moveToFiringPosition(color, pose);
                     launchBall(getGoalPowerSetting(color););
                 }
             } else {
-                while (!canLaunch(color, pose)) {
+                if (canLaunch(color, pose)) {
                     telemetry.addData("Can't launch");
                     moveToFiringPosition(color, pose);
                     launchBall(getGoalPowerSetting(color););
@@ -198,13 +198,13 @@ public class autofireTest {
         } else { // Bottom half
             if (color == Color.RED) {
                 aimAtCoord(lowerRedCoords, currentPose);
-                while (!canLaunch(color, pose)) {
+                if (canLaunch(color, pose)) {
                     telemetry.addData("Can't launch");
                     moveToFiringPosition(color, pose);
                     launchBall(getGoalPowerSetting(color););
                 }
             } else {
-                while (!canLaunch(color, pose)) {
+                if (canLaunch(color, pose)) {
                     telemetry.addData("Can't launch");
                     moveToFiringPosition(color, pose);
                     launchBall(getGoalPowerSetting(color););
