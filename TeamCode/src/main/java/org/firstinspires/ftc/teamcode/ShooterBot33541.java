@@ -5,6 +5,8 @@ import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.DcMotorSimple;
+import com.qualcomm.robotcore.hardware.Servo;
+import com.qualcomm.robotcore.util.ElapsedTime;
 import com.qualcomm.robotcore.util.Range;
 
 import org.firstinspires.ftc.robotcore.external.navigation.CurrentUnit;
@@ -19,7 +21,11 @@ import org.firstinspires.ftc.robotcore.external.navigation.CurrentUnit;
  * Shooter: velocity control (RUN_USING_ENCODER) at a target RPM, and it coasts when off
  * instead of braking, so the flywheel isn't jerked to a stop.
  *
+ * Servo: a positional servo named "servo". The left stick moves it; let go and it holds
+ * (brakes at) its current position, because the last commanded position is kept.
+ *
  * Controls (gamepad1):
+ *   Left stick Y     - move servo (push up = toward max); release to hold position
  *   Right trigger    - intake + supply IN  (power scales with how far you pull it)
  *   Left trigger     - intake + supply OUT (reverse, to clear a jam)
  *   A                - toggle intake + supply on/off at the set speed
@@ -36,6 +42,16 @@ public class ShooterBot33541 extends LinearOpMode {
     private static final String SHOOTER_NAME = "shooter";
     private static final String INTAKE_NAME = "intake";
     private static final String SUPPLY_NAME = "supply";
+    private static final String SERVO_NAME = "servo";
+
+    /** Servo travel limits (0.0-1.0). Narrow these if the mechanism hits a hard stop. */
+    private static final double SERVO_MIN = 0.0;
+    private static final double SERVO_MAX = 1.0;
+    /** Where the servo goes when START is pressed. */
+    private static final double SERVO_START = 0.5;
+    /** How far the servo moves per second at full stick. */
+    private static final double SERVO_SPEED_PER_SEC = 0.6;
+    private static final double STICK_DEADZONE = 0.05;
 
     /**
      * Encoder ticks per OUTPUT shaft revolution of the shooter motor. The 5203 encoder gives
@@ -55,6 +71,7 @@ public class ShooterBot33541 extends LinearOpMode {
         DcMotorEx shooter = hardwareMap.get(DcMotorEx.class, SHOOTER_NAME);
         DcMotorEx intake = hardwareMap.get(DcMotorEx.class, INTAKE_NAME);
         DcMotorEx supply = hardwareMap.get(DcMotorEx.class, SUPPLY_NAME);
+        Servo servo = hardwareMap.get(Servo.class, SERVO_NAME);
 
         shooter.setDirection(DcMotorSimple.Direction.FORWARD);
         shooter.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.FLOAT);
@@ -79,13 +96,31 @@ public class ShooterBot33541 extends LinearOpMode {
         boolean lastA = false, lastB = false, lastX = false;
         boolean lastUp = false, lastDown = false, lastLeft = false, lastRight = false;
 
-        telemetry.addData("Motors", "\"%s\", \"%s\", \"%s\" found - press START",
-                SHOOTER_NAME, INTAKE_NAME, SUPPLY_NAME);
+        telemetry.addData("Hardware", "\"%s\", \"%s\", \"%s\", \"%s\" found - press START",
+                SHOOTER_NAME, INTAKE_NAME, SUPPLY_NAME, SERVO_NAME);
         telemetry.update();
 
         waitForStart();
 
+        // Don't move the servo during INIT; send it to its start position once START is pressed.
+        double servoPos = SERVO_START;
+        servo.setPosition(servoPos);
+        ElapsedTime loopTimer = new ElapsedTime();
+
         while (opModeIsActive()) {
+            double dt = loopTimer.seconds();
+            loopTimer.reset();
+
+            // ---------------- Servo ----------------
+            // Stick changes the target; with the stick released the target stays put, so the
+            // servo keeps holding (braking at) that position under load.
+            double servoStick = -gamepad1.left_stick_y; // stick Y is negative when pushed up
+            if (Math.abs(servoStick) > STICK_DEADZONE) {
+                servoPos = Range.clip(servoPos + servoStick * SERVO_SPEED_PER_SEC * dt,
+                        SERVO_MIN, SERVO_MAX);
+            }
+            servo.setPosition(servoPos);
+
             // ---------------- Edge-triggered buttons ----------------
             if (gamepad1.a && !lastA) feedRunning = !feedRunning;
             lastA = gamepad1.a;
@@ -153,7 +188,10 @@ public class ShooterBot33541 extends LinearOpMode {
             // ---------------- Telemetry ----------------
             telemetry.addData("Controls", "B=shooter  Dpad L/R=RPM  RT=in  LT=out  A=feed on/off");
             telemetry.addData("", "Dpad U/D=feed speed  LB=intake only  RB=supply only  X=flip supply");
+            telemetry.addData("", "L-stick Y=servo (release to hold)");
             telemetry.addLine();
+            telemetry.addData("Servo", "%.3f %s", servoPos,
+                    Math.abs(servoStick) > STICK_DEADZONE ? "(moving)" : "(holding)");
             telemetry.addData("Shooter", "%s | target %.0f RPM | actual %.0f RPM%s",
                     shooterOn ? "ON" : "OFF", shooterTargetRpm, shooterRpm,
                     shooterReady ? " | READY" : "");
