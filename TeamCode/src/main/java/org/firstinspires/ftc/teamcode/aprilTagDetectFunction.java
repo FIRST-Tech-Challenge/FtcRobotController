@@ -227,7 +227,12 @@ public class aprilTagDetectFunction extends LinearOpMode {
 
 
     /**
-     * Add telemetry about AprilTag detections.
+     * Detects AprilTags using the AprilTag vision processor, updates the detection status,
+     * and streams detailed position and orientation telemetry to the Driver Station.
+     * <p>
+     * This method retrieves all active detections from the camera, updates the {@code aprilTagDetected}
+     * flag, and formats telemetry output including detection counts, 3D translation (XYZ in inches),
+     * orientation (Pitch, Roll, Yaw), and Range/Bearing/Elevation (RBE) metrics.
      */
     private void detectAprilTags() {
 
