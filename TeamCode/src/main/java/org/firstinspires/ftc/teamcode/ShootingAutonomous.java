@@ -1,20 +1,18 @@
 package org.firstinspires.ftc.teamcode;
 
-import com.qualcomm.hardware.limelightvision.LLResult;
-import com.qualcomm.hardware.limelightvision.LLResultTypes;
 import com.qualcomm.robotcore.eventloop.opmode.Autonomous;
 import com.qualcomm.robotcore.util.ElapsedTime;
-
-import java.util.List;
 
 /*
  * Shooting autonomous for the BioBuzz StarterBot. Hardware setup and drive math come from
  * BioBuzzRobotBase, so there is nothing to redeclare here.
  *
- * Routine: turn in place to face the AprilTag seen by the Limelight, run the same shoot
+ * Routine: turn in place to face the AprilTag seen by the Limelight, measure the distance to
+ * it and pick the launcher speed from the shot map in BioBuzzRobotBase, run the same shoot
  * sequence as the teleop (spin up the launcher, feed, tilt the transfer and fire), reset the
  * windmill and transfer, then drive: forward 0.2 s, strafe 0.3 s, forward 5 s, strafe 0.5 s.
- * If there is no Limelight, or no tag is centered in time, it shoots from where it is.
+ * If there is no Limelight, or no tag is centered in time, it shoots from where it is, at
+ * LAUNCHER_TARGET_VELOCITY when it has no distance to the tag.
  */
 @Autonomous(name = "ShootingAutonomous", group = "StarterBot", preselectTeleOp = "Mec BioBuzz StarterBot Teleop")
 //@Disabled
@@ -43,9 +41,9 @@ public class ShootingAutonomous extends BioBuzzRobotBase {
     private final ElapsedTime stateTimer = new ElapsedTime();
     private AutoState state = AutoState.TURNING;
 
-    private boolean tagVisible = false;
-    private int tagId = -1;
-    private double tagTx = 0;
+    // Launcher speed for this shot, picked from the tag distance in beginShot().
+    private int shotTarget = LAUNCHER_TARGET_VELOCITY;
+    private int shotMin = LAUNCHER_MIN_VELOCITY;
 
     @Override
     public void init() {
@@ -93,7 +91,7 @@ public class ShootingAutonomous extends BioBuzzRobotBase {
                 break;
 
             case SPINNING_UP:
-                if (Math.abs(launcher.getVelocity()) >= LAUNCHER_MIN_VELOCITY) {
+                if (Math.abs(launcher.getVelocity()) >= shotMin) {
                     changeState(AutoState.FEEDING);
                 }
                 break;
@@ -162,29 +160,10 @@ public class ShootingAutonomous extends BioBuzzRobotBase {
 
         telemetry.addData("State", state);
         telemetry.addData("Time", "%.1f s", runtime.seconds());
-        if (limelight != null) {
-            telemetry.addData("Tag", tagVisible ? String.format("id=%d tx=%.1f", tagId, tagTx) : "none");
-        }
+        addTagTelemetry();
         telemetry.addData("Motors", "LF=%.2f RF=%.2f LB=%.2f RB=%.2f", leftFrontPower, rightFrontPower, leftBackPower, rightBackPower);
         if (launcher != null) {
-            telemetry.addData("Launcher", "%.0f / %d", Math.abs(launcher.getVelocity()), LAUNCHER_TARGET_VELOCITY);
-        }
-    }
-
-    // Reads the first AprilTag the Limelight sees, if any.
-    private void readTag() {
-        tagVisible = false;
-        if (limelight == null) return;
-
-        LLResult result = limelight.getLatestResult();
-        if (result != null && result.isValid()) {
-            List<LLResultTypes.FiducialResult> tags = result.getFiducialResults();
-            if (!tags.isEmpty()) {
-                LLResultTypes.FiducialResult tag = tags.get(0);
-                tagVisible = true;
-                tagId = tag.getFiducialId();
-                tagTx = tag.getTargetXDegrees(); // negative = tag is left, positive = right
-            }
+            telemetry.addData("Launcher", "%.0f / %d", Math.abs(launcher.getVelocity()), shotTarget);
         }
     }
 
@@ -200,7 +179,10 @@ public class ShootingAutonomous extends BioBuzzRobotBase {
             changeState(AutoState.FORWARD_1);
             return;
         }
-        launcher.setVelocity(LAUNCHER_TARGET_VELOCITY);
+        // Lowest speed that still scores from here (see the shot map), or the default with no tag.
+        shotTarget = distanceShotVelocity(LAUNCHER_TARGET_VELOCITY);
+        shotMin = shotTarget - LAUNCHER_READY_MARGIN;
+        launcher.setVelocity(shotTarget);
         changeState(AutoState.SPINNING_UP);
     }
 

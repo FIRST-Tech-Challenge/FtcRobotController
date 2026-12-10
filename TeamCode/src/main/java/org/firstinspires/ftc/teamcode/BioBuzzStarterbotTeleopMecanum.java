@@ -86,6 +86,7 @@ public class BioBuzzStarterbotTeleopMecanum extends BioBuzzRobotBase {
 
     @Override
     public void start() {
+        if (limelight != null) limelight.start();
         moveServo(blocker, BLOCKER_DOWN_POSITION);
         moveServo(collector, COLLECTOR_DOWN_POSITION);
     }
@@ -108,6 +109,8 @@ public class BioBuzzStarterbotTeleopMecanum extends BioBuzzRobotBase {
 
     @Override
     public void loop() {
+        readTag();
+
         fwd = slew(deadzone(-gamepad1.left_stick_y), fwd);
         str = slew(deadzone(gamepad1.left_stick_x), str);
         rot = slew(deadzone(gamepad1.right_stick_x), rot);
@@ -139,9 +142,11 @@ public class BioBuzzStarterbotTeleopMecanum extends BioBuzzRobotBase {
                         shotTarget = LAUNCHER_TARGET_VELOCITY;
                         shotMin = LAUNCHER_MIN_VELOCITY;
                     } else {
+                        // Cross picks its speed from the distance to the AprilTag (the lowest
+                        // speed that still scores from there), or its fixed speed with no tag.
                         shotTarget = circlePressed ? LAUNCHER_CIRCLE_VELOCITY
                                 : trianglePressed ? LAUNCHER_TRIANGLE_VELOCITY
-                                : LAUNCHER_CROSS_VELOCITY;
+                                : distanceShotVelocity(LAUNCHER_CROSS_VELOCITY);
                         shotMin = shotTarget - LAUNCHER_READY_MARGIN;
                     }
                     shootState = ShootState.SPINNING_UP;
@@ -226,6 +231,7 @@ public class BioBuzzStarterbotTeleopMecanum extends BioBuzzRobotBase {
         telemetry.addData("Stick", "fwd=%.2f strafe=%.2f turn=%.2f", -gamepad1.left_stick_y, gamepad1.left_stick_x, gamepad1.right_stick_x);
         telemetry.addData("Motors", "LF=%.2f RF=%.2f LB=%.2f RB=%.2f", leftFrontPower, rightFrontPower, leftBackPower, rightBackPower);
         telemetry.addData("Buttons", "RB=%b LB=%b Sq=%b Ci=%b Tr=%b Cr=%b DU=%b DD=%b DL=%b DR=%b", gamepad1.right_bumper, gamepad1.left_bumper, gamepad1.square, gamepad1.circle, gamepad1.triangle, gamepad1.cross, gamepad1.dpad_up, gamepad1.dpad_down, gamepad1.dpad_left, gamepad1.dpad_right);
+        addTagTelemetry();
         telemetry.addData("Intake", "power=%.1f | %s", intakePower, intake != null ? "OK" : "NOT CONFIGURED");
         if (launcher != null) {
             double speed = Math.abs(launcher.getVelocity());
@@ -249,5 +255,6 @@ public class BioBuzzStarterbotTeleopMecanum extends BioBuzzRobotBase {
 
     @Override
     public void stop() {
+        if (limelight != null) limelight.stop();
     }
 }

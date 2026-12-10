@@ -3,6 +3,8 @@ package org.firstinspires.ftc.teamcode;
 import static com.qualcomm.robotcore.hardware.DcMotor.ZeroPowerBehavior.BRAKE;
 import static com.qualcomm.robotcore.hardware.DcMotor.ZeroPowerBehavior.FLOAT;
 
+import com.qualcomm.hardware.limelightvision.LLResult;
+import com.qualcomm.hardware.limelightvision.LLResultTypes;
 import com.qualcomm.hardware.limelightvision.Limelight3A;
 import com.qualcomm.robotcore.eventloop.opmode.OpMode;
 import com.qualcomm.robotcore.hardware.DcMotor;
@@ -11,6 +13,13 @@ import com.qualcomm.robotcore.hardware.DcMotorSimple;
 import com.qualcomm.robotcore.hardware.PIDFCoefficients;
 import com.qualcomm.robotcore.hardware.Servo;
 import com.qualcomm.robotcore.hardware.ServoImplEx;
+import com.qualcomm.robotcore.util.ElapsedTime;
+
+import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
+import org.firstinspires.ftc.robotcore.external.navigation.Pose3D;
+import org.firstinspires.ftc.robotcore.external.navigation.Position;
+
+import java.util.List;
 
 /*
  * Shared hardware setup for the BioBuzz StarterBot. Both the teleop and the autonomous
@@ -56,7 +65,7 @@ public abstract class BioBuzzRobotBase extends OpMode {
     // TODO: placeholder values, tune on the robot.
     public static final int LAUNCHER_CIRCLE_VELOCITY = 1325;
     public static final int LAUNCHER_TRIANGLE_VELOCITY = 1225;
-    public static final int LAUNCHER_CROSS_VELOCITY = 1250;
+    public static final int LAUNCHER_CROSS_VELOCITY = 1250; // cross uses the AprilTag distance shot map; this is its fallback with no tag
     // Shoot sequence timing, shared by the teleop and the autonomous.
     public static final double FEED_DURATION = 2.0;
     public static final double FIRE_DURATION = 1.5;
@@ -82,6 +91,54 @@ public abstract class BioBuzzRobotBase extends OpMode {
     public static final double BLOCKER_UP_POSITION = 0.6;     // ~45 deg up; halved the travel so it doesn't go too far back
     public static final double COLLECTOR_UP_POSITION = 1;    // starting position
     public static final double COLLECTOR_DOWN_POSITION = 0.515;  // ~60 deg down on a 180 deg servo
+
+    /*
+     * ---- Distance to the AprilTag (Limelight) ----
+     * Distance is worked out from the tag's vertical angle (ty), the standard Limelight method:
+     *     distance = (TAG_HEIGHT - CAMERA_HEIGHT) / tan(CAMERA_MOUNT_ANGLE + ty)
+     * so the three numbers below must be measured on the real robot (inches and degrees).
+     * If that formula can't give an answer (for example the camera angle is wrong and the tag
+     * appears below the horizon), it falls back to the tag's 3D pose from the Limelight, which
+     * needs the tag size set to 3.25 in (82.55 mm) in the Limelight AprilTag pipeline.
+     * Telemetry shows both numbers so you can check them against a tape measure.
+     */
+    public static final double CAMERA_HEIGHT_IN = 10.0;        // TODO measure: lens center above the tiles
+    public static final double CAMERA_MOUNT_ANGLE_DEG = 25.0;  // TODO measure: degrees the camera tilts up from level
+    public static final double TAG_HEIGHT_IN = 30.6;           // TODO check: tag center above the tiles (HIVE bottom is 30.6 in)
+    // How far the shooter's exit is in front of the camera (+) or behind it (-), so the
+    // distance is measured from the shooter, not the camera.
+    public static final double SHOOTER_OFFSET_FROM_CAMERA_IN = 0.0; // TODO measure
+    // Smoothing for the distance reading (0-1). Lower = steadier but slower to react.
+    public static final double DISTANCE_SMOOTHING = 0.3;
+    // Keep the last distance this long after the tag drops out of view (a blink, a bump).
+    public static final double TAG_LOST_HOLD_SECONDS = 0.5;
+
+    /*
+     * ---- Distance -> launcher velocity (the "shot map") ----
+     * Each pair is (distance from the shooter in inches, launcher velocity in ticks/s).
+     * For the best mix of accuracy and battery use, every velocity should be the LOWEST speed
+     * that still scores reliably from that distance, plus a little margin:
+     *   1. Put the robot at one distance (tape measure, or read "Tag distance" on telemetry).
+     *   2. Lower the speed until shots start falling short, then raise it until 5 of 5 go in.
+     *   3. Add about 25 ticks/s of margin and write that number here.
+     * Between two points the speed is blended in a straight line. Closer than the first point
+     * uses the first speed; farther than the last point keeps going up on the same slope,
+     * capped at LAUNCHER_MAX_SHOT_VELOCITY.
+     * TODO: these are starting guesses built around today's 1125-1325 button speeds. Tune them on the field.
+     */
+    public static final double[] SHOT_DISTANCES_IN = {  24,   36,   48,   60,   72,   96,  120 };
+    public static final int[]    SHOT_VELOCITIES   = { 1050, 1100, 1150, 1200, 1250, 1350, 1450 };
+    public static final int LAUNCHER_MIN_SHOT_VELOCITY = 950;   // never ask for less than this
+    public static final int LAUNCHER_MAX_SHOT_VELOCITY = 1700;  // never ask for more than this (motor max is about 2800)
+
+    // Latest AprilTag reading, filled in by readTag(). tagDistanceIn is NaN when no tag is known.
+    protected boolean tagVisible = false;
+    protected int tagId = -1;
+    protected double tagTx = 0;
+    protected double tagDistanceIn = Double.NaN;      // smoothed, from the shooter
+    protected double tagDistanceTrigIn = Double.NaN;  // raw, from ty (for telemetry/tuning)
+    protected double tagDistancePoseIn = Double.NaN;  // raw, from the 3D pose (for telemetry/tuning)
+    private final ElapsedTime tagLostTimer = new ElapsedTime();
 
     // The power last sent to each drive motor, kept here so OpModes can show it in telemetry.
     protected double leftFrontPower;
@@ -196,5 +253,109 @@ public abstract class BioBuzzRobotBase extends OpMode {
         rightFrontDrive.setPower(rightFrontPower);
         leftBackDrive.setPower(leftBackPower);
         rightBackDrive.setPower(rightBackPower);
+    }
+
+    /**
+     * Read the first AprilTag the Limelight sees and update tagVisible, tagId, tagTx and the
+     * distance from the shooter to the tag. Call once per loop.
+     */
+    protected void readTag() {
+        tagVisible = false;
+        if (limelight == null) return;
+
+        LLResult result = limelight.getLatestResult();
+        if (result != null && result.isValid()) {
+            List<LLResultTypes.FiducialResult> tags = result.getFiducialResults();
+            if (tags != null && !tags.isEmpty()) {
+                LLResultTypes.FiducialResult tag = tags.get(0);
+                tagVisible = true;
+                tagId = tag.getFiducialId();
+                tagTx = tag.getTargetXDegrees(); // negative = tag is left, positive = right
+                updateDistance(tag);
+            }
+        }
+
+        // Forget the distance if the tag has been out of view for a while.
+        if (!tagVisible && tagLostTimer.seconds() > TAG_LOST_HOLD_SECONDS) {
+            tagDistanceIn = Double.NaN;
+        }
+    }
+
+    private void updateDistance(LLResultTypes.FiducialResult tag) {
+        double heightDiff = TAG_HEIGHT_IN - CAMERA_HEIGHT_IN;
+
+        // 1) Trig from the vertical angle.
+        tagDistanceTrigIn = Double.NaN;
+        double angleRad = Math.toRadians(CAMERA_MOUNT_ANGLE_DEG + tag.getTargetYDegrees());
+        if (angleRad > Math.toRadians(1) && angleRad < Math.toRadians(89)) {
+            tagDistanceTrigIn = heightDiff / Math.tan(angleRad);
+        }
+
+        // 2) 3D pose: straight-line distance to the tag, then remove the height difference.
+        tagDistancePoseIn = Double.NaN;
+        Pose3D pose = tag.getTargetPoseCameraSpace();
+        if (pose != null && pose.getPosition() != null) {
+            Position p = pose.getPosition().toUnit(DistanceUnit.INCH);
+            double straight = Math.sqrt(p.x * p.x + p.y * p.y + p.z * p.z);
+            if (straight > 1) {
+                double flatSq = straight * straight - heightDiff * heightDiff;
+                tagDistancePoseIn = flatSq > 0 ? Math.sqrt(flatSq) : straight;
+            }
+        }
+
+        double cameraDistance = !Double.isNaN(tagDistanceTrigIn) && tagDistanceTrigIn > 0
+                ? tagDistanceTrigIn : tagDistancePoseIn;
+        if (Double.isNaN(cameraDistance) || cameraDistance <= 0) return;
+
+        double shooterDistance = Math.max(0, cameraDistance - SHOOTER_OFFSET_FROM_CAMERA_IN);
+        tagDistanceIn = Double.isNaN(tagDistanceIn)
+                ? shooterDistance
+                : tagDistanceIn + DISTANCE_SMOOTHING * (shooterDistance - tagDistanceIn);
+        tagLostTimer.reset();
+    }
+
+    /**
+     * The launcher velocity (ticks/s) for a shot from this many inches away, read from the
+     * shot map above and clamped to LAUNCHER_MIN/MAX_SHOT_VELOCITY.
+     */
+    public static int velocityForDistance(double distanceIn) {
+        double[] d = SHOT_DISTANCES_IN;
+        int[] v = SHOT_VELOCITIES;
+        double velocity;
+        if (distanceIn <= d[0]) {
+            velocity = v[0];
+        } else {
+            // Find the two points around this distance (or the last two, past the end).
+            int i = 1;
+            while (i < d.length - 1 && distanceIn > d[i]) i++;
+            double t = (distanceIn - d[i - 1]) / (d[i] - d[i - 1]);
+            velocity = v[i - 1] + t * (v[i] - v[i - 1]);
+        }
+        return (int) Math.round(Math.max(LAUNCHER_MIN_SHOT_VELOCITY, Math.min(LAUNCHER_MAX_SHOT_VELOCITY, velocity)));
+    }
+
+    /** True when there is a recent distance to the tag. */
+    protected boolean hasTagDistance() {
+        return !Double.isNaN(tagDistanceIn);
+    }
+
+    /** Launcher velocity for the current tag distance, or the fallback if no tag is known. */
+    protected int distanceShotVelocity(int fallback) {
+        return hasTagDistance() ? velocityForDistance(tagDistanceIn) : fallback;
+    }
+
+    /** One telemetry line with the distance and the speed it would pick. */
+    protected void addTagTelemetry() {
+        if (limelight == null) {
+            telemetry.addData("Tag", "NO LIMELIGHT");
+            return;
+        }
+        telemetry.addData("Tag", tagVisible ? String.format("id=%d tx=%.1f", tagId, tagTx) : "none");
+        if (hasTagDistance()) {
+            telemetry.addData("Tag distance", "%.1f in -> %d ticks/s (trig %.1f, pose %.1f)",
+                    tagDistanceIn, velocityForDistance(tagDistanceIn), tagDistanceTrigIn, tagDistancePoseIn);
+        } else {
+            telemetry.addData("Tag distance", "unknown");
+        }
     }
 }
