@@ -48,7 +48,7 @@ public class ShooterBot33541 extends LinearOpMode {
     private static final double SERVO_MIN = 0.0;
     private static final double SERVO_MAX = 1.0;
     /** Where the servo goes when START is pressed. */
-    private static final double SERVO_START = 0.5;
+    private static final double SERVO_START = 1.0;
     /** How far the servo moves per second at full stick. */
     private static final double SERVO_SPEED_PER_SEC = 0.6;
     private static final double STICK_DEADZONE = 0.05;
@@ -73,20 +73,23 @@ public class ShooterBot33541 extends LinearOpMode {
         DcMotorEx supply = hardwareMap.get(DcMotorEx.class, SUPPLY_NAME);
         Servo servo = hardwareMap.get(Servo.class, SERVO_NAME);
 
-        shooter.setDirection(DcMotorSimple.Direction.FORWARD);
+        shooter.setDirection(DcMotorSimple.Direction.REVERSE);
         shooter.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.FLOAT);
         shooter.setMode(DcMotor.RunMode.STOP_AND_RESET_ENCODER);
         shooter.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
 
         // Same command, opposite rotation.
-        boolean supplyReversed = true;
-        intake.setDirection(DcMotorSimple.Direction.FORWARD);
-        supply.setDirection(DcMotorSimple.Direction.REVERSE);
+        boolean supplyOpposite = true;
+        intake.setDirection(DcMotorSimple.Direction.REVERSE);
+        supply.setDirection(DcMotorSimple.Direction.FORWARD);
         for (DcMotorEx m : new DcMotorEx[]{intake, supply}) {
             m.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
             m.setMode(DcMotor.RunMode.STOP_AND_RESET_ENCODER);
             m.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
         }
+
+        // Reversed: position p is sent to the servo as 1 - p. This doesn't move it during INIT.
+        servo.setDirection(Servo.Direction.REVERSE);
 
         double feedSpeed = 0.8;
         boolean feedRunning = false;
@@ -129,9 +132,9 @@ public class ShooterBot33541 extends LinearOpMode {
             lastB = gamepad1.b;
 
             if (gamepad1.x && !lastX) {
-                supplyReversed = !supplyReversed;
-                supply.setDirection(supplyReversed ? DcMotorSimple.Direction.REVERSE
-                                                   : DcMotorSimple.Direction.FORWARD);
+                supplyOpposite = !supplyOpposite;
+                supply.setDirection(supplyOpposite ? DcMotorSimple.Direction.FORWARD
+                                                   : DcMotorSimple.Direction.REVERSE);
             }
             lastX = gamepad1.x;
 
@@ -198,8 +201,8 @@ public class ShooterBot33541 extends LinearOpMode {
             telemetry.addData("Shooter current", "%.2f A", shooter.getCurrent(CurrentUnit.AMPS));
             telemetry.addLine();
             telemetry.addData("Feed", "%s | set speed %.0f%%", feedMode, feedSpeed * 100);
-            telemetry.addData("Supply dir", supplyReversed ? "REVERSE (opposite of intake)"
-                                                           : "FORWARD (same as intake)");
+            telemetry.addData("Supply dir", supplyOpposite ? "opposite of intake"
+                                                           : "same as intake");
             addMotorTelemetry("Intake", intake, intakePower);
             addMotorTelemetry("Supply", supply, supplyPower);
             telemetry.update();
