@@ -7,11 +7,14 @@ import com.qualcomm.robotcore.hardware.HardwareMap;
 import com.qualcomm.robotcore.hardware.VoltageSensor;
 
 public class Transfer {
-    // Voltage-model gains validated by TransferAutoTuning and single-ball tests.
+    // Voltage-model gains from "Shooter | Full Automatic Retune" run 1796424462570
+    // (transfer encoder installed, noodle drag included; P chosen with raw getVelocity like below).
+    // Retune 1796688492924 (hooded two-wheel shooter build).
+    // Previous: KS 1.5853657, KV 0.004442372 (1796677378058); KS 2.3575397, KV 0.004143547 (noodles).
     // These are not REV Hub PIDFCoefficients. KV must be positive before use.
-    public static double KS = 1.1294224, KV = 0.004082160;
-    public static double KP = 0.001;
-    public static double SHOOTING_VELOCITY = 1440;
+    public static double KS = 1.1201670, KV = 0.004318962;
+    public static double KP = 0.008;
+    public static double SHOOTING_VELOCITY = SynchronizedFeed.TRANSFER_TARGET;
 
     // Copy the confirmed settings from the tuner. With both motors configured
     // FORWARD as below, the POWER_SIGN values must match the tuning OpMode.

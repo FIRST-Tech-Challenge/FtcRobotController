@@ -44,7 +44,8 @@ def run_tests(source_names, test_file, test_class):
         classpath = os.pathsep.join(jars)
         classes = directory / 'classes'
         sources = ROOT / 'TeamCode/src/main/java/org/firstinspires/ftc/teamcode/methods'
-        subprocess.run([java_tool('javac'), '-cp', classpath, '-d', str(classes),
+        subprocess.run([java_tool('javac'), '-cp', classpath, '-sourcepath',
+                        str(ROOT / 'TeamCode/src/main/java'), '-d', str(classes),
                         *[str(sources / f'{name}.java') for name in
                           source_names],
                         str(test_file)], check=True)

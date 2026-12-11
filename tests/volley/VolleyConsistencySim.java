@@ -37,7 +37,7 @@ public final class VolleyConsistencySim {
 
     // ----- simulated physics -----
     static double battery = 12.6, fPower, tPower, iPower, f;   // f = true flywheel ticks/s
-    static double dipRemaining;
+    static double dipRemaining, flywheelPosition;
     static final List<Double> balls = new ArrayList<>();
     static final List<Double> contactSpeeds = new ArrayList<>();
     static final List<Double> ledPositions = new ArrayList<>();
@@ -59,6 +59,7 @@ public final class VolleyConsistencySim {
         double volts = fPower * battery;
         f += (volts - Launcher.KS - Launcher.KV * f) / (Launcher.KV * 1.3) * dt;
         f = Math.max(0, f);
+        flywheelPosition -= f * dt;
     }
 
     static DcMotorEx motor(String name, java.util.function.DoubleSupplier velocity, java.util.function.DoubleConsumer power) {
@@ -72,7 +73,7 @@ public final class VolleyConsistencySim {
                         case "setPower": power.accept((double) a[0]); return null;
                         case "getPower": return 0.0;
                         case "getVelocity": return velocity.getAsDouble();
-                        case "getCurrentPosition": return 0;
+                        case "getCurrentPosition": return name.equals("fWheel") ? (int)Math.round(flywheelPosition) : 0;
                         case "getDeviceName": case "getConnectionInfo": return name;
                         case "getManufacturer": return HardwareDevice.Manufacturer.Other;
                         case "hashCode": return System.identityHashCode(proxy);
@@ -138,9 +139,44 @@ public final class VolleyConsistencySim {
     }
 
     public static void main(String[] args) throws Exception {
-        pacedVsContinuous();
+        faultShutdown();
+        pacedValidation();
         ballId();
         speedSweep();
+    }
+
+    /** Faulted recovery and failed logging must stop the flywheel as well as feeding. */
+    static void faultShutdown() throws Exception {
+        File dir = Files.createTempDirectory("volley-sim-fault").toFile();
+        Sim op = startOp(dir, 0);
+        press(op, "a");
+        Field shootingField = VolleyConsistencyTest.class.getDeclaredField("shooting");
+        shootingField.setAccessible(true);
+        ShootingCoordinator shooting = (ShootingCoordinator) shootingField.get(op);
+        Field feedField = ShootingCoordinator.class.getDeclaredField("feed");
+        feedField.setAccessible(true);
+        ((SynchronizedFeed) feedField.get(shooting)).abort("simulated recovery fault");
+        tick(op);
+        check(phase(op).equals("COMPLETE") && fPower == 0 && tPower == 0 && iPower == 0,
+                "Recovery fault ends run and stops every shooting motor");
+        tick(op);
+        check(fPower == 0, "Faulted flywheel stays off");
+        op.stop();
+        check(Files.readString(outputs(dir)[1].toPath()).contains("simulated recovery fault"),
+                "Partial report preserves recovery fault");
+        check(Files.readAllLines(outputs(dir)[0].toPath()).size() == 1,
+                "Fault does not fabricate ball labels");
+
+        dir = Files.createTempDirectory("volley-sim-storage-fault").toFile();
+        op = startOp(dir, 0);
+        Field samplesField = VolleyConsistencyTest.class.getDeclaredField("samples");
+        samplesField.setAccessible(true);
+        ((java.io.BufferedWriter) samplesField.get(op)).close();
+        tick(op);
+        check(phase(op).equals("COMPLETE") && fPower == 0 && tPower == 0 && iPower == 0,
+                "Storage fault ends run and stops every shooting motor");
+        op.stop();
+        System.out.println("Volley recovery/storage fault shutdown and partial report checks passed");
     }
 
     static int column(List<String> rows, String name) {
@@ -263,7 +299,7 @@ public final class VolleyConsistencySim {
         return new ArrayList<>(contactSpeeds.subList(before, contactSpeeds.size()));
     }
 
-    static void pacedVsContinuous() throws Exception {
+    static void pacedValidation() throws Exception {
         File dir = Files.createTempDirectory("volley-sim").toFile();
         Sim op = startOp(dir, 0);
         int volleys = 0;
@@ -289,28 +325,21 @@ public final class VolleyConsistencySim {
         for (String r : rows.subList(1, rows.size())) if (r.split(",")[8].equals("false")) undetected++;
         check(undetected == 0, "Every simulated ball was detected, missing " + undetected);
         String rep = new String(Files.readAllBytes(report.toPath()));
-        check(rep.contains("CONT-1440, 6/6, 0/6, 6/6, 0/6, 12/24") && rep.contains("PACED-1440, 6/6, 0/6, 6/6, 0/6, 12/24"),
-                "Report summarises both conditions by ball:\n" + rep);
+        check(rep.contains("PACED-" + (int) SynchronizedFeed.TRANSFER_TARGET + ", 12/12, 0/12, 12/12, 0/12, 24/48") && !rep.contains("CONT-"),
+                "Report summarises paced validation by ball:\n" + rep);
         List<String> sampleRows = Files.readAllLines(samples.toPath());
         check(sampleRows.size() > 500, "Per-loop CSV written: " + sampleRows.size());
         check(ledPositions.contains(1.0) && ledPositions.contains(0.277) && ledPositions.contains(0.611),
                 "LED shows feed start and shot colors");
 
-        // Paced volleys (plan positions 2,3,6,7,10,11) should meet a recovered wheel on every ball.
-        int[] pacedIdx = {1, 2, 5, 6, 9, 10};
-        double worstPaced = Double.POSITIVE_INFINITY, worstCont = Double.POSITIVE_INFINITY;
-        for (int i = 0; i < perVolley.size(); i++) {
-            boolean paced = false;
-            for (int p : pacedIdx) paced |= p == i;
-            for (int k = 1; k < perVolley.get(i).size(); k++) {
-                if (paced) worstPaced = Math.min(worstPaced, perVolley.get(i).get(k));
-                else worstCont = Math.min(worstCont, perVolley.get(i).get(k));
-            }
+        int modeColumn = column(rows, "mode");
+        for (String row : rows.subList(1, rows.size()))
+            check(row.split(",")[modeColumn].equals("PACED"), "Every volley uses paced feeding");
+        for (List<Double> speeds : perVolley) {
+            check(speeds.size() == 4, "Every paced volley fires four balls");
+            for (double speed : speeds) check(Math.abs(speed - 1427) <= 25,
+                    "Paced contact occurs at recovered true speed: " + speed);
         }
-        System.out.println(rep.substring(0, rep.indexOf("Per-ball rows")).trim());
-        System.out.printf("Worst true contact speed for balls 2-4: continuous %.0f, paced %.0f (target 1427)%n",
-                worstCont, worstPaced);
-        check(worstPaced > worstCont, "Paced keeps later balls faster than continuous");
         System.out.println("Volley Consistency Test simulation: 12 volleys, labels, undo, LED cues and files passed");
     }
 
@@ -348,7 +377,7 @@ public final class VolleyConsistencySim {
         String rep = new String(Files.readAllBytes(out[1].toPath()));
         check(rep.contains("#3, 0/12, 12, 0") && rep.contains("#1, 12/12, 0, 0") && rep.contains("#4, 12/12, 0, 0"),
                 "Report blames ball #3:\n" + rep);
-        check(rep.contains("CONT-1440, 9/12, 9/12, 9/12, 9/12, 36/48"),
+        check(rep.contains("PACED-" + (int) SynchronizedFeed.TRANSFER_TARGET + ", 9/12, 9/12, 9/12, 9/12, 36/48"),
                 "Report shows no position effect when one ball is bad:\n" + rep);
         System.out.println(rep.substring(rep.indexOf("By ball number"), rep.indexOf("Per-ball rows")).trim());
         System.out.println("BALL ID plan simulation: balanced load order, per-ball attribution and report passed");

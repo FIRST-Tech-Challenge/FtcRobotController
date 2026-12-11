@@ -17,6 +17,7 @@ import org.firstinspires.ftc.teamcode.methods.CalibrationVolleyControl;
 import org.firstinspires.ftc.teamcode.methods.CoordinateTurretControl;
 import org.firstinspires.ftc.teamcode.methods.Intake;
 import org.firstinspires.ftc.teamcode.methods.Launcher;
+import org.firstinspires.ftc.teamcode.methods.ManualTurretPositionHold;
 import org.firstinspires.ftc.teamcode.methods.ShootingCalibrationCsv;
 import org.firstinspires.ftc.teamcode.methods.ShootingCalibrationSession;
 import org.firstinspires.ftc.teamcode.methods.ShootingCoordinator;
@@ -31,6 +32,7 @@ import java.util.Locale;
 @TeleOp(name="Shooting | Field Calibration",group="Diagnostics")
 public final class ShootingFieldCalibration extends OpMode {
     private static final double TURRET_JOG_POWER=.25;
+    private final ManualTurretPositionHold turretHold=new ManualTurretPositionHold();
     private Follower follower;
     private DcMotorEx turret;
     private Launcher launcher;
@@ -83,11 +85,15 @@ public final class ShootingFieldCalibration extends OpMode {
         telemetry.addData("Target (GP1 D-pad LEFT/RIGHT)",target+"; tags "+target.tagIds);
         telemetry.addLine("Start pose (56,8,90deg). Physically align turret ROBOT-FORWARD before START.");
         telemetry.addLine("START captures local turret zero. No automatic startup drive.");
+        telemetry.addLine("Turret actively holds its chassis-relative angle after START and after releasing the aim D-pad.");
+        telemetry.addLine("GP1 LB/RB: turret hold tolerance -/+0.05 deg per tap (starts at 0.30 deg).");
         telemetry.addLine("GP1 A: capture pose / hold. B: capture turret. Y: save / resume driving.");
         telemetry.update();
     }
     @Override public void start() {
         bulk.clear(); turret.setPower(0); zeroTicks=turret.getCurrentPosition();
+        turretHold.reset(0);
+        turretHold.primeToleranceButtons(gamepad1.left_bumper,gamepad1.right_bumper);
         session=new ShootingCalibrationSession(ShootingCalibrationSession.Target.values()[targetIndex]);
         startTime=System.nanoTime()/1e9;
         wheelEnabled=false; driveArmed=false;
@@ -101,6 +107,7 @@ public final class ShootingFieldCalibration extends OpMode {
     @Override public void loop() {
         bulk.clear();
         double now=System.nanoTime()/1e9,elapsed=now-startTime;
+        turretHold.updateToleranceButtons(gamepad1.left_bumper,gamepad1.right_bumper);
         boolean capture=gamepad1.a && !lastCapture;
         boolean captureTurret=gamepad1.b && !lastTurretCapture;
         boolean save=gamepad1.y && !lastSave;
@@ -132,10 +139,11 @@ public final class ShootingFieldCalibration extends OpMode {
         }
         int jog=session.phase()==ShootingCalibrationSession.Phase.DRIVE
                 || gamepad2.dpad_left==gamepad2.dpad_right ? 0 : gamepad2.dpad_left ? 1 : -1;
-        double turretPower=CoordinateTurretControl.motorPower(angle,jog*TURRET_JOG_POWER,-1);
         boolean turretSensorsValid=Double.isFinite(turretSpeed)
                 && turret.getMode()==DcMotor.RunMode.RUN_WITHOUT_ENCODER;
-        turret.setPower(turretSensorsValid ? turretPower : 0);
+        double turretPower=CoordinateTurretControl.motorPower(angle,
+                turretHold.update(angle,turretSpeed,jog*TURRET_JOG_POWER,turretSensorsValid),-1);
+        turret.setPower(turretPower);
         if(jog!=0) {
             session.turretAdjusted();
             status="MANUAL AIM: release D-pad, then GP1 B captures the angle.";
@@ -199,7 +207,7 @@ public final class ShootingFieldCalibration extends OpMode {
             csv.append(row);
             lastSaved=String.format(Locale.US,"#%d: X %.2f Y %.2f heading %.2f turret %.2f speed %d",
                     session.savedRows()+1,session.x(),session.y(),session.headingDeg(),session.turretDeg(),session.targetVelocity());
-            session.savedSuccessfully(); driveArmed=false; turret.setPower(0); fileError="";
+            session.savedSuccessfully(); driveArmed=false; fileError="";
             status="SAVED. Center GP1 sticks before driving to the next point.";
         } catch(IOException ex) { fileError=ex.getMessage(); status="SAVE FAILED: sample retained. Press Y to retry."; }
     }
@@ -215,10 +223,14 @@ public final class ShootingFieldCalibration extends OpMode {
         telemetry.addData("Captured X/Y/heading","%.3f / %.3f / %.3f deg",session.x(),session.y(),session.headingDeg());
         telemetry.addData("Turret live / captured / speed","%.3f / %.3f deg / %.2f deg/s",angle,session.turretDeg(),turretSpeed);
         telemetry.addData("Turret zero ticks / power","%d / %.3f",zeroTicks,turretPower);
+        telemetry.addData("Turret hold target / error","%.3f / %.3f deg",turretHold.targetDeg(),turretHold.targetDeg()-angle);
+        telemetry.addData("Turret hold tolerance (GP1 LB-/RB+)","%.2f deg [0.00-1.50]",turretHold.toleranceDeg());
         telemetry.addData("Selected flywheel target",session.targetVelocity()+" encoder ticks/s");
         telemetry.addData("GP2 speed buttons UP / DOWN","%s / %s",gamepad2.dpad_up,gamepad2.dpad_down);
         telemetry.addData("Flywheel enabled / measured / recent mean","%s / %.1f / %.1f ticks/s",
                 wheelEnabled,launcher.getMeasuredVelocity(),speedWindow.mean());
+        telemetry.addData("Flywheel POSITION200 / fast / control","%.1f / %.1f / %.1f ticks/s",
+                launcher.getMeasuredVelocity(),launcher.getFastVelocity(),launcher.getControlVelocity());
         telemetry.addData("Battery / feed / ramp","%.2f V / %s / %s (%.3f)",battery.get(),shooting.state(),intake.getRampState(),intake.rampthingy());
         telemetry.addData("Paced volley / contacts", "%s / %d",volley.active() ? "RUNNING" : volley.manualFeeding() ? "MANUAL FEED" : "IDLE",volley.shots());
         telemetry.addData("Last volley",volley.outcome());

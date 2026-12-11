@@ -25,7 +25,8 @@ import org.firstinspires.ftc.teamcode.methods.OpModeStorage;
 import org.firstinspires.ftc.teamcode.methods.ShootingCoordinator;
 import org.firstinspires.ftc.teamcode.methods.ShootingWaypoints;
 import org.firstinspires.ftc.teamcode.methods.Transfer;
-import org.firstinspires.ftc.teamcode.methods.TuningTurretControl;
+import org.firstinspires.ftc.teamcode.methods.ManualTurretPositionHold;
+import org.firstinspires.ftc.teamcode.methods.TurretHoldControl;
 import org.firstinspires.ftc.teamcode.methods.ManualTurretJog;
 import org.firstinspires.ftc.teamcode.methods.WaypointShootingControl;
 import org.firstinspires.ftc.teamcode.methods.WaypointTurretCorrections;
@@ -50,8 +51,9 @@ public class MainTeleOp extends OpMode {
     private final WaypointTurretCorrections turretCorrections = new WaypointTurretCorrections();
     private boolean lastManualTurret;
     private final WaypointShootingControl waypoint = new WaypointShootingControl();
-    // Validated stationary sweep turret-1795204240327; retain +/-1 degree correction.
-    private final TuningTurretControl turretControl = new TuningTurretControl(0.140, 1.0, 1.0, 0.150);
+    // Shared validated hold settings, including during manual driving between waypoints.
+    private final ManualTurretPositionHold turretHold = new ManualTurretPositionHold();
+    private String turretStatus = "DISABLED";
     private boolean referenceConfirmed, standaloneStart, lastInitA;
     private boolean lastSelect, lastRamp, lastHold, lastOptions;
     private boolean isRumbling;
@@ -63,7 +65,6 @@ public class MainTeleOp extends OpMode {
         turretCorrections.clear();
         lastManualTurret = false;
         panelsTelemetry = PanelsTelemetry.INSTANCE.getTelemetry();
-        turretControl.setVelocityDamping(0.00075);
         follower = Constants.create(hardwareMap);
         BatteryVoltage battery = new BatteryVoltage(hardwareMap);
         launcher = new Launcher(hardwareMap, battery);
@@ -112,7 +113,7 @@ public class MainTeleOp extends OpMode {
         telemetry.addLine("GP1 left bumper: nearest waypoint, drive + hold. Sticks or GP1 B: take over.");
         telemetry.addLine("GP1 LT: intake | RT: transfer | BACK: stop all | GP2 Y: paced volley");
         telemetry.addLine("GP1 LEFT/RIGHT: adjust turret; after arrival, release to save for this TeleOp only.");
-        telemetry.addLine("Panels > Graph: Turret error (deg), tolerance +/-1, and Turret aim active");
+        telemetry.addLine("Panels > Graph: Turret error (deg), tolerance +/-0.25, and Turret aim active");
         telemetry.update();
     }
 
@@ -129,7 +130,8 @@ public class MainTeleOp extends OpMode {
         lastRamp = gamepad1.a; lastHold = gamepad1.x;
         lastOptions = gamepad1.options;
         volley.primeManualInputs(gamepad1.left_trigger > .1, gamepad1.right_trigger > .2);
-        turretControl.reset();
+        turretHold.reset((turretMotor.getCurrentPosition() - (double) zeroTicks)
+                / CoordinateTurretControl.TICKS_PER_DEGREE);
         nextGraphTime = 0;
     }
 
@@ -158,7 +160,6 @@ public class MainTeleOp extends OpMode {
         if (manualTurret) {
             if (waypoint.active()) releaseWaypoint("Manual turret control");
             volley.cancelFeed("Manual turret control"); // Preserve wheel state; block held triggers.
-            turretControl.reset();
             actionStatus = turretCorrections.editing() != null
                     ? "Adjusting waypoint " + turretCorrections.editing().id + "; release D-pad to save this run"
                     : "Manual turret only: arrive at a waypoint before learning an adjustment";
@@ -187,7 +188,6 @@ public class MainTeleOp extends OpMode {
             else if (waypoint.select(now, pose.x(), pose.y(), Math.toDegrees(pose.heading()))) {
                 turretCorrections.cancelEdit();
                 volley.cancelFeed("Cancelled: new waypoint selected");
-                turretControl.reset();
                 beginWaypoint(pose, waypoint.selected());
             } else actionStatus = "NOT SELECTED: invalid Pinpoint pose";
         } else if (select && takeover) actionStatus = "Release drive sticks, then tap the left bumper again";
@@ -205,9 +205,15 @@ public class MainTeleOp extends OpMode {
         // Per-run correction overrides only this point's robot-relative turret angle.
         double turretError = point == null ? Double.NaN : turretCorrections.target(point) - turretAngle;
         boolean turretAimActive = waypoint.active() && referenceConfirmed && turretValid && !manualTurret;
-        double encoderPower = turretControl.calculate(now, turretError, turretSpeed, turretAimActive);
-        if (manualTurret) encoderPower = ManualTurretJog.encoderPower(
-                gamepad1.dpad_left, gamepad1.dpad_right, turretValid);
+        if (turretAimActive) turretHold.reset(turretCorrections.target(point));
+        // Opposing manual buttons still command zero; release holds the latest measured position.
+        if (manualTurret && gamepad1.dpad_left == gamepad1.dpad_right) turretHold.reset(turretAngle);
+        double jogPower = manualTurret ? ManualTurretJog.encoderPower(
+                gamepad1.dpad_left, gamepad1.dpad_right, turretValid) : 0;
+        boolean holdValid = turretValid && !gamepad1.back && (manualTurret || referenceConfirmed);
+        double encoderPower = turretHold.update(turretAngle, turretSpeed, jogPower, holdValid);
+        turretStatus = !holdValid ? "DISABLED" : manualTurret ? "MANUAL JOG"
+                : turretAimActive ? "WAYPOINT HOLD" : "POSITION HOLD";
         turretMotor.setPower(CoordinateTurretControl.motorPower(turretAngle, encoderPower, -1));
         sendPanelsData(now, point, turretAngle, turretError, turretSpeed, turretAimActive);
         if (ramp) intake.toggleRamp();
@@ -237,8 +243,8 @@ public class MainTeleOp extends OpMode {
         addPanelsFinite("Turret angle (deg)", turretAngle);
         addPanelsFinite("Turret velocity (deg/s)", turretSpeed);
         addPanelsFinite("Turret motor power", turretMotor.getPower());
-        panelsTelemetry.addData("Turret tolerance +1 (deg)", 1.0);
-        panelsTelemetry.addData("Turret tolerance -1 (deg)", -1.0);
+        panelsTelemetry.addData("Turret tolerance + (deg)", turretHold.toleranceDeg());
+        panelsTelemetry.addData("Turret tolerance - (deg)", -turretHold.toleranceDeg());
         panelsTelemetry.addData("Turret aim active", aimActive ? 1 : 0);
         panelsTelemetry.addData("Turret target selected", point != null ? 1 : 0);
         panelsTelemetry.update();
@@ -260,7 +266,9 @@ public class MainTeleOp extends OpMode {
     private void releaseWaypoint(String reason) {
         waypoint.cancel(reason);
         volley.cancelFeed(reason);
-        turretControl.reset(); turretMotor.setPower(0);
+        turretHold.reset((turretMotor.getCurrentPosition() - (double) zeroTicks)
+                / CoordinateTurretControl.TICKS_PER_DEGREE);
+        turretMotor.setPower(0);
         WaypointDrive.release(follower);
         actionStatus = reason;
     }
@@ -300,9 +308,14 @@ public class MainTeleOp extends OpMode {
             telemetry.addData("Recorded flywheel target", point.velocityTicksPerSecond);
         }
         telemetry.addData("Turret correction pending", turretCorrections.pending());
-        telemetry.addData("Turret controller / zero", "%s / %d", turretControl.status, zeroTicks);
+        telemetry.addData("Turret controller / zero", "%s / %d", turretStatus, zeroTicks);
+        telemetry.addData("Turret hold target / tolerance", "%.3f / %.2f deg", turretHold.targetDeg(), turretHold.toleranceDeg());
+        telemetry.addData("Turret KP / KD / min", "%.3f / %.4f / %.3f",
+                TurretHoldControl.DEFAULT.kp, TurretHoldControl.DEFAULT.kd, TurretHoldControl.DEFAULT.minimumPower);
         telemetry.addData("READY for Y volley", ready);
         telemetry.addData("Flywheel enabled / measured", "%s / %.1f ticks/s", volley.wheelEnabled(), launcher.getMeasuredVelocity());
+        telemetry.addData("Flywheel POSITION200 / fast / control", "%.1f / %.1f / %.1f ticks/s",
+                launcher.getMeasuredVelocity(), launcher.getFastVelocity(), launcher.getControlVelocity());
         telemetry.addData("Volley active / contacts / feed", "%s / %d / %s", volley.active(), volley.shots(), shooting.state());
         telemetry.addData("Last volley", volley.outcome());
         telemetry.addData("Ramp / reverse", "%s / %s", intake.getRampState(), reverse);

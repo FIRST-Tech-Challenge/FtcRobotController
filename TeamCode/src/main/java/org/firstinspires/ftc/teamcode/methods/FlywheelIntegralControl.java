@@ -2,7 +2,12 @@ package org.firstinspires.ftc.teamcode.methods;
 
 /** Voltage-model PI trim shared by production Launcher and tuning OpModes. */
 public final class FlywheelIntegralControl {
-    public static final double MAX_INTEGRAL_VOLTS = .4;
+    /**
+     * No fixed cap (team decision, was 0.4 V). Windup is still prevented: the integral only
+     * grows within INTEGRATION_ERROR_BAND of the target and never pushes the output past 0 V or
+     * the battery voltage. Set a finite value here to restore a cap.
+     */
+    public static final double MAX_INTEGRAL_VOLTS = Double.POSITIVE_INFINITY;
     public static final double INTEGRATION_ERROR_BAND = 50;
     public static final double TARGET_STEP_RESET = 50;
     private double integralVolts;

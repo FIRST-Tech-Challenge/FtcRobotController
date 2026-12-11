@@ -22,7 +22,7 @@ public class TransferTuning extends OpMode {
     // to -1 only if that motor physically drives the launcher the wrong way.
     // Encoder signs are learned separately by the direction check.
     private static final double MOTOR0_POWER_SIGN = 1.0;
-    private static final double CHECK_POWER = 0.25;
+    private static final double CHECK_POWER = 0.6;
     private static final long PANELS_INTERVAL_NS = 100_000_000L;
     private static final double HIGH_VELOCITY = 1460.0;
     private static final double LOW_VELOCITY = 1140.0;

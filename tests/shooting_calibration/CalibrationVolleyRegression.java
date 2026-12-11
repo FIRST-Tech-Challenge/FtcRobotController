@@ -8,13 +8,14 @@ import java.util.Collections;
 public final class CalibrationVolleyRegression {
     private static void check(boolean ok, String message) { if (!ok) throw new AssertionError(message); }
     private static final class Motor {
-        double power, velocity;
+        double power, velocity, position;
         final DcMotorEx device = (DcMotorEx) Proxy.newProxyInstance(DcMotorEx.class.getClassLoader(),
                 new Class<?>[]{DcMotorEx.class}, (proxy, method, args) -> {
                     switch (method.getName()) {
                         case "setPower": power = (double) args[0]; return null;
                         case "getPower": return power;
                         case "getVelocity": return velocity;
+                        case "getCurrentPosition": return (int)Math.round(position);
                         case "setMode": case "setDirection": case "setZeroPowerBehavior": return null;
                         default: throw new AssertionError("Unexpected motor call " + method);
                     }
@@ -27,13 +28,13 @@ public final class CalibrationVolleyRegression {
                 new Class<?>[]{VoltageSensor.class}, (proxy, method, args) -> 12.0);
         final Servo ramp = (Servo) Proxy.newProxyInstance(Servo.class.getClassLoader(), new Class<?>[]{Servo.class},
                 (proxy, method, args) -> null);
-        final Launcher launcher = new Launcher(f.device, Collections.singletonList(battery));
+        final Launcher launcher = new Launcher(f.device, Collections.singletonList(battery), () -> (long)(time * 1e9));
         final Transfer transfer = new Transfer(t.device, Collections.singletonList(battery));
         final Intake intake = new Intake(i.device, ramp);
         final ShootingCoordinator shooting = new ShootingCoordinator(launcher, transfer, intake, () -> time);
         final CalibrationVolleyControl volley = new CalibrationVolleyControl(launcher, transfer, intake, shooting, () -> time);
         void tick(double speed, boolean intakeHeld, boolean transferHeld, boolean fire, boolean reverse, boolean cancel, double target) {
-            time += .02; f.velocity = -speed; t.velocity = transfer.getTargetVelocity();
+            time += .02; f.velocity = -speed; f.position += f.velocity * .02; t.velocity = transfer.getTargetVelocity();
             volley.update(intakeHeld, transferHeld, fire, reverse, cancel, target);
         }
         void tick(double speed, boolean fire) { tick(speed, false, false, fire, false, false, 1407); }
@@ -47,14 +48,14 @@ public final class CalibrationVolleyRegression {
     public static void main(String[] args) {
         Rig r = new Rig();
         check(r.shooting.feedMode() == SynchronizedFeed.Mode.PACED, "Calibration selects PACED");
-        check(ShootingCoordinator.COMPETITION_FEED_MODE == SynchronizedFeed.Mode.CONTINUOUS,
-                "Calibration must not change competition feed mode");
+        check(ShootingCoordinator.COMPETITION_FEED_MODE == SynchronizedFeed.Mode.PACED,
+                "Competition defaults to paced feeding");
         r.tick(0, true, false, false, false, false, 1407);
         check(r.volley.manualFeeding() && !r.volley.active() && r.f.power == 0 && r.t.power == 0 && r.i.power > 0,
                 "LT holds intake only, never starts transfer/flywheel/volley");
         r.tick(0, false, true, false, false, false, 1407);
         check(r.volley.manualFeeding() && !r.volley.active() && r.f.power == 0 && r.i.power == 0
-                && r.t.power > 0 && r.transfer.getTargetVelocity() == 1440,
+                && r.t.power > 0 && r.transfer.getTargetVelocity() == SynchronizedFeed.TRANSFER_TARGET,
                 "RT holds transfer only, never starts intake/flywheel/volley");
         for (int n = 0; n < 10; n++) r.tick(0, false, true, false, false, false, 1407);
         check(!r.volley.active() && !r.volley.wheelEnabled() && r.i.power == 0, "Held RT stays manual");
@@ -95,11 +96,12 @@ public final class CalibrationVolleyRegression {
         // Compare every feed-state transition and transfer command to the exact P1440 controller.
         Rig comparison = new Rig();
         SynchronizedFeed reference = new SynchronizedFeed();
-        reference.setMode(SynchronizedFeed.Mode.PACED); reference.setTransferSetpoint(1440);
+        reference.setMode(SynchronizedFeed.Mode.PACED); reference.setTransferSetpoint(SynchronizedFeed.TRANSFER_TARGET);
         for (int n = 0; n < 150; n++) {
             double speed = n < 15 ? 900 : n >= 45 && n < 54 ? 1280 : n >= 90 && n < 102 ? 1300 : 1407;
             comparison.tick(speed, n == 0);
-            reference.update(comparison.time, true, true, 1407, speed, comparison.t.velocity, true);
+            reference.update(comparison.time, true, true, 1407, comparison.launcher.getMeasuredVelocity(),
+                    comparison.t.velocity, true, comparison.launcher.getFastVelocity(), comparison.launcher.getVelocityWindowStartSeconds());
             check(comparison.shooting.state() == reference.state(), "P1440 feed state differs at tick " + n);
             check(Math.abs(comparison.transfer.getTargetVelocity() - reference.transferTarget()) < 1e-9,
                     "P1440 transfer command differs at tick " + n);

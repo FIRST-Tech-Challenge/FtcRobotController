@@ -5,14 +5,20 @@ The experimental tuning modes remain separate and do not supply runtime settings
 
 Promoted configuration:
 
-- Flywheel: kS 0.605774, kV 0.00533013, kP 0.032, kI 0.060. Bounded integral
-  trim is retained when feed begins; no feed-start reset and no launch boost.
-- Transfer: kS 1.1294224, kV 0.004082160, kP 0.001; target 1440 ticks/s.
+- Flywheel: kS 2.2785126, kV 0.004237564, kP 0.032, kI 0.030 (run 1796428414312).
+  Integral trim has no fixed cap (anti-windup band and output rails only) and is retained
+  when feed begins; no feed-start reset and no launch boost.
+- Transfer: kS 2.3575397, kV 0.004143547, kP 0.008 (retuned with the transfer encoder and noodle
+  drag, run 1796424462570). Shooting speed 1300 ticks/s (best in the 700/1000/1300 test, being confirmed), set in one place:
+  `SynchronizedFeed.TRANSFER_TARGET` (1720 hit best but ran out of power below about 11.2 V). Before the encoder fix, "1440" really ran about 1800; at a true
+  1440 shots landed shorter. Waypoint and auto flywheel speeds were calibrated with the old behavior:
+  recheck them at the final transfer speed. Older notes below that say PACED-1440 mean the production transfer speed.
 - Intake: 85% referenced to 12.76 V, compensated against live battery voltage
   and capped at available power.
 - Autonomous feed waits for flywheel within +/-50 ticks/s for 100 ms. Intake and transfer
-  then start together, transfer ramps for 100 ms, and both feed continuously
-  through shot dips until the request ends.
+  then start together and transfer ramps for 100 ms. Each detected contact pauses both
+  feed motors until a fresh 200 ms position window and both speed channels settle within
+  +/-25 ticks/s for 50 ms. Recovery has no deadline; feeding stays paused until these checks pass or shooting is cancelled.
 
 Other autonomous modes retain the distance-to-flywheel-speed formula. MainTeleOp uses
 twelve fixed, operator-approved RED_SCORING waypoints covering both sides of
@@ -63,7 +69,7 @@ abandons an unfinished adjustment while retaining prior saved corrections.
 Red2Tip and the recorded waypoint bank remain unchanged.
 The GP2 jog/re-zero controls are removed from active TeleOp; encoder zero and
 field pose remain unchanged by jogging. Y no longer toggles the flywheel. Arrival
-alone cannot fire. Autonomous feeding retains its existing continuous behavior.
+alone cannot fire. Autonomous feeding uses the shared paced default.
 Ramp control is independent: waypoint selection and shooting do not change or
 require a ramp position. Automatic volley completion or its
 six-second timeout stops the flywheel and both feed motors in MainTeleOp and

@@ -8,7 +8,7 @@ import java.util.Collections;
 public final class CompetitionShootingRegression {
     private static void check(boolean ok, String message) { if (!ok) throw new AssertionError(message); }
     private static final class Motor {
-        double power, velocity;
+        double power, velocity, position;
         int forwardWrites;
         DcMotor.RunMode mode;
         final DcMotorEx device = (DcMotorEx) Proxy.newProxyInstance(DcMotorEx.class.getClassLoader(),
@@ -19,6 +19,7 @@ public final class CompetitionShootingRegression {
                         case "setPower": power = (double) args[0]; if (power > 0) forwardWrites++; return null;
                         case "getPower": return power;
                         case "getVelocity": return velocity;
+                        case "getCurrentPosition": return (int)Math.round(position);
                         case "setDirection": case "setZeroPowerBehavior": return null;
                         default: throw new AssertionError("Unexpected motor call " + method);
                     }
@@ -31,13 +32,13 @@ public final class CompetitionShootingRegression {
                 new Class<?>[]{VoltageSensor.class}, (proxy, method, args) -> battery);
         final Servo ramp = (Servo) Proxy.newProxyInstance(Servo.class.getClassLoader(), new Class<?>[]{Servo.class},
                 (proxy, method, args) -> null);
-        final Launcher launcher = new Launcher(f.device, Collections.singletonList(sensor));
+        final Launcher launcher = new Launcher(f.device, Collections.singletonList(sensor), () -> (long)(time * 1e9));
         final Transfer transfer = new Transfer(t.device, Collections.singletonList(sensor));
         final Intake intake = new Intake(i.device, ramp);
         final ShootingCoordinator shooting = new ShootingCoordinator(launcher, transfer, intake, () -> time);
         Rig() { f.velocity = -1407; i.velocity = -2500; launcher.setTargetVelocity(1407); }
         void tick(boolean request, boolean collect, boolean outtake, boolean eject) {
-            time += .02;
+            time += .02; f.position += f.velocity * .02;
             t.velocity = transfer.getTargetVelocity();
             shooting.update(request, collect, outtake || eject);
         }
@@ -49,6 +50,31 @@ public final class CompetitionShootingRegression {
         void stopped() { check(f.power == 0 && t.power == 0 && i.power == 0, "All motor powers stop"); }
     }
     public static void main(String[] args) {
+        Rig hybrid = new Rig();
+        hybrid.shooting.setFeedMode(SynchronizedFeed.Mode.PACED);
+        hybrid.tick(true, false, false, false);
+        check(!Double.isFinite(hybrid.launcher.getMeasuredVelocity()) && hybrid.f.power==0
+                && hybrid.t.power==0, "Production blocks control and readiness during position warmup");
+        hybrid.ready();
+        double steadyPower=hybrid.f.power;
+        hybrid.f.velocity=-1300;
+        hybrid.tick(true,false,false,false);
+        check(hybrid.launcher.getMeasuredVelocity()>1380 && hybrid.launcher.getControlVelocity()==1300
+                && hybrid.f.power>steadyPower, "Production immediately corrects fast contact despite smooth feedback lag");
+        check(hybrid.shooting.shotDetected() && hybrid.shooting.shotCount()==1
+                && hybrid.t.power==0 && hybrid.i.power==0, "Fast contact pauses both feed motors in the same update");
+        hybrid.f.velocity=-1407;
+        for(int n=0;n<9;n++) {
+            hybrid.tick(true,false,false,false);
+            check(hybrid.shooting.state()==SynchronizedFeed.State.RECOVER && hybrid.t.power==0,
+                    "Pacing must outwait the pre-contact measurement window");
+        }
+        hybrid.ready();
+        hybrid.time+=.2;
+        check(!hybrid.launcher.flywheelAtSpeed(), "Readiness expires even before another control update after a stale gap");
+        hybrid.tick(true,false,false,false);
+        check(!Double.isFinite(hybrid.launcher.getMeasuredVelocity()) && hybrid.f.power==0
+                && hybrid.t.power==0, "A stale production position window pauses control and feeding");
         for (double error : new double[]{-40, 40, -50, 50}) {
             SynchronizedFeed gate = new SynchronizedFeed();
             gate.update(0, true, true, 1407, 1407 + error, 0);
@@ -82,8 +108,13 @@ public final class CompetitionShootingRegression {
         while (r.shooting.state() != SynchronizedFeed.State.FEED) r.tick(true, false, false, false);
         check(r.time - rampStart >= .1 && r.time - rampStart < .13, "100 ms ramp");
         r.f.velocity = -1240;
-        for (int n = 0; n < 180; n++) r.tick(true, false, false, false);
-        check(r.shooting.isFeeding() && r.i.power > 0 && r.t.power > 0, "Whole batch continues through shot dips");
+        r.tick(true, false, false, false);
+        check(r.shooting.state() == SynchronizedFeed.State.RECOVER && r.i.power == 0 && r.t.power == 0,
+                "Paced feeding stops both motors on contact");
+        r.f.velocity = -1407;
+        for (int n = 0; n < 25; n++) r.tick(true, false, false, false);
+        check(r.shooting.isFeeding() && r.i.power > 0 && r.t.power > 0,
+                "Paced feeding resumes after fresh recovered feedback");
         r.tick(false, false, false, false);
         check(r.i.power == 0 && r.t.power == 0 && r.launcher.isFlywheelsOn(), "Release stops feed and leaves flywheel enabled");
         r.f.velocity = -1407;
@@ -100,18 +131,18 @@ public final class CompetitionShootingRegression {
         r.stopped();
         r = new Rig(); r.launcher.stopAll(); r.f.velocity = 0;
         for (int n = 0; n < 10; n++) {
-            r.time += .02; r.shooting.update(true, false, false, false);
+            r.time += .02; r.f.position += r.f.velocity * .02; r.shooting.update(true, false, false, false);
         }
         check(r.i.power > 0 && r.t.power > 0 && !r.launcher.isFlywheelsOn(),
                 "TeleOp trigger feeds with flywheel OFF");
-        check(r.shooting.state() == SynchronizedFeed.State.FEED && r.transfer.getTargetVelocity() == 1440,
+        check(r.shooting.state() == SynchronizedFeed.State.FEED && r.transfer.getTargetVelocity() == SynchronizedFeed.TRANSFER_TARGET,
                 "Unconditional feed retains ramp and full transfer target");
         r.launcher.setTargetVelocity(1407); r.f.velocity = -500;
-        r.time += .02; r.shooting.update(true, false, false, false);
+        r.time += .02; r.f.position += r.f.velocity * .02; r.shooting.update(true, false, false, false);
         check(r.i.power > 0 && r.t.power > 0, "Slow flywheel does not interrupt manual feed");
-        r.time += .02; r.shooting.update(true, false, true, false);
+        r.time += .02; r.f.position += r.f.velocity * .02; r.shooting.update(true, false, true, false);
         check(r.f.power < 0 && r.t.power < 0 && r.i.power < 0, "Reverse overrides unconditional trigger");
-        r.time += .02; r.shooting.update(false, false, false, false);
+        r.time += .02; r.f.position += r.f.velocity * .02; r.shooting.update(false, false, false, false);
         check(r.i.power == 0 && r.t.power == 0, "Trigger release stops unconditional feed");
         r.shooting.stopAll(); r.stopped();
         System.out.println("Competition auto readiness, unconditional TeleOp feed, ramp, integral, reverse/resume and STOP passed");

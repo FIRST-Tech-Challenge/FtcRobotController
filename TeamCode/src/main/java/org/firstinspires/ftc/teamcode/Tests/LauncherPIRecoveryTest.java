@@ -11,6 +11,7 @@ import com.qualcomm.hardware.lynx.LynxModule;
 import org.firstinspires.ftc.teamcode.methods.FlywheelIntegralControl;
 import org.firstinspires.ftc.teamcode.methods.Launcher;
 import org.firstinspires.ftc.teamcode.methods.FlywheelPositionVelocity;
+import org.firstinspires.ftc.teamcode.methods.FlywheelFeedback;
 
 import java.io.BufferedWriter;
 import java.io.File;
@@ -22,6 +23,7 @@ import java.util.Locale;
 /** Experimental PI flywheel recovery test. Does not change Launcher production code. */
 @TeleOp(name = "Flywheel | PI Ball Recovery", group = "Diagnostics")
 public final class LauncherPIRecoveryTest extends OpMode {
+    private final FlywheelFeedback velocityFeedback = new FlywheelFeedback();
     private static final double TARGET = 1407.0;
     // Snapshot production gains when the test class loads; report records this exact set.
     private static final double KS = Launcher.KS, KV = Launcher.KV, KP = Launcher.KP, KI = Launcher.KI;
@@ -29,7 +31,6 @@ public final class LauncherPIRecoveryTest extends OpMode {
     private static final double FEED_POWER = .65;
     private static final double FEED_PULSE_SECONDS = 3.0;
     private static final double INTER_TRIAL_DELAY_SECONDS = 2.0;
-    private static final double VELOCITY_FILTER_TIME_CONSTANT_SECONDS = .075;
     // The cooldown is measured from the button press, so include the 3 s trial
     // plus the requested 2 s delay before accepting another trial.
     private static final double SHOT_COOLDOWN_SECONDS =
@@ -85,11 +86,9 @@ public final class LauncherPIRecoveryTest extends OpMode {
         positionVelocity=ENCODER_SIGN*positionEstimate.update(positionTime,encoderPosition);
         sdkVelocity=wheel.getVelocity();
         double raw = ENCODER_SIGN * sdkVelocity;
-        if (!Double.isFinite(filteredVelocity) || dt <= 0 || dt > .1) filteredVelocity = raw;
-        else {
-            double alpha = dt / (VELOCITY_FILTER_TIME_CONSTANT_SECONDS + dt);
-            filteredVelocity += alpha * (raw - filteredVelocity);
-        }
+        velocityFeedback.update(positionTime, encoderPosition, sdkVelocity, ENCODER_SIGN);
+        double measured = velocityFeedback.smooth();
+        filteredVelocity = measured;
         double battery = batteryVoltage();
         boolean toggle = gamepad1.aWasPressed();
         boolean feedButton = gamepad2.aWasPressed();
@@ -97,7 +96,7 @@ public final class LauncherPIRecoveryTest extends OpMode {
             feedUntil = now + FEED_PULSE_SECONDS;
             nextShotAllowed = now + SHOT_COOLDOWN_SECONDS;
         }
-        boolean feed = enabled && now < feedUntil;
+        boolean feed = enabled && now < feedUntil && Double.isFinite(measured);
         if (gamepad1.b || !Double.isFinite(raw) || !Double.isFinite(battery)) {
             enabled = false;
             status = gamepad1.b ? "Stopped by G1 B" : "Invalid sensor; stopped";
@@ -109,10 +108,10 @@ public final class LauncherPIRecoveryTest extends OpMode {
         }
 
         double volts = 0, power = 0;
-        if (enabled && dt > 0 && dt <= .1 && battery >= 9 && battery <= 16.8) {
-            volts = controller.volts(TARGET, raw, dt, battery, KS, KV, KP, KI);
+        if (enabled && Double.isFinite(measured) && dt > 0 && dt <= .1 && battery >= 9 && battery <= 16.8) {
+            volts = controller.volts(TARGET, velocityFeedback.controlVelocity(TARGET), dt, battery, KS, KV, KP, KI);
             power = Math.max(0, Math.min(1, volts / battery));
-        } else if (!enabled) controller.reset();
+        } else controller.reset();
         wheel.setPower(enabled ? MOTOR_SIGN * power : 0);
         intake.setPower(feed && enabled ? FEED_POWER : 0);
         transfer.setPower(feed && enabled ? FEED_POWER : 0);
@@ -128,7 +127,7 @@ public final class LauncherPIRecoveryTest extends OpMode {
         lastPower = power;
 
         telemetry.addData("Status", status);
-        telemetry.addData("Target / velocity / error (ticks/s)", "%.0f / %.1f / %.1f", TARGET, raw, TARGET - raw);
+        telemetry.addData("Target / POSITION200 / error (ticks/s)", "%.0f / %.1f / %.1f", TARGET, measured, TARGET - measured);
         telemetry.addData("SDK raw / corrected velocity (ticks/s)","%.1f / %.1f",sdkVelocity,raw);
         telemetry.addData("Encoder position / pos-derived speed","%d ticks / %.1f ticks/s",encoderPosition,positionVelocity);
         telemetry.addData("Position window / sample center age","%.1f / %.1f ms",
@@ -144,7 +143,7 @@ public final class LauncherPIRecoveryTest extends OpMode {
         telemetry.addData("Results", report == null ? "Starting log..." : report.getParent());
         telemetry.addLine("Press G2 A once per ball; 3-second trial, then 2-second delay.");
         telemetry.addLine("Velocity is ENCODER TICKS/SECOND, not RPM or ball speed.");
-        telemetry.addLine("Position-derived/filtered traces have lag; diagnostics only, feedback still SDK velocity.");
+        telemetry.addLine("Feedback: POSITION200 with fast transient recovery; raw trace diagnoses ball contact.");
         telemetry.addLine("This is an experiment; no competition gains are changed.");
         telemetry.update();
     }

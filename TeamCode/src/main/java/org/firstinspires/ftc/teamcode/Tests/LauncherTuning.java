@@ -10,6 +10,7 @@ import com.qualcomm.robotcore.hardware.DcMotorSimple;
 import com.qualcomm.robotcore.hardware.VoltageSensor;
 
 import org.firstinspires.ftc.teamcode.methods.FlywheelVelocityControl;
+import org.firstinspires.ftc.teamcode.methods.FlywheelFeedback;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -21,24 +22,24 @@ import java.util.ArrayList;
  * Motor output is always setPower(volts / measuredBatteryVolts).
  * RUN_WITHOUT_ENCODER avoids the hub's built-in velocity loop.
  *
- * Feedback and scoring use raw velocity; the filtered trace is display-only.
+ * Feedback and scoring use the shared 200 ms position estimate, with fast transient recovery.
  * Starting mode is FIXED VOLTAGE so the coefficients can be fit from scratch.
  * No game pieces during voltage characterization or direction check.
  */
 @TeleOp(name = "PID Tuning | Flywheel", group = "Diagnostics")
 public class LauncherTuning extends OpMode {
+    private final FlywheelFeedback velocityFeedback = new FlywheelFeedback();
     private DcMotorEx flywheel, transfer, intake;
     private final TelemetryManager panels = PanelsTelemetry.INSTANCE.getTelemetry();
 
     // Change to -1 ONLY if the physical motor must be driven in reverse.
     // The encoder sign is independently learned during direction checking.
     private static final double MOTOR_POWER_SIGN = 1.0;
-    private static final double CHECK_POWER = 0.25;
+    private static final double CHECK_POWER = 0.6;
     private static final double HIGH_VELOCITY = 1650.0;
     private static final double LOW_VELOCITY = 1400.0;
     private static final double MAX_TEST_VOLTS = 12.0;
     private static final double BALL_TEST_POWER = 0.75;
-    private static final double FILTER_ALPHA = 0.20;
     private static final long PANEL_INTERVAL_NS = 100_000_000L;
     private static final long SETTLE_NS = 5_000_000_000L;
     private static final long CAPTURE_NS = 2_000_000_000L;
@@ -77,8 +78,6 @@ public class LauncherTuning extends OpMode {
     private long outputChangedAt = 0;
     private String status = "Hold G1 LB with stopped wheel to check encoder direction";
 
-    private double filteredVelocity = 0.0;
-    private boolean filterInitialized = false;
 
     private double intakeSetting = 0.0;
     private boolean ballTest = false;
@@ -99,7 +98,7 @@ public class LauncherTuning extends OpMode {
     private double fitRmsVolts = Double.NaN;
 
     // The most recent ~5 seconds of CLOSED-LOOP data for useful benchmarks.
-    // Columns: time seconds, raw signed ticks/sec, filtered ticks/sec, motor power.
+    // Columns: time seconds, position-derived ticks/sec, display ticks/sec, motor power.
     private final ArrayDeque<double[]> recent = new ArrayDeque<>();
 
     @Override
@@ -130,6 +129,10 @@ public class LauncherTuning extends OpMode {
     public void loop() {
         long now = System.nanoTime();
         double raw = flywheel.getVelocity(); // Read the encoder ONCE per loop.
+        double positionStart = System.nanoTime() / 1e9;
+        int encoderPosition = flywheel.getCurrentPosition();
+        double positionEnd = System.nanoTime() / 1e9;
+        velocityFeedback.update((positionStart + positionEnd) / 2, encoderPosition, raw, encoderSign);
         double battery = readBatteryVoltage();
         boolean batteryOk = Double.isFinite(battery);
         boolean encoderOk = Double.isFinite(raw);
@@ -143,7 +146,6 @@ public class LauncherTuning extends OpMode {
                 stepIndex = 0;
                 testVolts = 0.0;
                 cancelCapture();
-                resetFilter();
                 recent.clear();
                 status = voltageMode ? "Fixed-voltage characterization" : "Velocity controller";
             } else {
@@ -223,15 +225,14 @@ public class LauncherTuning extends OpMode {
             ballTest = false;
             intakeSetting = 0.0;
             cancelCapture();
-            resetFilter();
             recent.clear();
         }
         wasChecking = checking;
 
         // Correct the encoder sign and update filter once EVERY loop,
         // including fixed-voltage mode and motor-off periods.
-        double signedVelocity = encoderOk ? encoderSign * raw : Double.NaN;
-        double filtered = encoderOk ? filterVelocity(signedVelocity) : Double.NaN;
+        double signedVelocity = velocityFeedback.smooth();
+        double filtered = signedVelocity;
         double requestedVolts = 0.0;
         double motorPower = 0.0;
 
@@ -275,8 +276,7 @@ public class LauncherTuning extends OpMode {
                 } else if (calibrated) {
                     enabled = true;
                     outputChangedAt = now;
-                    resetFilter();
-                    filtered = filterVelocity(signedVelocity);
+                        filtered = signedVelocity;
                     recent.clear();
                     status = "Enabled";
                 } else {
@@ -284,9 +284,9 @@ public class LauncherTuning extends OpMode {
                 }
             }
 
-            if (enabled && (voltageMode ? testVolts > 0.0 : target > 0.0)) {
+            if (enabled && (voltageMode ? testVolts > 0.0 : target > 0.0) && Double.isFinite(signedVelocity)) {
                 requestedVolts = voltageMode ? testVolts
-                        : FlywheelVelocityControl.volts(target, signedVelocity, kS, kV, kP);
+                        : FlywheelVelocityControl.volts(target, velocityFeedback.controlVelocity(target), kS, kV, kP);
 
                 // Critical: kS/kV/kP and testVolts are VOLTS, but setPower needs [-1,+1].
                 // This is an approximate voltage compensation, not direct motor-voltage sensing.
@@ -308,7 +308,7 @@ public class LauncherTuning extends OpMode {
         }
 
         flywheel.setPower(MOTOR_POWER_SIGN * motorPower);
-        boolean canFeed = enabled && !checking && !voltageMode && target > 0.0;
+        boolean canFeed = enabled && !checking && !voltageMode && target > 0.0 && Double.isFinite(signedVelocity);
         if (!canFeed) {
             ballTest = false;
         } else if (ballPressed) {
@@ -321,9 +321,7 @@ public class LauncherTuning extends OpMode {
         transfer.setPower(transferPower);
         intake.setPower(intakePower);
 
-        // Fixed-voltage characterization: wait 5 s, then average raw speed and
-        // actual battery-scaled commanded voltage for 2 s. Filtering doesn't
-        // influence the captured samples.
+        // Fixed-voltage characterization uses the shared position-derived speed after settling.
         boolean saturated = requestedVolts > 0.0 && (requestedVolts >= battery || motorPower >= 0.98);
         boolean canCapture = voltageMode && enabled && !checking && testVolts > 0.0
                 && batteryOk && encoderOk && motorPower > 0.0 && !saturated
@@ -363,7 +361,7 @@ public class LauncherTuning extends OpMode {
         telemetry.addData("kP (V/(tick/s))", "%.7f", kP);
         telemetry.addData("Fit applied", feedforwardFitted);
         telemetry.addData("Target", "%.1f ticks/s", target);
-        telemetry.addData("Raw / filtered", "%.2f / %.2f ticks/s", signedVelocity, filtered);
+        telemetry.addData("SDK / POSITION200", "%.2f / %.2f ticks/s", encoderSign * raw, signedVelocity);
         telemetry.addData("Battery", "%.2f V", battery);
         telemetry.addData("Requested / applied", "%.3f V / %.3f V", requestedVolts, motorPower * battery);
         telemetry.addData("Motor power / saturated", "%.4f / %b", motorPower, saturated);
@@ -382,9 +380,9 @@ public class LauncherTuning extends OpMode {
         if (now - lastPanelsNs >= PANEL_INTERVAL_NS) {
             lastPanelsNs = now;
             panels.addData("Target", target);
-            panels.addData("Raw_Velocity", signedVelocity);
+            panels.addData("Raw_Velocity", encoderSign * raw);
             panels.addData("Filtered_Velocity", filtered);
-            panels.addData("Raw_Error", target - signedVelocity);
+            panels.addData("Raw_Error", target - encoderSign * raw);
             panels.addData("Filtered_Error", target - filtered);
             panels.addData("Voltage_Mode", voltageMode ? 1 : 0);
             panels.addData("Test_V", testVolts);
@@ -415,7 +413,7 @@ public class LauncherTuning extends OpMode {
         double sum = 0, min = Double.POSITIVE_INFINITY, max = Double.NEGATIVE_INFINITY;
         double peakPower = 0;
         for (double[] item : recent) {
-            double v = item[1]; // Score raw feedback, just like Launcher and the automatic tuner.
+            double v = item[1]; // Score position-derived feedback, like Launcher and Automatic Retune.
             sum += v;
             min = Math.min(min, v);
             max = Math.max(max, v);
@@ -425,7 +423,7 @@ public class LauncherTuning extends OpMode {
         double meanErrorPct = target > 0.0 ? 100.0 * Math.abs(mean - target) / target : 0.0;
         double worstErrorPct = target > 0.0
                 ? 100.0 * Math.max(Math.abs(min - target), Math.abs(max - target)) / target : 0.0;
-        telemetry.addData("5s RAW mean / min / max", "%.1f / %.1f / %.1f", mean, min, max);
+        telemetry.addData("5s POSITION200 mean / min / max", "%.1f / %.1f / %.1f", mean, min, max);
         telemetry.addData("5s mean / worst error", "%.2f%% / %.2f%%", meanErrorPct, worstErrorPct);
         telemetry.addData("5s max power", "%.3f", peakPower);
     }
@@ -552,20 +550,7 @@ public class LauncherTuning extends OpMode {
         else kP = clip(kP + delta, 0.0, 0.10);
     }
 
-    private double filterVelocity(double measuredVelocity) {
-        if (!filterInitialized) {
-            filteredVelocity = measuredVelocity;
-            filterInitialized = true;
-            return filteredVelocity;
-        }
-        filteredVelocity += FILTER_ALPHA * (measuredVelocity - filteredVelocity);
-        return filteredVelocity;
-    }
 
-    private void resetFilter() {
-        filterInitialized = false;
-        filteredVelocity = 0.0;
-    }
 
     private double readBatteryVoltage() {
         double minimum = Double.POSITIVE_INFINITY;

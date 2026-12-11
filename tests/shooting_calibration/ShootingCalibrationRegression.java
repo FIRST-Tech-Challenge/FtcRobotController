@@ -14,25 +14,25 @@ public final class ShootingCalibrationRegression {
     private static void near(double a,double b) { check(Math.abs(a-b)<1e-9,"Expected "+b+", got "+a); }
     public static void main(String[] args) throws Exception {
         ShootingCalibrationSession s=new ShootingCalibrationSession(ShootingCalibrationSession.Target.RED_SCORING);
-        check(s.targetVelocity()==1407 && s.phase()==ShootingCalibrationSession.Phase.DRIVE,"Run starts driving at 1407");
+        check(s.targetVelocity()==1527 && s.phase()==ShootingCalibrationSession.Phase.DRIVE,"Run starts driving at the proven 1527");
         check(!s.captureTurret(20,80,90,1) && !s.readyToSave(),"No turret snapshot or row before pose capture");
-        s.adjustVelocity(1); check(s.targetVelocity()==1408,"Velocity editing must work while driving, before A/B");
-        s.adjustVelocity(-1); check(s.targetVelocity()==1407,"Down must decrement before capture");
+        s.adjustVelocity(1); check(s.targetVelocity()==1528,"Velocity editing must work while driving, before A/B");
+        s.adjustVelocity(-1); check(s.targetVelocity()==1527,"Down must decrement before capture");
         check(!s.capturePose(Double.NaN,8,90,0),"Invalid capture must not advance");
         check(s.capturePose(40,30,110,1),"A captures a complete pose");
         check(!s.capturePose(99,99,0,2),"Second A cannot overwrite an active point");
         check(!s.readyToSave(),"Y must not save a point missing B");
         near(s.x(),40); near(s.headingDeg(),110);
-        s.adjustVelocity(1); check(s.targetVelocity()==1408,"Velocity editing must also work while aiming before B");
+        s.adjustVelocity(1); check(s.targetVelocity()==1528,"Velocity editing must also work while aiming before B");
         s.adjustVelocity(-1);
         check(s.captureTurret(-24,-96,111,2),"B captures angle plus robot heading");
         check(s.readyToSave(),"A then B makes a complete row");
-        s.adjustVelocity(1); check(s.targetVelocity()==1408,"Velocity changes by one");
+        s.adjustVelocity(1); check(s.targetVelocity()==1528,"Velocity changes by one");
         s.turretAdjusted(); check(!s.readyToSave(),"Jogging invalidates captured angle");
-        check(s.targetVelocity()==1408,"Re-aiming preserves chosen speed");
+        check(s.targetVelocity()==1528,"Re-aiming preserves chosen speed");
         s.captureTurret(-25,-100,111,3);
         s.savedSuccessfully(); check(s.savedRows()==1 && s.phase()==ShootingCalibrationSession.Phase.DRIVE,"Successful save resumes driving");
-        check(s.targetVelocity()==1408,"Chosen speed carries to the next location");
+        check(s.targetVelocity()==1528,"Chosen speed carries to the next location");
         boolean incomplete=false;
         try { s.savedSuccessfully(); } catch(IllegalStateException ex) { incomplete=true; }
         check(incomplete && s.savedRows()==1,"A second Y cannot create a duplicate/incomplete row");

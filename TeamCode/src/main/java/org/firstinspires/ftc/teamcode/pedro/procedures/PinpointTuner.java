@@ -1,6 +1,8 @@
 package org.firstinspires.ftc.teamcode.pedro.procedures;
 
 import com.pedropathing.math.Pose;
+import com.pedropathing.drivetrain.DrivePowers;
+import com.pedropathing.revhub.drivetrains.Mecanum;
 import com.pedropathing.revhub.localizers.PinpointConfig;
 import com.pedropathing.revhub.localizers.PinpointLocalizer;
 import com.pedropathing.tuning.autotune.Inputs;
@@ -8,6 +10,7 @@ import com.pedropathing.tuning.autotune.Procedure;
 import com.pedropathing.tuning.autotune.TuningOpMode;
 import com.qualcomm.hardware.gobilda.GoBildaPinpointDriver;
 import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
+import org.firstinspires.ftc.teamcode.pedro.Constants;
 
 import java.util.*;
 
@@ -41,6 +44,10 @@ public class PinpointTuner extends Procedure {
         boolean strafePodReversed = runOpMode(new PinpointStrafeDirection(pinpointName.get(), podType.get(), customPodScalar));
 
         List<Double> offsets = runOpMode(new PinpointOffsets(pinpointName.get(), podType.get(), customPodScalar, forwardPodReversed, strafePodReversed));
+        if (offsets == null) {
+            abort("Offsets identification cancelled. Complete the 180 degree turn before saving offsets.");
+            return;
+        }
 
         result("name", pinpointName.get());
 
@@ -217,7 +224,9 @@ class PinpointOffsets extends TuningOpMode<List<Double>> {
     public PinpointOffsets(String name, PinpointTuner.PodType podType, OptionalDouble customPodScalar, Boolean forwardPodReversed, Boolean strafePodReversed) {
         super("Offsets Identification",
                 "Automatically identifies the offsets for your Pinpoint localizer. \n"
-                        + "Spin your robot in place 180 degrees counterclockwise and then stop the Opmode",
+                        + "Uses Constants.drivetrainConfig. After Start, release then press gamepad 1 A for an automatic "
+                        + "180 degree counterclockwise turn. B cancels. Keep space clear around the robot. "
+                        + "Or spin manually 180 degrees counterclockwise, then press Stop to save.",
                 true);
         this.name = name;
         this.podType = podType;
@@ -256,25 +265,54 @@ class PinpointOffsets extends TuningOpMode<List<Double>> {
 
         Thread.sleep(1000);
         waitForStart();
-        localizer.setPose(Pose.zero());
-        localizer.update();
-
-        localizer.setPose(Pose.zero());
-
-        while (!isStopRequested()) {
-            previous = localizer.pose();
-            localizer.update();
-
-            telemetry.addData("heading", localizer.pose().heading());
-            telemetry.addData("pose", localizer.pose());
-            telemetry.addData("previous", previous);
-            telemetry.update();
+        if (isStopRequested()) return null;
+        // Create the drivetrain only for automatic turns, keeping manual tuning available without motors configured.
+        Mecanum drivetrain = null;
+        PinpointHalfTurn turn = null;
+        boolean aWasPressed = true;
+        boolean measured = false;
+        try {
+            localizer.setPose(Pose.zero());
+            while (!isStopRequested()) {
+                if (gamepad1.b) return null;
+                boolean aPressed = gamepad1.a;
+                if (turn == null && aPressed && !aWasPressed) {
+                    drivetrain = new Mecanum(hardwareMap, Constants.drivetrainConfig);
+                    drivetrain.stop(true);
+                    // A new measurement starts here, excluding motion while waiting for the button.
+                    localizer.setPose(Pose.zero());
+                    turn = new PinpointHalfTurn(0.0, System.nanoTime() * 1e-9);
+                }
+                aWasPressed = aPressed;
+                localizer.update();
+                Pose current = localizer.pose();
+                if (!Double.isFinite(current.x()) || !Double.isFinite(current.y())
+                        || !Double.isFinite(current.heading())) {
+                    throw new IllegalStateException("Pinpoint pose is not finite");
+                }
+                previous = current;
+                measured = true;
+                if (turn != null) {
+                    double power = turn.update(current.heading(), System.nanoTime() * 1e-9);
+                    if (power == 0.0) drivetrain.stop(true);
+                    else drivetrain.drive(new DrivePowers(0, 0, power), true);
+                    if (turn.isComplete()) {
+                        drivetrain.stop(true);
+                        return List.of(-previous.y() / 2.0, -previous.x() / 2.0);
+                    }
+                }
+                telemetry.addData("Controls", "A: automatic 180 CCW; B: cancel; Stop: save manual turn");
+                telemetry.addData("Turn", turn == null ? "Waiting / manual" : "Automatic (Stop cancels)");
+                telemetry.addData("heading", current.heading());
+                telemetry.addData("pose", current);
+                telemetry.update();
+                Thread.sleep(10);
+            }
+            // Stopping a partially completed automatic turn must not publish calibration values.
+            if (turn != null || !measured) return null;
+            return List.of(-previous.y() / 2.0, -previous.x() / 2.0);
+        } finally {
+            if (drivetrain != null) drivetrain.stop(true);
         }
-
-        if (localizer.pose().x() != Pose.zero().x() || localizer.pose().y() != Pose.zero().y()) {
-            previous =  localizer.pose();
-        }
-
-        return List.of(((-previous.y()) / 2.0), ((-previous.x()) / 2.0));
     }
 }

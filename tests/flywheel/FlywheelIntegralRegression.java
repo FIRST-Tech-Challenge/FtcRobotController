@@ -20,12 +20,16 @@ public final class FlywheelIntegralRegression {
         near(controller.volts(1400, 1410, .01, 12, .05, 0, 0, 1), 0);
         near(controller.integralVolts(), -.05);
         controller.reset();
+        // No fixed cap: a persistent bias integrates past the old 0.4 V, but stops at the 0 V rail.
         for (int i = 0; i < 1000; i++) controller.volts(1400, 1410, .02, 12, 7, 0, 0, .06);
-        near(controller.integralVolts(), -.4);
+        near(controller.integralVolts(), -7);
         controller.volts(1400, 1500, .02, 12, 7, 0, 0, .06);
-        near(controller.integralVolts(), -.4); // outside integration band: freeze
+        near(controller.integralVolts(), -7); // outside integration band: freeze
         controller.volts(1400, 1390, .02, 12, 7, 0, 0, .06);
-        check(controller.integralVolts() > -.4, "Must unwind when error changes sign");
+        check(controller.integralVolts() > -7, "Must unwind when error changes sign");
+        controller.reset();
+        for (int i = 0; i < 40; i++) controller.volts(1400, 1410, .02, 12, 7, 0, 0, .06);
+        check(controller.integralVolts() < -.4, "A trim beyond the old 0.4 V cap is allowed");
         near(controller.volts(1400, 1390, .02, 12, 1, .005, .032, 0), 8.32);
         near(controller.integralVolts(), 0); // Ki=0 restores exact original controller
         FlywheelIntegralControl slower = new FlywheelIntegralControl();
@@ -52,7 +56,8 @@ public final class FlywheelIntegralRegression {
             tune.update(i * dt, velocity + .7 * Math.sin(i * .6), 12,
                     fast.update(i * dt, (int) Math.round(position)),
                     slow.update(i * dt, (int) Math.round(position)));
-            check(Math.abs(tune.integralVolts()) <= .40000001, "Integral must remain bounded");
+            check(Double.isFinite(tune.integralVolts()) && Math.abs(tune.integralVolts()) <= 12,
+                    "Integral must stay finite and within the battery rails");
             if (tune.kI() != oldKi) {
                 // Candidate changes reset I; one dt of integration at the boundary is allowed.
                 check(Math.abs(tune.integralVolts()) <= .031, "Candidate must not inherit previous trim");

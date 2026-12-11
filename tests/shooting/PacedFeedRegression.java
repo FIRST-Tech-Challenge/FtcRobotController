@@ -103,13 +103,69 @@ public final class PacedFeedRegression {
         for (double v : seq) { time += DT; o.update(time, true, true, TARGET, v, 0, true); }
         check(o.shotCount() == 0, "High outlier does not cause a false shot");
 
-        // 5. A wheel that never recovers resumes after the max time and records a timeout.
+        // 4b. Volley-test quantization at target 1497: 37 ticks/s noise dips stay quiet,
+        // a 57 ticks/s ball dip (missed by the old 60 threshold) is detected.
+        SynchronizedFeed q = new SynchronizedFeed();
+        q.setMode(SynchronizedFeed.Mode.PACED);
+        double tq = 0;
+        for (int i = 0; i < 40; i++) { tq += DT; q.update(tq, true, true, 1497, 1500, 0, true); }
+        for (double v : new double[]{1480, 1460, 1500, 1520, 1460, 1480, 1500, 1460}) {
+            tq += DT; q.update(tq, true, true, 1497, v, 0, true);
+        }
+        check(q.shotCount() == 0, "37 ticks/s noise must not count as a shot, got " + q.shotCount());
+        tq += DT; q.update(tq, true, true, 1497, 1440, 0, true);
+        check(q.shotCount() == 1, "57 ticks/s ball dip must count as a shot, got " + q.shotCount());
+
+        // 4c. PACED recovery: a second dip with the transfer stopped is the same ball (not counted);
+        // with the transfer still moving it is a new ball (counted).
+        for (double transferSpeed : new double[]{0, 1440}) {
+            SynchronizedFeed w = new SynchronizedFeed();
+            w.setMode(SynchronizedFeed.Mode.PACED);
+            double tw = 0;
+            for (int i = 0; i < 40; i++) { tw += DT; w.update(tw, true, true, 1497, 1500, 1440, true); }
+            tw += DT; w.update(tw, true, true, 1497, 1440, 1440, true);
+            check(w.shotCount() == 1 && w.state() == SynchronizedFeed.State.RECOVER, "First ball counted");
+            for (double v : new double[]{1500, 1480, 1440}) { tw += DT; w.update(tw, true, true, 1497, v, transferSpeed, true); }
+            int expected = transferSpeed == 0 ? 1 : 2;
+            check(w.shotCount() == expected, "Transfer " + transferSpeed + ": expected " + expected + ", got " + w.shotCount());
+        }
+
+        // 4d. Smooth backup counter (position feedback path): a ball whose raw dip is one 20-tick
+        // step short (37) is still counted once from the smooth dip; raw+smooth of one ball count once,
+        // in either order.
+        for (int sc = 0; sc < 3; sc++) {
+            SynchronizedFeed sf = new SynchronizedFeed();
+            sf.setMode(SynchronizedFeed.Mode.PACED);
+            double ts = 0;
+            for (int i = 0; i < 40; i++) { ts += DT; sf.update(ts, true, true, 1497, 1500, 1720, true, 1500, ts - .2); }
+            double[] smooth = {1495, 1490, 1484, 1478, 1474, 1472, 1471, 1472, 1474};
+            for (int i = 0; i < smooth.length; i++) {
+                double raw = sc == 0 ? (i < 6 ? 1460 : 1480)          // raw only reaches a 37 drop
+                        : sc == 1 ? (i == 0 ? 1440 : 1480)            // raw crosses first
+                        : (i == 4 ? 1440 : 1480);                    // smooth crosses first
+                ts += DT; sf.update(ts, true, true, 1497, smooth[i], 1720, true, raw, ts - .2);
+            }
+            check(sf.shotCount() == 1, "Smooth backup case " + sc + ": one ball counts once, got " + sf.shotCount());
+        }
+        // Smooth noise like the largest seen before any ball (8.8) must not count.
+        SynchronizedFeed sn = new SynchronizedFeed();
+        sn.setMode(SynchronizedFeed.Mode.PACED);
+        double tn = 0;
+        for (int i = 0; i < 40; i++) { tn += DT; sn.update(tn, true, true, 1497, 1500, 1600, true, 1500, tn - .2); }
+        for (double v : new double[]{1495, 1491, 1489, 1488, 1490, 1494, 1498}) {
+            tn += DT; sn.update(tn, true, true, 1497, v, 1600, true, 1480, tn - .2);
+        }
+        check(sn.shotCount() == 0, "9 ticks/s smooth noise must not count, got " + sn.shotCount());
+
+        // 5. A wheel that never recovers stays paused without a deadline.
         Sim s = new Sim(SynchronizedFeed.Mode.PACED, 1440);
-        s.feed.setPacedRecovery(25, .05, .30);
+        s.feed.setPacedRecovery(25, .05);
         s.recoverRate = 0;
         for (int i = 0; i < 200; i++) s.step(true);
-        check(s.feed.recoverTimeouts() >= 1, "Stalled recovery times out instead of hanging");
-        check(s.contactSpeeds.size() >= 2, "Feeding resumes after a timeout");
+        check(s.feed.state() == SynchronizedFeed.State.RECOVER && s.feed.recoverTimeouts() == 0,
+                "Stalled recovery waits without a timeout");
+        check(s.contactSpeeds.size() == 1 && !s.feed.intakeEnabled() && s.feed.transferTarget() == 0,
+                "Elapsed time cannot release an unrecovered wheel");
 
         // 6. Settings cannot change mid-batch; releasing the request returns to IDLE.
         boolean threw = false;
@@ -146,7 +202,7 @@ public final class PacedFeedRegression {
 
         System.out.printf("Model contact speeds  continuous %s (volley %.2f s)%n", c.contactSpeeds, contVolley);
         System.out.printf("Model contact speeds  paced      %s (volley %.2f s)%n", p.contactSpeeds, pacedVolley);
-        System.out.println("Paced feed, shot detection, timeout, spacing and battery-throttle checks passed");
+        System.out.println("Paced feed, shot detection, unlimited recovery, spacing and battery-throttle checks passed");
     }
 
     static void check(boolean ok, String message) {

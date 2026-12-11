@@ -13,7 +13,9 @@ public final class ShootingCalibrationSession {
     }
     public final Target target;
     private Phase phase=Phase.DRIVE;
-    private int targetVelocity=1407, savedRows;
+    // Starts at the two-wheel hooded shooter's proven speed: 1527 at transfer 1300
+    // (1537 hit 45/48 with 3 long, run 1796690504186; 1527 confirmed by the team).
+    private int targetVelocity=1527, savedRows;
     private double x=Double.NaN,y=Double.NaN,heading=Double.NaN,poseTime=Double.NaN;
     private double turret=Double.NaN,turretHeading=Double.NaN,turretTime=Double.NaN;
     private int turretTicks;
