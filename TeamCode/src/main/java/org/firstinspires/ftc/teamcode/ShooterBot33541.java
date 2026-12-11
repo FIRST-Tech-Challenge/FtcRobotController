@@ -6,53 +6,48 @@ import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.DcMotorSimple;
 import com.qualcomm.robotcore.hardware.Servo;
-import com.qualcomm.robotcore.util.ElapsedTime;
 import com.qualcomm.robotcore.util.Range;
 
 import org.firstinspires.ftc.robotcore.external.navigation.CurrentUnit;
+import org.firstinspires.ftc.teamcode.subsystems.MecanumDrive;
 
 /**
- * Team 33541 shooter bot: three goBILDA 5203 (Yellow Jacket) motors named "shooter",
- * "intake" and "supply" in the active robot configuration.
+ * Team 33541 shooter bot TeleOp.
  *
- * Intake + supply: both always get the same power command, but "supply" is set to the
- * opposite direction, so the two spin in opposite (inverted) ways.
- *
- * Shooter: velocity control (RUN_USING_ENCODER) at a target RPM, and it coasts when off
- * instead of braking, so the flywheel isn't jerked to a stop.
- *
- * Servo: a positional servo named "servo". The left stick moves it; let go and it holds
- * (brakes at) its current position, because the last commanded position is kept.
+ * Hardware (names must match the active robot configuration):
+ *   LF, LB, RF, RB    - mecanum chassis motors (see MecanumDrive)
+ *   "shooter"         - goBILDA 5203 flywheel, velocity control
+ *   "intake"          - goBILDA 5203, spins opposite to "supply"
+ *   "supply"          - goBILDA 5203, feeds the shooter
+ *   "ballin"          - ball blocker servo that holds the 4 balls back; travels 0.0 to 0.7
+ *   "flower1"         - left flower servo (pollen); goes to 0 at START
+ *   "flower2"         - right flower servo, mirrored to flower1; goes to 1 at START
  *
  * Controls (gamepad1):
- *   Left stick Y     - move servo (push up = toward max); release to hold position
- *   Right trigger    - intake + supply IN  (power scales with how far you pull it)
- *   Left trigger     - intake + supply OUT (reverse, to clear a jam)
- *   A                - toggle intake + supply on/off at the set speed
- *   Dpad up/down     - intake/supply set speed +/- 10%
- *   Left bumper      - hold to run only "intake" at the set speed
- *   Right bumper     - hold to run only "supply" at the set speed
- *   X                - flip which way "supply" spins relative to "intake"
- *   B                - toggle shooter on/off
- *   Dpad right/left  - shooter target +/- 250 RPM
+ *   Left stick       - drive forward/back (Y) and strafe left/right (X)
+ *   Right stick X    - turn
+ *   Left trigger     - hold: intake at full speed
+ *   Right trigger    - hold: shoot (supply feeds the shooter at full speed)
+ *   B                - shooter on/off
+ *   Dpad up/down     - shooter target speed +/- 250 RPM
+ *   Y                - ball blocker: toggle between 0.0 and 0.7
+ *   X                - flowers: toggle between start position and the other end
+ *   A                - EMERGENCY STOP: hold to stop every motor; release to carry on
+ *
+ * Limelight: not fitted yet, to be added later.
  */
 @TeleOp(name = "33541: Shooter Bot", group = "33541")
 public class ShooterBot33541 extends LinearOpMode {
 
+    // ---------------- Hardware names ----------------
     private static final String SHOOTER_NAME = "shooter";
     private static final String INTAKE_NAME = "intake";
     private static final String SUPPLY_NAME = "supply";
-    private static final String SERVO_NAME = "servo";
+    private static final String BLOCKER_NAME = "ballin";
+    private static final String FLOWER1_NAME = "flower1";
+    private static final String FLOWER2_NAME = "flower2";
 
-    /** Servo travel limits (0.0-1.0). Narrow these if the mechanism hits a hard stop. */
-    private static final double SERVO_MIN = 0.0;
-    private static final double SERVO_MAX = 1.0;
-    /** Where the servo goes when START is pressed. */
-    private static final double SERVO_START = 1.0;
-    /** How far the servo moves per second at full stick. */
-    private static final double SERVO_SPEED_PER_SEC = 0.6;
-    private static final double STICK_DEADZONE = 0.05;
-
+    // ---------------- Shooter ----------------
     /**
      * Encoder ticks per OUTPUT shaft revolution of the shooter motor. The 5203 encoder gives
      * 28 counts per motor revolution, multiplied by the gearbox ratio:
@@ -60,157 +55,173 @@ public class ShooterBot33541 extends LinearOpMode {
      */
     private static final double SHOOTER_TICKS_PER_REV = 28.0;
     private static final double SHOOTER_MAX_RPM = 6000.0;
+    private static final double SHOOTER_START_RPM = 3000.0;
     private static final double SHOOTER_RPM_STEP = 250.0;
     /** Shooter counts as "READY" when within this fraction of the target. */
     private static final double SHOOTER_READY_TOLERANCE = 0.05;
 
+    // ---------------- Intake / supply ----------------
+    private static final double FEED_POWER = 1.0;
+
+    // ---------------- Ball blocker servo ----------------
+    /** Where the blocker sits at START. */
+    private static final double BLOCKER_START = 0.0;
+    /** The other end of the blocker's travel; it never goes past this. */
+    private static final double BLOCKER_OTHER = 0.7;
+
+    // ---------------- Flower servos ----------------
+    /**
+     * Flower position at START. flower2 is reversed, so the same value puts flower1 at 0 and
+     * flower2 at 1, and every move makes them turn opposite ways (mirrored).
+     */
+    private static final double FLOWER_START = 0.0;
+    private static final double FLOWER_OTHER = 1.0;
+
+    // ---------------- Driving ----------------
+    private static final double STICK_DEADZONE = 0.05;
     private static final double TRIGGER_DEADZONE = 0.05;
 
     @Override
     public void runOpMode() {
+        MecanumDrive drive = new MecanumDrive(hardwareMap);
         DcMotorEx shooter = hardwareMap.get(DcMotorEx.class, SHOOTER_NAME);
         DcMotorEx intake = hardwareMap.get(DcMotorEx.class, INTAKE_NAME);
         DcMotorEx supply = hardwareMap.get(DcMotorEx.class, SUPPLY_NAME);
-        Servo servo = hardwareMap.get(Servo.class, SERVO_NAME);
+        Servo blocker = hardwareMap.get(Servo.class, BLOCKER_NAME);
+        Servo flower1 = hardwareMap.get(Servo.class, FLOWER1_NAME);
+        Servo flower2 = hardwareMap.get(Servo.class, FLOWER2_NAME);
 
         shooter.setDirection(DcMotorSimple.Direction.REVERSE);
         shooter.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.FLOAT);
         shooter.setMode(DcMotor.RunMode.STOP_AND_RESET_ENCODER);
         shooter.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
 
-        // Same command, opposite rotation.
-        boolean supplyOpposite = true;
+        // Intake and supply spin opposite ways for the same command.
         intake.setDirection(DcMotorSimple.Direction.REVERSE);
         supply.setDirection(DcMotorSimple.Direction.FORWARD);
         for (DcMotorEx m : new DcMotorEx[]{intake, supply}) {
             m.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
-            m.setMode(DcMotor.RunMode.STOP_AND_RESET_ENCODER);
             m.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
         }
 
-        // Reversed: position p is sent to the servo as 1 - p. This doesn't move it during INIT.
-        servo.setDirection(Servo.Direction.REVERSE);
+        // Setting a direction doesn't move a servo, so nothing moves during INIT.
+        blocker.setDirection(Servo.Direction.REVERSE);
+        flower1.setDirection(Servo.Direction.FORWARD);
+        flower2.setDirection(Servo.Direction.REVERSE); // mirrored to flower1
 
-        double feedSpeed = 0.8;
-        boolean feedRunning = false;
-        double shooterTargetRpm = 3000.0;
+        double shooterTargetRpm = SHOOTER_START_RPM;
         boolean shooterOn = false;
+        boolean blockerAtStart = true;
+        boolean flowersAtStart = true;
 
-        boolean lastA = false, lastB = false, lastX = false;
-        boolean lastUp = false, lastDown = false, lastLeft = false, lastRight = false;
+        boolean lastB = false, lastY = false, lastX = false, lastUp = false, lastDown = false;
 
-        telemetry.addData("Hardware", "\"%s\", \"%s\", \"%s\", \"%s\" found - press START",
-                SHOOTER_NAME, INTAKE_NAME, SUPPLY_NAME, SERVO_NAME);
+        telemetry.addLine("33541 Shooter Bot ready - press START");
+        telemetry.addLine("Hold A at any time for EMERGENCY STOP");
         telemetry.update();
 
         waitForStart();
 
-        // Don't move the servo during INIT; send it to its start position once START is pressed.
-        double servoPos = SERVO_START;
-        servo.setPosition(servoPos);
-        ElapsedTime loopTimer = new ElapsedTime();
+        // Servos go to their start positions once START is pressed.
+        blocker.setPosition(BLOCKER_START);
+        flower1.setPosition(FLOWER_START);
+        flower2.setPosition(FLOWER_START);
 
         while (opModeIsActive()) {
-            double dt = loopTimer.seconds();
-            loopTimer.reset();
+            boolean eStop = gamepad1.a;
 
-            // ---------------- Servo ----------------
-            // Stick changes the target; with the stick released the target stays put, so the
-            // servo keeps holding (braking at) that position under load.
-            double servoStick = -gamepad1.left_stick_y; // stick Y is negative when pushed up
-            if (Math.abs(servoStick) > STICK_DEADZONE) {
-                servoPos = Range.clip(servoPos + servoStick * SERVO_SPEED_PER_SEC * dt,
-                        SERVO_MIN, SERVO_MAX);
+            if (eStop) {
+                // ---------------- EMERGENCY STOP ----------------
+                // Everything stops and all other buttons are ignored until A is released.
+                // Servos stay where they are. On release, the shooter goes back to its
+                // previous on/off state.
+                drive.stop();
+                shooter.setPower(0);
+                intake.setPower(0);
+                supply.setPower(0);
+            } else {
+                // ---------------- Edge-triggered buttons ----------------
+                if (gamepad1.b && !lastB) shooterOn = !shooterOn;
+
+                if (gamepad1.dpad_up && !lastUp) {
+                    shooterTargetRpm = Range.clip(shooterTargetRpm + SHOOTER_RPM_STEP, 0, SHOOTER_MAX_RPM);
+                }
+                if (gamepad1.dpad_down && !lastDown) {
+                    shooterTargetRpm = Range.clip(shooterTargetRpm - SHOOTER_RPM_STEP, 0, SHOOTER_MAX_RPM);
+                }
+
+                if (gamepad1.y && !lastY) {
+                    blockerAtStart = !blockerAtStart;
+                    blocker.setPosition(blockerAtStart ? BLOCKER_START : BLOCKER_OTHER);
+                }
+
+                if (gamepad1.x && !lastX) {
+                    flowersAtStart = !flowersAtStart;
+                    double pos = flowersAtStart ? FLOWER_START : FLOWER_OTHER;
+                    flower1.setPosition(pos);
+                    flower2.setPosition(pos);
+                }
+
+                // ---------------- Chassis ----------------
+                double forward = deadzone(-gamepad1.left_stick_y); // stick Y is negative when pushed up
+                double strafe = deadzone(gamepad1.left_stick_x);
+                double turn = deadzone(gamepad1.right_stick_x);
+                drive.drive(forward, strafe, turn);
+
+                // ---------------- Shooter ----------------
+                if (shooterOn) {
+                    shooter.setVelocity(rpmToTicksPerSec(shooterTargetRpm));
+                } else {
+                    shooter.setPower(0); // FLOAT: flywheel coasts down
+                }
+
+                // ---------------- Intake / supply (always full speed) ----------------
+                intake.setPower(gamepad1.left_trigger > TRIGGER_DEADZONE ? FEED_POWER : 0);
+                supply.setPower(gamepad1.right_trigger > TRIGGER_DEADZONE ? FEED_POWER : 0);
             }
-            servo.setPosition(servoPos);
 
-            // ---------------- Edge-triggered buttons ----------------
-            if (gamepad1.a && !lastA) feedRunning = !feedRunning;
-            lastA = gamepad1.a;
-
-            if (gamepad1.b && !lastB) shooterOn = !shooterOn;
             lastB = gamepad1.b;
-
-            if (gamepad1.x && !lastX) {
-                supplyOpposite = !supplyOpposite;
-                supply.setDirection(supplyOpposite ? DcMotorSimple.Direction.FORWARD
-                                                   : DcMotorSimple.Direction.REVERSE);
-            }
+            lastY = gamepad1.y;
             lastX = gamepad1.x;
-
-            if (gamepad1.dpad_up && !lastUp) feedSpeed = Range.clip(feedSpeed + 0.1, 0.1, 1.0);
             lastUp = gamepad1.dpad_up;
-            if (gamepad1.dpad_down && !lastDown) feedSpeed = Range.clip(feedSpeed - 0.1, 0.1, 1.0);
             lastDown = gamepad1.dpad_down;
 
-            if (gamepad1.dpad_right && !lastRight) {
-                shooterTargetRpm = Range.clip(shooterTargetRpm + SHOOTER_RPM_STEP, 0, SHOOTER_MAX_RPM);
-            }
-            lastRight = gamepad1.dpad_right;
-            if (gamepad1.dpad_left && !lastLeft) {
-                shooterTargetRpm = Range.clip(shooterTargetRpm - SHOOTER_RPM_STEP, 0, SHOOTER_MAX_RPM);
-            }
-            lastLeft = gamepad1.dpad_left;
-
-            // ---------------- Shooter ----------------
-            if (shooterOn) {
-                shooter.setVelocity(rpmToTicksPerSec(shooterTargetRpm));
-            } else {
-                shooter.setPower(0); // FLOAT: flywheel coasts down
-            }
+            // ---------------- Telemetry: current settings ----------------
             double shooterRpm = ticksPerSecToRpm(shooter.getVelocity());
-            boolean shooterReady = shooterOn
+            boolean shooterReady = shooterOn && !eStop
                     && Math.abs(shooterRpm - shooterTargetRpm) <= shooterTargetRpm * SHOOTER_READY_TOLERANCE;
 
-            // ---------------- Intake + supply (priority: triggers > bumpers > A toggle) ----------------
-            double intakePower;
-            double supplyPower;
-            String feedMode;
-            if (gamepad1.right_trigger > TRIGGER_DEADZONE) {
-                intakePower = supplyPower = gamepad1.right_trigger;
-                feedRunning = false;
-                feedMode = "IN (trigger)";
-            } else if (gamepad1.left_trigger > TRIGGER_DEADZONE) {
-                intakePower = supplyPower = -gamepad1.left_trigger;
-                feedRunning = false;
-                feedMode = "OUT (trigger)";
-            } else if (gamepad1.left_bumper || gamepad1.right_bumper) {
-                intakePower = gamepad1.left_bumper ? feedSpeed : 0;
-                supplyPower = gamepad1.right_bumper ? feedSpeed : 0;
-                feedMode = "single motor";
-            } else if (feedRunning) {
-                intakePower = supplyPower = feedSpeed;
-                feedMode = "ON (A toggle)";
-            } else {
-                intakePower = supplyPower = 0;
-                feedMode = "stopped";
+            if (eStop) {
+                telemetry.addLine("!!! EMERGENCY STOP - release A to continue !!!");
+                telemetry.addLine();
             }
-            intake.setPower(intakePower);
-            supply.setPower(supplyPower);
-
-            // ---------------- Telemetry ----------------
-            telemetry.addData("Controls", "B=shooter  Dpad L/R=RPM  RT=in  LT=out  A=feed on/off");
-            telemetry.addData("", "Dpad U/D=feed speed  LB=intake only  RB=supply only  X=flip supply");
-            telemetry.addData("", "L-stick Y=servo (release to hold)");
+            telemetry.addData("Controls", "Sticks=drive  LT=intake  RT=shoot  B=shooter");
+            telemetry.addData("", "Dpad U/D=shooter RPM  Y=blocker  X=flowers  A=E-STOP");
             telemetry.addLine();
-            telemetry.addData("Servo", "%.3f %s", servoPos,
-                    Math.abs(servoStick) > STICK_DEADZONE ? "(moving)" : "(holding)");
             telemetry.addData("Shooter", "%s | target %.0f RPM | actual %.0f RPM%s",
                     shooterOn ? "ON" : "OFF", shooterTargetRpm, shooterRpm,
                     shooterReady ? " | READY" : "");
             telemetry.addData("Shooter current", "%.2f A", shooter.getCurrent(CurrentUnit.AMPS));
-            telemetry.addLine();
-            telemetry.addData("Feed", "%s | set speed %.0f%%", feedMode, feedSpeed * 100);
-            telemetry.addData("Supply dir", supplyOpposite ? "opposite of intake"
-                                                           : "same as intake");
-            addMotorTelemetry("Intake", intake, intakePower);
-            addMotorTelemetry("Supply", supply, supplyPower);
+            telemetry.addData("Intake", "%s", intake.getPower() != 0 ? "RUNNING" : "stopped");
+            telemetry.addData("Supply (shoot)", "%s", supply.getPower() != 0 ? "RUNNING" : "stopped");
+            telemetry.addData("Ball blocker", "%.2f", blockerAtStart ? BLOCKER_START : BLOCKER_OTHER);
+            telemetry.addData("Flowers", "%s (flower1 %.1f, flower2 mirrored)",
+                    flowersAtStart ? "start" : "moved", flowersAtStart ? FLOWER_START : FLOWER_OTHER);
+            telemetry.addData("Drive LF / RF", "%.2f / %.2f",
+                    drive.leftFront.getPower(), drive.rightFront.getPower());
+            telemetry.addData("Drive LB / RB", "%.2f / %.2f",
+                    drive.leftBack.getPower(), drive.rightBack.getPower());
             telemetry.update();
         }
 
+        drive.stop();
         shooter.setPower(0);
         intake.setPower(0);
         supply.setPower(0);
+    }
+
+    private static double deadzone(double value) {
+        return Math.abs(value) < STICK_DEADZONE ? 0.0 : value;
     }
 
     private static double rpmToTicksPerSec(double rpm) {
@@ -219,10 +230,5 @@ public class ShooterBot33541 extends LinearOpMode {
 
     private static double ticksPerSecToRpm(double ticksPerSec) {
         return ticksPerSec * 60.0 / SHOOTER_TICKS_PER_REV;
-    }
-
-    private void addMotorTelemetry(String label, DcMotorEx motor, double power) {
-        telemetry.addData(label, "pwr %.2f | %.0f t/s | %.2f A",
-                power, motor.getVelocity(), motor.getCurrent(CurrentUnit.AMPS));
     }
 }

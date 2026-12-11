@@ -12,7 +12,7 @@ import com.qualcomm.robotcore.hardware.HardwareMap;
  *
  * If the robot drives backward when you push the stick forward, flip ALL FOUR directions.
  * If it spins in place instead of driving straight, flip only one side (left or right).
- * Use the wheel test buttons in DriveTeleOp33541 to check each wheel individually.
+ * The old wheel-test OpMode (DriveTeleOp33541, in git commit 898a052) checks each wheel alone.
  */
 public class MecanumDrive {
 
