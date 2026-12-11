@@ -20,8 +20,8 @@ import org.firstinspires.ftc.teamcode.subsystems.MecanumDrive;
  *   "intake"          - goBILDA 5203, spins opposite to "supply"
  *   "supply"          - goBILDA 5203, feeds the shooter
  *   "ballin"          - ball blocker servo that holds the 4 balls back; travels 0.0 to 0.5
- *   "flower1"         - left flower servo (pollen); goes to 0 at START
- *   "flower2"         - right flower servo, mirrored to flower1; goes to 1 at START
+ *   "flower1"         - left flower servo (pollen); goes to 0 at START, moves to 0.7
+ *   "flower2"         - right flower servo, mirrored to flower1; goes to 1 at START, moves to 0.3
  *
  * Controls (gamepad1):
  *   Left stick       - drive forward/back (Y) and strafe left/right (X)
@@ -31,7 +31,7 @@ import org.firstinspires.ftc.teamcode.subsystems.MecanumDrive;
  *   B                - shooter on/off
  *   Dpad up/down     - shooter target speed +/- 250 RPM
  *   Y                - ball blocker: toggle between 0.0 and 0.5
- *   X                - flowers: toggle between start position and the other end
+ *   X                - flowers: toggle between start and 0.7 of travel
  *   A                - EMERGENCY STOP: hold to stop every motor; release to carry on
  *
  * Limelight: not fitted yet, to be added later.
@@ -75,7 +75,7 @@ public class ShooterBot33541 extends LinearOpMode {
      * flower2 at 1, and every move makes them turn opposite ways (mirrored).
      */
     private static final double FLOWER_START = 0.0;
-    private static final double FLOWER_OTHER = 1.0;
+    private static final double FLOWER_OTHER = 0.7; // flowers move 0.7 from start
 
     // ---------------- Driving ----------------
     private static final double STICK_DEADZONE = 0.05;
