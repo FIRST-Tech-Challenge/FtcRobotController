@@ -19,18 +19,18 @@ import org.firstinspires.ftc.teamcode.subsystems.MecanumDrive;
  *   "shooter"         - goBILDA 5203 flywheel, velocity control
  *   "intake"          - goBILDA 5203, spins opposite to "supply"
  *   "supply"          - goBILDA 5203, feeds the shooter
- *   "ballin"          - ball blocker servo that holds the 4 balls back; travels 0.0 to 0.7
+ *   "ballin"          - ball blocker servo that holds the 4 balls back; travels 0.0 to 0.5
  *   "flower1"         - left flower servo (pollen); goes to 0 at START
  *   "flower2"         - right flower servo, mirrored to flower1; goes to 1 at START
  *
  * Controls (gamepad1):
  *   Left stick       - drive forward/back (Y) and strafe left/right (X)
  *   Right stick X    - turn
- *   Left trigger     - hold: intake at full speed
- *   Right trigger    - hold: shoot (supply feeds the shooter at full speed)
+ *   Right trigger    - hold: run intake + supply together at full speed
+ *   Left trigger     - hold: reverse intake + supply together (clear a jam)
  *   B                - shooter on/off
  *   Dpad up/down     - shooter target speed +/- 250 RPM
- *   Y                - ball blocker: toggle between 0.0 and 0.7
+ *   Y                - ball blocker: toggle between 0.0 and 0.5
  *   X                - flowers: toggle between start position and the other end
  *   A                - EMERGENCY STOP: hold to stop every motor; release to carry on
  *
@@ -67,7 +67,7 @@ public class ShooterBot33541 extends LinearOpMode {
     /** Where the blocker sits at START. */
     private static final double BLOCKER_START = 0.0;
     /** The other end of the blocker's travel; it never goes past this. */
-    private static final double BLOCKER_OTHER = 0.7;
+    private static final double BLOCKER_OTHER = 0.5;
 
     // ---------------- Flower servos ----------------
     /**
@@ -164,8 +164,11 @@ public class ShooterBot33541 extends LinearOpMode {
 
                 // ---------------- Chassis ----------------
                 double forward = deadzone(-gamepad1.left_stick_y); // stick Y is negative when pushed up
-                double strafe = deadzone(gamepad1.left_stick_x);
-                double turn = deadzone(gamepad1.right_stick_x);
+                // Strafe and turn are negated: on this robot they came out backwards while
+                // forward/back was right (usually means left and right motors are swapped
+                // in the configuration).
+                double strafe = deadzone(-gamepad1.left_stick_x);
+                double turn = deadzone(-gamepad1.right_stick_x);
                 drive.drive(forward, strafe, turn);
 
                 // ---------------- Shooter ----------------
@@ -175,9 +178,19 @@ public class ShooterBot33541 extends LinearOpMode {
                     shooter.setPower(0); // FLOAT: flywheel coasts down
                 }
 
-                // ---------------- Intake / supply (always full speed) ----------------
-                intake.setPower(gamepad1.left_trigger > TRIGGER_DEADZONE ? FEED_POWER : 0);
-                supply.setPower(gamepad1.right_trigger > TRIGGER_DEADZONE ? FEED_POWER : 0);
+                // ---------------- Intake / supply (always full speed, always together) ----------------
+                boolean run = gamepad1.right_trigger > TRIGGER_DEADZONE;
+                boolean reverse = gamepad1.left_trigger > TRIGGER_DEADZONE;
+                double feedPower;
+                if (run && !reverse) {
+                    feedPower = FEED_POWER;
+                } else if (reverse && !run) {
+                    feedPower = -FEED_POWER;
+                } else {
+                    feedPower = 0; // neither, or both at once
+                }
+                intake.setPower(feedPower);
+                supply.setPower(feedPower);
             }
 
             lastB = gamepad1.b;
@@ -195,15 +208,16 @@ public class ShooterBot33541 extends LinearOpMode {
                 telemetry.addLine("!!! EMERGENCY STOP - release A to continue !!!");
                 telemetry.addLine();
             }
-            telemetry.addData("Controls", "Sticks=drive  LT=intake  RT=shoot  B=shooter");
+            telemetry.addData("Controls", "Sticks=drive  RT=feed  LT=reverse  B=shooter");
             telemetry.addData("", "Dpad U/D=shooter RPM  Y=blocker  X=flowers  A=E-STOP");
             telemetry.addLine();
             telemetry.addData("Shooter", "%s | target %.0f RPM | actual %.0f RPM%s",
                     shooterOn ? "ON" : "OFF", shooterTargetRpm, shooterRpm,
                     shooterReady ? " | READY" : "");
             telemetry.addData("Shooter current", "%.2f A", shooter.getCurrent(CurrentUnit.AMPS));
-            telemetry.addData("Intake", "%s", intake.getPower() != 0 ? "RUNNING" : "stopped");
-            telemetry.addData("Supply (shoot)", "%s", supply.getPower() != 0 ? "RUNNING" : "stopped");
+            double feedNow = intake.getPower();
+            telemetry.addData("Intake + supply", feedNow > 0 ? "RUNNING"
+                                               : feedNow < 0 ? "REVERSE" : "stopped");
             telemetry.addData("Ball blocker", "%.2f", blockerAtStart ? BLOCKER_START : BLOCKER_OTHER);
             telemetry.addData("Flowers", "%s (flower1 %.1f, flower2 mirrored)",
                     flowersAtStart ? "start" : "moved", flowersAtStart ? FLOWER_START : FLOWER_OTHER);
