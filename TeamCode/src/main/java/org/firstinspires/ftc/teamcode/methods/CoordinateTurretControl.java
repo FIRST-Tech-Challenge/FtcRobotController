@@ -2,8 +2,11 @@ package org.firstinspires.ftc.teamcode.methods;
 
 /** Stage 2 position feedback only; no vision or motion feedforward. */
 public final class CoordinateTurretControl {
-    /** Stage 2 only: measured +358 ticks left and -359 right over physical 90-degree turns. */
-    public static final double TICKS_PER_DEGREE = (358.0 + 359.0) / (2.0 * 90.0);
+    /**
+     * New rotation gears, measured by hand over physical 90-degree turns: +363 ticks left, -350 right
+     * (Turret Encoder Scale test). Previous gears: +358 left, -359 right (3.983 ticks/deg).
+     */
+    public static final double TICKS_PER_DEGREE = (363.0 + 350.0) / (2.0 * 90.0);
     public static final double MIN_DEG = -180;
     public static final double MAX_DEG = 180;
     public static final double MAX_POWER = 0.4;
@@ -25,8 +28,15 @@ public final class CoordinateTurretControl {
 
     public static Result calculate(double relativeBearingDeg, double encoderDeg,
                                    int encoderSignForLeft, double kS) {
+        return calculate(relativeBearingDeg, encoderDeg, encoderSignForLeft, kS, TOLERANCE_DEG);
+    }
+
+    /** Per-use tolerance; shared aiming defaults remain unchanged. */
+    public static Result calculate(double relativeBearingDeg, double encoderDeg,
+                                   int encoderSignForLeft, double kS, double toleranceDeg) {
         if (!Double.isFinite(relativeBearingDeg) || !Double.isFinite(encoderDeg)
-                || Math.abs(encoderSignForLeft) != 1 || !Double.isFinite(kS) || kS < 0) {
+                || Math.abs(encoderSignForLeft) != 1 || !Double.isFinite(kS) || kS < 0
+                || !Double.isFinite(toleranceDeg) || toleranceDeg < 0) {
             return new Result(false, Double.NaN, Double.NaN, 0);
         }
         double target = Math.toDegrees(Math.atan2(
@@ -36,7 +46,7 @@ public final class CoordinateTurretControl {
         // Do not wrap the error across the rear mechanical boundary.
         // An unreachable bearing stops output rather than aiming at a limit.
         boolean reachable = target >= MIN_DEG && target <= MAX_DEG;
-        double power = reachable && Math.abs(error) > TOLERANCE_DEG
+        double power = reachable && Math.abs(error) > toleranceDeg
                 ? Math.max(-MAX_POWER, Math.min(MAX_POWER,
                         KP * error + Math.copySign(kS, error))) : 0;
         return new Result(reachable, target, error, limitPower(encoderDeg, power));

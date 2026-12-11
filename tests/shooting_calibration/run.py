@@ -14,6 +14,13 @@ with tempfile.TemporaryDirectory(prefix='shooting-calibration-') as out:
                     str(Path(__file__).with_name('ShootingCalibrationRegression.java'))], check=True)
     subprocess.run(['java', '-cp', out,
                     'org.firstinspires.ftc.teamcode.methods.ShootingCalibrationRegression'], check=True)
+    subprocess.run(['javac', '-d', out,
+                    str(SOURCES / 'CoordinateTurretControl.java'),
+                    str(SOURCES / 'TurretHoldControl.java'),
+                    str(SOURCES / 'ManualTurretPositionHold.java'),
+                    str(Path(__file__).with_name('ManualTurretPositionHoldRegression.java'))], check=True)
+    subprocess.run(['java', '-cp', out,
+                    'org.firstinspires.ftc.teamcode.methods.ManualTurretPositionHoldRegression'], check=True)
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(ROOT / 'tests'))

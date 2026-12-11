@@ -11,13 +11,14 @@ public final class WaypointShootingRegression {
         control.update(now, p.x, p.y, p.headingDeg, p.turretDeg, true);
     }
     private static final class Motor {
-        double power, velocity;
+        double power, velocity, position;
         final DcMotorEx device = (DcMotorEx) Proxy.newProxyInstance(DcMotorEx.class.getClassLoader(),
                 new Class<?>[]{DcMotorEx.class}, (proxy, method, args) -> {
                     switch (method.getName()) {
                         case "setPower": power = (double) args[0]; return null;
                         case "getPower": return power;
                         case "getVelocity": return velocity;
+                        case "getCurrentPosition": return (int)Math.round(position);
                         case "setMode": case "setDirection": case "setZeroPowerBehavior": return null;
                         default: throw new AssertionError("Unexpected motor call " + method);
                     }
@@ -30,7 +31,7 @@ public final class WaypointShootingRegression {
                 new Class<?>[]{VoltageSensor.class}, (proxy, method, args) -> 12.0);
         final Servo ramp = (Servo) Proxy.newProxyInstance(Servo.class.getClassLoader(), new Class<?>[]{Servo.class},
                 (proxy, method, args) -> null);
-        final Launcher launcher = new Launcher(f.device, Collections.singletonList(battery));
+        final Launcher launcher = new Launcher(f.device, Collections.singletonList(battery), () -> (long)(time * 1e9));
         final Transfer transfer = new Transfer(t.device, Collections.singletonList(battery));
         final Intake intake = new Intake(i.device, ramp);
         final ShootingCoordinator shooting = new ShootingCoordinator(launcher, transfer, intake, () -> time);
@@ -39,7 +40,7 @@ public final class WaypointShootingRegression {
         final ShootingWaypoints.Point point = ShootingWaypoints.ALL.get(4);
         Rig() { waypoint.select(0, point.x, point.y, point.headingDeg); }
         void tick(boolean trigger, boolean atPose, double speed) {
-            time += .02; f.velocity = -speed; t.velocity = transfer.getTargetVelocity();
+            time += .02; f.velocity = -speed; f.position += f.velocity * .02; t.velocity = transfer.getTargetVelocity();
             waypoint.update(time, point.x + (atPose ? 0 : 3), point.y, point.headingDeg,
                     point.turretDeg, atPose);
             if (volley.active() && !waypoint.ready()) volley.cancelFeed("Lost shooting pose");

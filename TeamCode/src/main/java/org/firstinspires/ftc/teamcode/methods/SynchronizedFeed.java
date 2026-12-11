@@ -17,20 +17,47 @@ public final class SynchronizedFeed {
     public enum State { IDLE, WAIT_FLYWHEEL, RAMP_TRANSFER, FEED, RECOVER, FAULT }
     public enum Mode { CONTINUOUS, PACED }
 
-    public static final double TRANSFER_TARGET = 1440, RAMP_SECONDS = .100;
+    /**
+     * Shooting transfer speed, ticks/s. One place to change. History: "1440" really ran about 1800
+     * before the transfer encoder fix; a true 1440 landed shorter; 1720 hit best (29/48) but the
+     * transfer was at full power 43-46% of the time below 11.2 V (volley test 1796435217611),
+     * averaging about 1630. 1600 kept headroom on a tired battery. At 1500 (run 1796437655240)
+     * balls meeting the flywheel with the transfer under 1450 hit 10/15, over 1550 only 2/18,
+     * so 1000 tests whether a slow arrival is the fix. 1000 hit 23/48 (run 1796439014987). After
+     * removing noodles and retuning: 700 9/16, 1000 4/16, 1300 10/16 (run 1796678517451); 1300 to confirm.
+     * Flywheel 1517 sweep (run 1797020683606): 1100 15/16, 1300 13/16, 1500 16/16; no clear transfer effect, kept 1300.
+     */
+    public static final double TRANSFER_TARGET = 1300, RAMP_SECONDS = .100;
     public static final double FLYWHEEL_TOLERANCE = 50, FLYWHEEL_DWELL = .100;
 
-    // Shot detection. Logged dips were 60-150 ticks/s; steady-state noise is about +/-20.
+    // Shot detection on raw SDK velocity, which moves in 20 ticks/s steps. Volley test
+    // 1796416652599 (target 1497): detected balls dropped 77, missed balls 57 (one step short
+    // of 60), steady noise reached 37. 45 catches the 57s and ignores the 37s.
     /** A drop this far below min(recent peak, target) counts as a ball contact. */
-    public static final double SHOT_DROP = 60;
+    public static final double SHOT_DROP = 45;
     /** After a contact, the wheel must rise this far above the dip minimum to re-arm. */
     public static final double SHOT_REARM_RISE = 40;
+    /**
+     * PACED: while recovering with the transfer stopped (|speed| below this), no new ball can be
+     * pushed in, so a second dip is the same ball and is not counted. Volley test 1796430207239:
+     * every double count happened with the transfer at -60..0 ticks/s; every real contact had it
+     * above 1000. A time lockout would not work: a real pair arrived 0.15 s apart.
+     */
+    public static final double TRANSFER_STOPPED_TICKS = 150;
+    /**
+     * PACED backup counter on the smooth 200 ms position velocity (about +/-2 noise, no 20-tick
+     * steps). The raw detector misses balls whose raw dip lands one 20-tick step short (37 at target
+     * 1497). Replayed on four volley tests (1796431268107 .. 1796433946403), every ball showed a
+     * smooth dip of 25-61 ticks/s; counts were identical for limits 12-20. Volley test 1796435217611:
+     * softest real dip 15, largest pre-ball noise 8.8, so 12 sits in the middle.
+     */
+    public static final double SMOOTH_SHOT_DROP = 12, SMOOTH_REARM_RISE = 10;
+    /** A raw and a smooth detection this close together are the same ball (smooth lags ~0.1 s). */
+    public static final double SOURCE_MERGE_SECONDS = .25;
 
     // Paced-mode defaults; a test can change them per instance while idle.
     public static final double PACED_RECOVER_TOLERANCE = 25;
     public static final double PACED_RECOVER_DWELL = .050;
-    /** If the wheel never settles, resume anyway rather than stalling the batch. */
-    public static final double PACED_MAX_RECOVER_SECONDS = .800;
 
     private State state = State.IDLE;
     private double phaseStart, lastTime = Double.NaN, fStable = Double.NaN;
@@ -43,13 +70,15 @@ public final class SynchronizedFeed {
     private double transferSetpoint = TRANSFER_TARGET;
     private double pacedTolerance = PACED_RECOVER_TOLERANCE;
     private double pacedDwell = PACED_RECOVER_DWELL;
-    private double pacedMaxRecover = PACED_MAX_RECOVER_SECONDS;
     private double pacedStable = Double.NaN;
 
     // Shot detector
     private boolean inDip;
     private double peakSinceArm = Double.NaN, dipMin = Double.NaN;
-    private int shotCount, recoverTimeouts;
+    private boolean smoothInDip;
+    private double smoothPeak = Double.NaN, smoothDipMin = Double.NaN;
+    private double lastRawShotTime = Double.NaN, lastSmoothShotTime = Double.NaN;
+    private int shotCount;
     private boolean shotThisUpdate;
     private double lastShotTime = Double.NaN, lastRecoverSeconds = Double.NaN;
 
@@ -74,15 +103,14 @@ public final class SynchronizedFeed {
         transferSetpoint = ticksPerSecond;
     }
 
-    /** Paced recovery: |target - flywheel| <= tolerance held for dwell; resume anyway after maxSeconds. */
-    public void setPacedRecovery(double tolerance, double dwellSeconds, double maxSeconds) {
-        if (!(tolerance > 0) || !(dwellSeconds >= 0) || !(maxSeconds > 0)
-                || !Double.isFinite(tolerance) || !Double.isFinite(dwellSeconds) || !Double.isFinite(maxSeconds))
-            throw new IllegalArgumentException("Finite tolerance > 0, dwell >= 0, max > 0 required");
+    /** Recovery waits for this tolerance and dwell with no deadline. */
+    public void setPacedRecovery(double tolerance, double dwellSeconds) {
+        if (!(tolerance > 0) || !(dwellSeconds >= 0)
+                || !Double.isFinite(tolerance) || !Double.isFinite(dwellSeconds))
+            throw new IllegalArgumentException("Finite tolerance > 0 and dwell >= 0 required");
         requireIdle();
         pacedTolerance = tolerance;
         pacedDwell = dwellSeconds;
-        pacedMaxRecover = maxSeconds;
     }
 
     private void requireIdle() {
@@ -103,8 +131,8 @@ public final class SynchronizedFeed {
     public double lastShotTime() { return lastShotTime; }
     /** PACED only: seconds the most recent RECOVER phase lasted. */
     public double lastRecoverSeconds() { return lastRecoverSeconds; }
-    /** PACED only: recoveries that hit the max time and resumed without settling. */
-    public int recoverTimeouts() { return recoverTimeouts; }
+    /** Retained for existing CSV schemas; recovery has no timeout. */
+    public int recoverTimeouts() { return 0; }
 
     public void cancel() {
         transferTarget = 0; intakeEnabled = false;
@@ -123,6 +151,19 @@ public final class SynchronizedFeed {
     /** TeleOp can request feeding independently of flywheel enable/readiness. */
     public void update(double now, boolean request, boolean wheelEnabled,
                        double target, double flywheel, double transfer, boolean waitForFlywheel) {
+        updateSignals(now, request, wheelEnabled, target, flywheel, transfer, waitForFlywheel, flywheel, false, Double.NaN);
+    }
+
+    /** Smooth velocity gates readiness; fast velocity detects contact and vetoes premature recovery. */
+    public void update(double now, boolean request, boolean wheelEnabled,
+                       double target, double flywheel, double transfer, boolean waitForFlywheel,
+                       double fastFlywheel, double positionWindowStart) {
+        updateSignals(now, request, wheelEnabled, target, flywheel, transfer, waitForFlywheel, fastFlywheel, true, positionWindowStart);
+    }
+
+    private void updateSignals(double now, boolean request, boolean wheelEnabled,
+                       double target, double flywheel, double transfer, boolean waitForFlywheel,
+                       double fastFlywheel, boolean positionFeedback, double positionWindowStart) {
         boolean wasFeeding = intakeEnabled;
         transferTarget = 0; intakeEnabled = false; shotThisUpdate = false;
         if (state == State.FAULT) return;
@@ -137,14 +178,27 @@ public final class SynchronizedFeed {
             resetShotDetector();
             transition(waitForFlywheel ? State.WAIT_FLYWHEEL : State.RAMP_TRANSFER, now);
         }
-        boolean fReady = Math.abs(target - flywheel) <= FLYWHEEL_TOLERANCE;
+        if (waitForFlywheel && (!Double.isFinite(flywheel) || !Double.isFinite(fastFlywheel)
+                || (positionFeedback && (!Double.isFinite(positionWindowStart) || positionWindowStart > now)))) {
+            fStable = pacedStable = Double.NaN;
+            if (state != State.RECOVER) transition(State.WAIT_FLYWHEEL, now);
+            return;
+        }
+        boolean fReady = Math.abs(target - flywheel) <= FLYWHEEL_TOLERANCE
+                && Math.abs(target - fastFlywheel) <= FLYWHEEL_TOLERANCE;
         fStable = since(fReady, fStable, now);
         if (state == State.RAMP_TRANSFER || state == State.FEED || state == State.RECOVER) {
-            shotThisUpdate = detectShot(now, target, flywheel);
+            boolean transferStopped = mode == Mode.PACED && state == State.RECOVER
+                    && Double.isFinite(transfer) && Math.abs(transfer) < TRANSFER_STOPPED_TICKS;
+            shotThisUpdate = Double.isFinite(fastFlywheel) && detectShot(now, target, fastFlywheel, transferStopped);
+            // PACED only, and only when 'flywheel' is the smooth position velocity.
+            if (!shotThisUpdate && mode == Mode.PACED && positionFeedback && Double.isFinite(flywheel))
+                shotThisUpdate = detectSmoothShot(now, target, flywheel, transferStopped);
         }
-        if (mode == Mode.PACED && shotThisUpdate
-                && (state == State.RAMP_TRANSFER || state == State.FEED)) {
+        if (waitForFlywheel && mode == Mode.PACED && shotThisUpdate
+                && (state == State.RAMP_TRANSFER || state == State.FEED || state == State.RECOVER)) {
             // Stop pushing the next ball while the wheel recovers from this one.
+            // A second detected contact during recovery restarts freshness and dwell for the newest ball.
             transition(State.RECOVER, now);
             pacedStable = Double.NaN;
         }
@@ -167,11 +221,12 @@ public final class SynchronizedFeed {
                 break;
             case RECOVER:
                 if (mode == Mode.PACED) {
-                    boolean settled = Math.abs(target - flywheel) <= pacedTolerance;
+                    boolean settled = Math.abs(target - flywheel) <= pacedTolerance
+                            && Math.abs(target - fastFlywheel) <= pacedTolerance
+                            && (!positionFeedback || (elapsed >= FlywheelFeedback.WINDOW_SECONDS
+                                    && positionWindowStart >= phaseStart));
                     pacedStable = since(settled, pacedStable, now);
-                    boolean timedOut = elapsed >= pacedMaxRecover;
-                    if (held(pacedStable, now, pacedDwell) || timedOut) {
-                        if (timedOut && !held(pacedStable, now, pacedDwell)) recoverTimeouts++;
+                    if (held(pacedStable, now, pacedDwell)) {
                         lastRecoverSeconds = elapsed;
                         transition(State.RAMP_TRANSFER, now);
                         // The ramp starts from zero on the next update.
@@ -188,11 +243,13 @@ public final class SynchronizedFeed {
 
     private void resetShotDetector() {
         inDip = false; peakSinceArm = Double.NaN; dipMin = Double.NaN;
-        shotCount = 0; recoverTimeouts = 0;
+        smoothInDip = false; smoothPeak = Double.NaN; smoothDipMin = Double.NaN;
+        lastRawShotTime = Double.NaN; lastSmoothShotTime = Double.NaN;
+        shotCount = 0;
         lastShotTime = Double.NaN; lastRecoverSeconds = Double.NaN;
     }
 
-    private boolean detectShot(double now, double target, double flywheel) {
+    private boolean detectShot(double now, double target, double flywheel, boolean transferStopped) {
         if (!Double.isFinite(flywheel) || !Double.isFinite(target) || target <= 0) return false;
         if (!inDip) {
             if (Double.isNaN(peakSinceArm) || flywheel > peakSinceArm) peakSinceArm = flywheel;
@@ -200,6 +257,11 @@ public final class SynchronizedFeed {
             double reference = Math.min(peakSinceArm, target);
             if (reference - flywheel >= SHOT_DROP) {
                 inDip = true; dipMin = flywheel;
+                // Same ball (transfer stopped): track the dip so the detector re-arms, but do not count.
+                if (transferStopped) return false;
+                lastRawShotTime = now;
+                // Smooth counter already counted this ball just before the raw dip crossed.
+                if (within(now, lastSmoothShotTime, SOURCE_MERGE_SECONDS)) return false;
                 shotCount++; lastShotTime = now;
                 return true;
             }
@@ -210,6 +272,31 @@ public final class SynchronizedFeed {
             }
         }
         return false;
+    }
+
+    /** Backup counter on smooth velocity; merges with raw detections of the same ball. */
+    private boolean detectSmoothShot(double now, double target, double smooth, boolean transferStopped) {
+        if (!Double.isFinite(target) || target <= 0) return false;
+        if (!smoothInDip) {
+            if (Double.isNaN(smoothPeak) || smooth > smoothPeak) smoothPeak = smooth;
+            if (Math.min(smoothPeak, target) - smooth >= SMOOTH_SHOT_DROP) {
+                smoothInDip = true; smoothDipMin = smooth;
+                // In RECOVER the transfer is commanded off; the raw detector handles any momentum-carried
+                // ball, and a late smooth dip there is the ball already counted.
+                if (transferStopped || state == State.RECOVER
+                        || within(now, lastRawShotTime, SOURCE_MERGE_SECONDS)) return false;
+                shotCount++; lastShotTime = now; lastSmoothShotTime = now;
+                return true;
+            }
+        } else {
+            smoothDipMin = Math.min(smoothDipMin, smooth);
+            if (smooth - smoothDipMin >= SMOOTH_REARM_RISE) { smoothInDip = false; smoothPeak = smooth; }
+        }
+        return false;
+    }
+
+    private static boolean within(double now, double then, double seconds) {
+        return Double.isFinite(then) && now - then >= 0 && now - then <= seconds;
     }
 
     private void transition(State next, double now) { state = next; phaseStart = now; }

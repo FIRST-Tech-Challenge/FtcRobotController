@@ -114,7 +114,8 @@ Already saved corrections are retained until STOP. These checks affect learning
 only; they do not introduce new shooting or arrival settle gates.
 
 Both D-pad directions together cancel automatic control but command zero jog
-power and do not create a new learned correction. Releasing the D-pad stops jog power; automatic turret aiming stays off
+power and do not create a new learned correction. Releasing the D-pad holds the
+release angle relative to the chassis; automatic waypoint aiming stays off
 until a fresh left-bumper waypoint selection. Jog power is 0.25 with the existing
 motor sign, motor-validity guards and software travel limits.
 
@@ -147,8 +148,9 @@ The automatic volley owns both feed motors while active, so held triggers cannot
 bypass its readiness/recovery pauses.
 
 Moving a GP1 stick releases the path/hold in the same loop and stops active
-intake/transfer feeding, leaves the flywheel's prior on/off state, and stops turret
-correction. Releasing the sticks resumes ordinary Pedro drive-or-hold behavior
+intake/transfer feeding, leaves the flywheel's prior on/off state, and replaces the
+waypoint turret target with the current chassis-relative angle. The turret holds
+that angle during manual driving. Releasing the sticks resumes ordinary Pedro drive-or-hold behavior
 at the new location; it does not return to the shooting waypoint. Another left-bumper
 tap is required to reselect. Manual triggers held through START, takeover,
 cancellation or a volley must be released before they can run their motors again.
@@ -159,6 +161,14 @@ invalid localization/reference still cancels
 feeding. A travel timeout
 of 12 seconds or invalid pose cancels navigation and feeding. STOP stops the
 drivetrain, turret and all shooting mechanisms.
+
+Turret waypoint aiming and idle/manual-drive position holding share the validated
+`hold-1660260279` settings with Shooting Field Calibration: `KP=0.100`,
+`KD=0.0015`, minimum correction power `0.120`, tolerance `0.25` degrees and maximum
+power `0.40`. START holds the current turret angle without seeking a waypoint.
+Automatic holding requires the confirmed reference and valid motor feedback.
+GP1 BACK removes turret power while held. STOP removes power. Panels show the
+actual +/-0.25-degree band; driver telemetry shows hold target and gains.
 
 ## Verification and limits
 

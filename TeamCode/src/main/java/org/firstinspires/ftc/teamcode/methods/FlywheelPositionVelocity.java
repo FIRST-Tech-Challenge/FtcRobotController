@@ -2,7 +2,7 @@ package org.firstinspires.ftc.teamcode.methods;
 
 import java.util.ArrayDeque;
 
-/** Trailing least-squares position slope. Diagnostic only: never used as control feedback yet. */
+/** Trailing least-squares encoder velocity; reports observation age and invalidates stale windows. */
 public final class FlywheelPositionVelocity {
     private final double windowSeconds;
     private final ArrayDeque<Sample> samples = new ArrayDeque<>();
@@ -62,6 +62,9 @@ public final class FlywheelPositionVelocity {
 
     public double spanSeconds() { return span; }
     public double centerAgeSeconds() { return age; }
+    public double windowStartSeconds() {
+        return Double.isFinite(velocity) ? samples.peekFirst().time : Double.NaN;
+    }
 
     private static final class Sample {
         final double time;

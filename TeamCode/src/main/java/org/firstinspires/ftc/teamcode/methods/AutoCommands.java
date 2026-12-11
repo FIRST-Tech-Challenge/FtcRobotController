@@ -173,7 +173,7 @@ public class AutoCommands {
     /** Opt in before shooting: same feed speed and recovery defaults as MainTeleOp. */
     public void enablePacedShooting() {
         shooting.setFeedMode(SynchronizedFeed.Mode.PACED);
-        shooting.setTransferSetpoint(1440);
+        shooting.setTransferSetpoint(SynchronizedFeed.TRANSFER_TARGET);
     }
 
     /** Preserve a short full-speed pulse instead of cancelling it during readiness/ramp. */

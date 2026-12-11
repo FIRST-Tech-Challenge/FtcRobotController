@@ -36,7 +36,21 @@ left, with the existing +/-180-degree manual travel bounds.
    and Pedro holds that pose. The phase becomes AIM.
 3. Use **GP2 D-pad LEFT/RIGHT** to aim the turret manually. The display shows live
    turret degrees. Jog power is 0.25, with existing motor/encoder sign conversion
-   and travel limits. Release the D-pad before taking the snapshot.
+   and travel limits. Release the D-pad before taking the snapshot. The turret
+   actively holds its release angle relative to the chassis. It also holds forward
+   after START, and retains its last hold angle while driving between samples.
+   This uses validated `KP=0.100`, `KD=0.0015`, minimum correction power `0.120`,
+   0.25-degree tolerance and a 0.4 power cap; it does not aim automatically or hold
+   a field-relative direction. Telemetry
+   shows the hold target, error and applied power. STOP removes turret power.
+   Tap **GP1 LB** to reduce hold tolerance or **GP1 RB** to increase it by 0.05
+   degrees. Range is 0.00–1.50 degrees; telemetry shows the current value. Holding
+   a bumper does not repeat; pressing both makes no change. Adjustment is available
+   in every running phase and applies only to this OpMode run, starting at 0.25 degrees.
+   If gear teeth slip downstream of the encoder, this control cannot detect that
+   lost alignment; fix the gear engagement before trusting calibration samples.
+   For automatic stationary gain and tolerance trials, use the separate
+   [Turret Hold Auto Tune](turret-hold-tuning.md) diagnostic.
 4. Press **GP1 B** to capture turret degrees, raw encoder ticks, capture time and
    robot heading. Phase becomes SPEED. B can be pressed again to recapture.
 5. Use **GP2 D-pad UP/DOWN** (available in every capture phase, including before B) to
@@ -148,7 +162,8 @@ Closing the OpMode does not turn an incomplete point into a row.
 ## Validation
 
 `python3 tests/shooting_calibration/run.py` checks capture ordering, incomplete and
-duplicate saves, invalidated turret captures, speed carryover, repeat controls,
+duplicate saves, invalidated turret captures, active turret hold and jog release,
+hold limits and sensor faults, speed carryover, repeat controls,
 recent speed statistics, CSV column count/escaping, durable rows, partial-tail
 retry and unique filenames. It also checks independent manual intake/transfer,
 Y-triggered automatic spin-up, P1440

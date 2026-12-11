@@ -17,7 +17,7 @@ public final class OuttakeRegression {
         @Override public <T> T get(Class<? extends T> type, String name) { return type.cast(devices.get(name)); }
     }
     private static final class Motor {
-        double power, velocity;
+        double power, velocity, position;
         int velocityReads, writes;
         DcMotor.RunMode mode;
         final DcMotorEx device = (DcMotorEx) Proxy.newProxyInstance(DcMotorEx.class.getClassLoader(),
@@ -29,6 +29,7 @@ public final class OuttakeRegression {
                         case "setPower": power = (double) args[0]; writes++; return null;
                         case "getPower": return power;
                         case "getVelocity": velocityReads++; return velocity;
+                        case "getCurrentPosition": return (int)Math.round(position);
                         case "getDeviceName": case "getConnectionInfo": return "fake motor";
                         case "getManufacturer": return HardwareDevice.Manufacturer.Other;
                         case "hashCode": return System.identityHashCode(proxy);
@@ -39,7 +40,7 @@ public final class OuttakeRegression {
     }
     private static final class Rig {
         final Motor f = new Motor(), t = new Motor(), i = new Motor();
-        double battery = 12;
+        double battery = 12, time;
         final TestHardwareMap map = new TestHardwareMap();
         final VoltageSensor voltage = (VoltageSensor) Proxy.newProxyInstance(VoltageSensor.class.getClassLoader(),
                 new Class<?>[]{VoltageSensor.class}, (proxy, method, args) -> {
@@ -70,8 +71,9 @@ public final class OuttakeRegression {
             map.add("fWheel", f.device); map.add("LaunchMech", t.device);
             map.add("Intake", i.device); map.add("Ramp", ramp); map.add("battery", voltage);
             map.voltageSensor.put("battery", voltage);
-            launcher = new Launcher(map); transfer = new Transfer(map); intake = new Intake(map);
+            launcher = new Launcher(f.device, java.util.Collections.singletonList(voltage), () -> (long)(time * 1e9)); transfer = new Transfer(map); intake = new Intake(map);
         }
+        void update() { time += .02; f.position += f.velocity * .02; launcher.update(); }
         void reverse() { launcher.outtake(); transfer.outtake(); intake.outtake(); }
         void stopped() { near(f.power, 0, "Flywheel stopped"); near(t.power, 0, "Transfer stopped"); near(i.power, 0, "Intake stopped"); }
     }
@@ -83,24 +85,27 @@ public final class OuttakeRegression {
         check(!r.launcher.isFlywheelsOn() && !r.transfer.isFlywheelsOn(), "Reverse does not enable forward control");
         check(r.f.velocityReads == 0 && r.t.velocityReads == 0, "Reverse is independent of encoder/PID reads");
         r.battery = Double.NaN; r.f.velocity = r.t.velocity = Double.NaN;
-        r.launcher.update(); r.transfer.update();
+        r.update(); r.transfer.update();
         near(r.f.power, -.4, "Update cannot overwrite reverse even without sensor readings");
         near(r.t.power, -.4, "Transfer update cannot overwrite reverse");
         r.launcher.stopOuttake(); r.transfer.stopOuttake(); r.intake.stop(); r.stopped();
         check(!r.launcher.isFlywheelsOn(), "Release preserves prior OFF state");
         r = new Rig(); r.launcher.toggleOn(); r.transfer.setTargetVelocity(1440);
         r.f.velocity = -r.launcher.getTargetVelocity(); r.t.velocity = 1440;
-        r.launcher.update(); r.transfer.update();
+        for(int n=0;n<20;n++) r.update(); r.transfer.update();
         double fTarget = r.launcher.getTargetVelocity(), fPower = r.f.power, tPower = r.t.power;
         check(fPower > 0 && tPower > 0, "Baseline forward control works before reverse");
         r.reverse();
-        for (int n = 0; n < 20; n++) { r.launcher.update(); r.transfer.update(); }
+        for (int n = 0; n < 20; n++) { r.update(); r.transfer.update(); }
         near(r.f.power, -.4, "Holding reverse stays negative");
         near(r.launcher.getTargetVelocity(), fTarget, "Forward target survives reverse");
         check(r.launcher.isFlywheelsOn(), "Y ON state survives reverse");
         r.launcher.stopOuttake(); r.transfer.stopOuttake(); r.intake.stop(); r.stopped();
-        r.launcher.update(); r.transfer.update();
-        near(r.f.power, fPower, "Forward flywheel resumes unchanged after release");
+        r.update(); r.transfer.update();
+        near(r.f.power, 0, "A long reverse gap requires fresh position feedback before forward control");
+        for(int n=0;n<20;n++) r.update();
+        check(r.f.power>0 && Math.abs(r.f.power-fPower)<.02,
+                "Forward control resumes the same target after the position window is rebuilt");
         near(r.t.power, tPower, "Forward transfer resumes unchanged after release");
         int fWrites = r.f.writes, tWrites = r.t.writes;
         r.launcher.stopOuttake(); r.transfer.stopOuttake();
@@ -108,7 +113,7 @@ public final class OuttakeRegression {
         r.launcher.toggleOn();
         check(!r.launcher.isFlywheelsOn(), "Y toggle still turns off after reverse/release");
         r.reverse(); r.launcher.stopAll(); r.transfer.stopAll(); r.intake.stop(); r.stopped();
-        r.launcher.update(); r.transfer.update(); r.stopped();
+        r.update(); r.transfer.update(); r.stopped();
         System.out.println("Baseline outtake: independent reverse, saved on/off state, forward resume, no-op release and STOP checks passed");
     }
 }

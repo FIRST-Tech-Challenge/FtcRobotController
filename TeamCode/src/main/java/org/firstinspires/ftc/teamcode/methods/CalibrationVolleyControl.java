@@ -2,7 +2,7 @@ package org.firstinspires.ftc.teamcode.methods;
 
 import java.util.function.DoubleSupplier;
 
-/** Independent manual feed controls and latched PACED-1440 volley shared by both TeleOps. */
+/** Independent manual feed controls and latched paced volley (SynchronizedFeed.TRANSFER_TARGET) shared by both TeleOps. */
 public final class CalibrationVolleyControl {
     // Same termination rules as VolleyConsistencyTest; these are not individual pulse durations.
     private static final int BALLS = 4;
@@ -28,8 +28,8 @@ public final class CalibrationVolleyControl {
         this.launcher = launcher; this.transfer = transfer; this.intake = intake;
         this.shooting = shooting; this.clock = clock;
         shooting.setFeedMode(SynchronizedFeed.Mode.PACED);
-        shooting.setTransferSetpoint(1440);
-        // Keep SynchronizedFeed's recovery defaults, exactly as P1440 in the volley test.
+        shooting.setTransferSetpoint(SynchronizedFeed.TRANSFER_TARGET);
+        // Keep SynchronizedFeed's recovery defaults, exactly as the paced validation volley test.
     }
 
     /** firePressed is a Y-button edge; manual triggers never request automatic shooting. */
@@ -67,7 +67,7 @@ public final class CalibrationVolleyControl {
             shooting.stopFeed();
             launcher.update();
             transfer.stopOuttake();
-            if (manualTransfer) transfer.setTargetVelocity(1440);
+            if (manualTransfer) transfer.setTargetVelocity(SynchronizedFeed.TRANSFER_TARGET);
             else transfer.stopAll();
             transfer.update();
             if (manualIntake) intake.intake();
@@ -78,6 +78,10 @@ public final class CalibrationVolleyControl {
         // Same readiness gate, ramp, shot detector and recovery behavior as VolleyConsistencyTest.
         shooting.update(active, false, false, true);
         if (active) {
+            if (shooting.state() == SynchronizedFeed.State.FAULT) {
+                finish("FAULT: recovery feedback did not settle; restart OpMode");
+                return;
+            }
             shots = shooting.shotCount();
             if (shooting.shotDetected()) lastShot = now;
             if (shots >= BALLS && now - lastShot >= END_AFTER_LAST_SHOT_S)

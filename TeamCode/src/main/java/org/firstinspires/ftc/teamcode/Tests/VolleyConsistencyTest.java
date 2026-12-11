@@ -8,6 +8,7 @@ import org.firstinspires.ftc.teamcode.methods.BatteryVoltage;
 import org.firstinspires.ftc.teamcode.methods.BulkReads;
 import org.firstinspires.ftc.teamcode.methods.Intake;
 import org.firstinspires.ftc.teamcode.methods.Launcher;
+import org.firstinspires.ftc.teamcode.methods.FlywheelIntegralControl;
 import org.firstinspires.ftc.teamcode.methods.ShootingCoordinator;
 import org.firstinspires.ftc.teamcode.methods.SynchronizedFeed;
 import org.firstinspires.ftc.teamcode.methods.Transfer;
@@ -28,15 +29,11 @@ import java.util.Locale;
  * settings (MANUAL bulk caching, one shared rate-limited battery reading).
  *
  * Plans (choose in INIT with G1 D-pad RIGHT):
- *   PACED VS CONTINUOUS - 12 volleys, order C P P C C P P C C P P C, transfer 1440.
- *   SPACING SWEEP       - 12 volleys: continuous at 1440 / 1000 / 720 and paced 1440, 3 each.
- *   SPEED SWEEP         - 12 volleys, competition (continuous) feed, flywheel target at
- *                         base, base+20 and base+40 ticks/s (base = INIT setting, default 1427),
- *                         4 volleys each in a balanced order. Finds where shorts and longs balance.
- *   BALL ID             - 12 volleys, competition (continuous) feed, balls numbered 1-4.
- *                         The load order rotates (balanced Latin square) so every ball fires
- *                         from every tunnel position 3 times. Shows whether misses follow a
- *                         particular BALL or a particular POSITION.
+ *   PACED VALIDATION - 12 four-ball volleys at the production transfer speed (SynchronizedFeed.TRANSFER_TARGET).
+ *   SPACING SWEEP    - paced transfer at production / 1000 / 720, four volleys each.
+ *   BALL ID          - paced volleys with numbered balls in rotating load order.
+ *   SPEED SWEEP      - paced volleys at base, base+20 and base+40 ticks/s, four each.
+ *   TRANSFER SWEEP   - paced transfer at 1100 / 1300 / 1500, four volleys each.
  *
  * The LED changes color at feed start and at every DETECTED ball contact, so the video
  * shows whether detection matched the real balls:
@@ -52,31 +49,35 @@ public class VolleyConsistencyTest extends OpMode {
 
     // ---------- Plans ----------
     private static final class Condition {
-        final SynchronizedFeed.Mode mode; final double transfer; final String name;
+        final double transfer; final String name;
         /** Added to the INIT flywheel target for this condition. */
         final double targetOffset;
-        Condition(SynchronizedFeed.Mode mode, double transfer) {
-            this(mode, transfer, 0, (mode == SynchronizedFeed.Mode.PACED ? "PACED-" : "CONT-") + (int) transfer);
-        }
-        Condition(SynchronizedFeed.Mode mode, double transfer, double targetOffset, String name) {
-            this.mode = mode; this.transfer = transfer; this.targetOffset = targetOffset; this.name = name;
+        Condition(double transfer) { this(transfer, 0, "PACED-" + (int) transfer); }
+        Condition(double transfer, double targetOffset, String name) {
+            this.transfer = transfer; this.targetOffset = targetOffset; this.name = name;
         }
     }
-    private static final Condition C1440 = new Condition(SynchronizedFeed.Mode.CONTINUOUS, 1440);
-    private static final Condition C1000 = new Condition(SynchronizedFeed.Mode.CONTINUOUS, 1000);
-    private static final Condition C720 = new Condition(SynchronizedFeed.Mode.CONTINUOUS, 720);
-    private static final Condition P1440 = new Condition(SynchronizedFeed.Mode.PACED, 1440);
-    private static final Condition S0 = new Condition(SynchronizedFeed.Mode.CONTINUOUS, 1440, 0, "TARGET+0");
-    private static final Condition S20 = new Condition(SynchronizedFeed.Mode.CONTINUOUS, 1440, 20, "TARGET+20");
-    private static final Condition S40 = new Condition(SynchronizedFeed.Mode.CONTINUOUS, 1440, 40, "TARGET+40");
+    // P1440 keeps its old name; it now runs the production transfer speed.
+    private static final Condition P1440 = new Condition(SynchronizedFeed.TRANSFER_TARGET);
+    private static final Condition P1000 = new Condition(1000);
+    private static final Condition P720 = new Condition(720);
+    private static final Condition P700 = new Condition(700);
+    private static final Condition P1300 = new Condition(1300);
+    private static final Condition P1100 = new Condition(1100);
+    private static final Condition P1500 = new Condition(1500);
+    private static final Condition S0 = new Condition(SynchronizedFeed.TRANSFER_TARGET, 0, "TARGET+0");
+    private static final Condition S20 = new Condition(SynchronizedFeed.TRANSFER_TARGET, 20, "TARGET+20");
+    private static final Condition S40 = new Condition(SynchronizedFeed.TRANSFER_TARGET, 40, "TARGET+40");
 
-    private static final String[] PLAN_NAMES = {"PACED VS CONTINUOUS", "SPACING SWEEP", "BALL ID", "SPEED SWEEP"};
+    private static final String[] PLAN_NAMES = {"PACED VALIDATION", "SPACING SWEEP", "BALL ID", "SPEED SWEEP", "TRANSFER SWEEP"};
     private static final Condition[][] PLANS = {
-            {C1440, P1440, P1440, C1440, C1440, P1440, P1440, C1440, C1440, P1440, P1440, C1440},
-            {C1440, P1440, C720, C1000, C1000, C720, P1440, C1440, C720, C1440, C1000, P1440},
-            {C1440, C1440, C1440, C1440, C1440, C1440, C1440, C1440, C1440, C1440, C1440, C1440},
+            {P1440, P1440, P1440, P1440, P1440, P1440, P1440, P1440, P1440, P1440, P1440, P1440},
+            {P1440, P1000, P720, P720, P1000, P1440, P1000, P720, P1440, P1440, P720, P1000},
+            {P1440, P1440, P1440, P1440, P1440, P1440, P1440, P1440, P1440, P1440, P1440, P1440},
             // Every target appears 4 times, in each third of the run, and before/after each other.
             {S0, S20, S40, S40, S20, S0, S20, S40, S0, S0, S40, S20},
+            // Same balanced order as SPEED SWEEP: each transfer speed 4 times, in every third of the run.
+            {P1300, P1100, P1500, P1500, P1100, P1300, P1100, P1500, P1300, P1300, P1500, P1100},
     };
     private static final int BALL_ID_PLAN = 2;
     /**
@@ -95,11 +96,11 @@ public class VolleyConsistencyTest extends OpMode {
         for (int i = 0; i < BALLS; i++) sb.append(i == 0 ? "#" : "  then #").append(ballIdFor(v, i));
         return sb.toString();
     }
-    private int planIndex = 0;
+    private int planIndex = 0;   // PACED VALIDATION: 12 volleys at the production transfer speed; D-pad RIGHT cycles plans
 
     // ---------- Settings ----------
     private static final int BALLS = 4;
-    private double flywheelTarget = Launcher.DISTANCE_CURVE_OFFSET;   // 1427: centred by SPEED SWEEP
+    private double flywheelTarget = 1497;   // Tight chain @ transfer 1300: 1527 ran 11 long/48, 1517 ran 4 long/48, 0 short. D-pad up/down changes it by 10
     /** Auto-end a volley this long after the 4th detected contact. */
     private static final double END_AFTER_LAST_SHOT_S = 0.5;
     private static final double MAX_FEED_S = 6.0;
@@ -157,7 +158,7 @@ public class VolleyConsistencyTest extends OpMode {
     // ---------- Files ----------
     private BufferedWriter samples, balls;
     private File report;
-    private String fileName = "", outputDirectory = "", ioFault = "";
+    private String fileName = "", outputDirectory = "", ioFault = "", runFault = "";
     private final StringBuilder line = new StringBuilder(256);
 
     @Override public void init() {
@@ -180,8 +181,11 @@ public class VolleyConsistencyTest extends OpMode {
         flywheelTarget = Math.max(1000, Math.min(1800, flywheelTarget));
         telemetry.addData("Plan (G1 D-pad RIGHT)", PLAN_NAMES[planIndex]);
         telemetry.addData("Order", planIndex == BALL_ID_PLAN
-                ? "12 volleys, competition feed; numbered balls, rotating load order" : planOrder());
+                ? "12 volleys, paced feed; numbered balls, rotating load order" : planOrder());
         telemetry.addData("Flywheel target (G1 D-pad UP/DOWN)", "%.0f ticks/s", flywheelTarget);
+        telemetry.addData("Candidate KS / KV / KP / KI", "%.7f / %.9f / %.3f / %.3f",
+                Launcher.KS, Launcher.KV, Launcher.KP, Launcher.KI);
+        telemetry.addLine("Feedback: POSITION_200MS; fast contact detection and recovery.");
         telemetry.addLine("Keep the robot STATIONARY at one marked spot for the whole test.");
         telemetry.addLine("Use a charged battery. Recorder: film the hive AND the robot LED.");
         telemetry.update();
@@ -206,7 +210,7 @@ public class VolleyConsistencyTest extends OpMode {
             balls = new BufferedWriter(new FileWriter(new File(dir, fileName + "-balls.csv")));
             samples.write("time_s,volley,attempt,condition,phase,feed_state,flywheel_target,flywheel_ticks_s,"
                     + "transfer_target,transfer_ticks_s,intake_ticks_s,battery_V,flywheel_power,transfer_power,"
-                    + "flywheel_requested_V,flywheel_integral_V,loop_dt_s,feed_elapsed_s,shot_detected,shot_count\n");
+                    + "flywheel_requested_V,flywheel_integral_V,loop_dt_s,feed_elapsed_s,shot_detected,shot_count,fast_flywheel_ticks_s,control_flywheel_ticks_s,position_window_s,position_center_age_s\n");
             balls.write("volley,attempt,condition,mode,transfer_setpoint,ball,label,hit,detected,contact_s,"
                     + "gap_from_prev_s,speed_before_contact,dip_min,dip_depth,recover_to_25_s,paced_recover_s,"
                     + "battery_V,volley_s,shots_detected,recover_timeouts,loop_dt_median_ms,loop_dt_p90_ms,ball_id,"
@@ -257,11 +261,18 @@ public class VolleyConsistencyTest extends OpMode {
 
         shooting.update(shoot, collect, false, true);
         double f = launcher.getMeasuredVelocity();
-        remember(now, f);
+        remember(now, launcher.getFastVelocity());
+        if (phase == Phase.FEEDING && shooting.state() == SynchronizedFeed.State.FAULT) {
+            runFault = shooting.fault();
+            shooting.stopAll();
+            phase = Phase.COMPLETE;
+            setLed(LED_OFF);
+            saveReport();
+        }
 
         if (phase == Phase.FEEDING) {
             if (Double.isFinite(dt)) loopDts.add(dt);
-            trackShots(now, f);
+            trackShots(now, launcher.getFastVelocity());
             int count = shooting.shotCount();
             double lastShot = shots.isEmpty() ? Double.NaN : shots.get(shots.size() - 1).time;
             boolean done = (count >= BALLS && now - lastShot >= END_AFTER_LAST_SHOT_S)
@@ -276,7 +287,7 @@ public class VolleyConsistencyTest extends OpMode {
 
     private void beginVolley(Condition c, double now) {
         active = c;
-        shooting.setFeedMode(c.mode);
+        shooting.setFeedMode(SynchronizedFeed.Mode.PACED);
         shooting.setTransferSetpoint(c.transfer);
         launcher.setTargetVelocity(targetFor(c));   // feed still waits for this speed
         shots.clear(); loopDts.clear(); labels.clear();
@@ -295,13 +306,13 @@ public class VolleyConsistencyTest extends OpMode {
         if (!shots.isEmpty()) {
             Shot last = shots.get(shots.size() - 1);
             last.dipMin = Math.min(last.dipMin, f);
-            if (Double.isNaN(last.recoverS) && f >= flywheelTarget - RECOVERED_TOLERANCE)
+            if (Double.isNaN(last.recoverS) && Math.abs(f - targetFor(active)) <= RECOVERED_TOLERANCE)
                 last.recoverS = now - last.time;
         }
         if (shooting.shotDetected()) {
             if (!shots.isEmpty()) {
                 Shot prev = shots.get(shots.size() - 1);
-                if (Double.isNaN(prev.pacedRecoverS) && active.mode == SynchronizedFeed.Mode.PACED)
+                if (Double.isNaN(prev.pacedRecoverS))
                     prev.pacedRecoverS = shooting.lastRecoverSeconds();
             }
             Shot s = new Shot();
@@ -342,7 +353,7 @@ public class VolleyConsistencyTest extends OpMode {
                 double gap = detected && i > 0 ? s.time - shots.get(i - 1).time : Double.NaN;
                 String row = String.format(Locale.US,
                         "%d,%d,%s,%s,%.0f,%d,%s,%b,%b,%.4f,%.4f,%.1f,%.1f,%.1f,%.4f,%.4f,%.3f,%.4f,%d,%d,%.1f,%.1f,%d,%.0f",
-                        volley, attempt, active.name, active.mode, active.transfer, i + 1, LABEL_NAMES[label], hit, detected,
+                        volley, attempt, active.name, SynchronizedFeed.Mode.PACED, active.transfer, i + 1, LABEL_NAMES[label], hit, detected,
                         detected ? s.time - feedStart : Double.NaN, gap,
                         detected ? s.preSpeed : Double.NaN, detected ? s.dipMin : Double.NaN,
                         detected ? s.preSpeed - s.dipMin : Double.NaN,
@@ -374,6 +385,7 @@ public class VolleyConsistencyTest extends OpMode {
         if (cond >= 0 && Double.isFinite(volleyS)) { volleySecondsSum[cond] += volleyS; volleysByCond[cond]++; }
         volley++; attempt = 1; labels.clear();
         phase = volley > PLANS[planIndex].length ? Phase.COMPLETE : Phase.LOAD;
+        if (phase == Phase.COMPLETE) shooting.stopAll();
         setLed(LED_OFF);
         saveReport();
     }
@@ -382,7 +394,8 @@ public class VolleyConsistencyTest extends OpMode {
         for (int i = 0; i < ALL.length; i++) if (ALL[i] == c) return i;
         return -1;
     }
-    private static final Condition[] ALL = {C1440, P1440, C1000, C720, S0, S20, S40};
+    // Every condition used by any plan must be listed here, or its balls are left out of the report summary.
+    private static final Condition[] ALL = {P1440, P1000, P720, P700, P1300, P1100, P1500, S0, S20, S40};
 
     private double targetFor(Condition c) {
         return flywheelTarget + (c == null ? 0 : c.targetOffset);
@@ -402,13 +415,16 @@ public class VolleyConsistencyTest extends OpMode {
         line.append(fmt(now, 4)).append(',').append(volley).append(',').append(attempt).append(',')
                 .append(active == null ? "" : active.name).append(',').append(phase).append(',')
                 .append(shooting.state()).append(',').append(fmt(launcher.getTargetVelocity(), 0)).append(',')
-                .append(fmt(f, 0)).append(',').append(fmt(transfer.getTargetVelocity(), 0)).append(',')
+                .append(fmt(f, 3)).append(',').append(fmt(transfer.getTargetVelocity(), 0)).append(',')
                 .append(fmt(transfer.getMeasuredVelocity(), 0)).append(',').append(fmt(intake.getIntakeVelo(), 0)).append(',')
                 .append(fmt(launcher.getBatteryVoltage(), 3)).append(',').append(fmt(launcher.getMotorPower(), 4)).append(',')
                 .append(fmt(transfer.getMotorPower(), 4)).append(',').append(fmt(launcher.getRequestedVolts(), 3)).append(',')
                 .append(fmt(launcher.getIntegralVolts(), 4)).append(',').append(fmt(dt, 5)).append(',')
                 .append(phase == Phase.FEEDING ? fmt(now - feedStart, 4) : "NaN").append(',')
-                .append(shooting.shotDetected() ? 1 : 0).append(',').append(shooting.shotCount()).append('\n');
+                .append(shooting.shotDetected() ? 1 : 0).append(',').append(shooting.shotCount()).append(',')
+                .append(fmt(launcher.getFastVelocity(),3)).append(',').append(fmt(launcher.getControlVelocity(),3)).append(',')
+                .append(fmt(launcher.getVelocityWindowSeconds(),5)).append(',')
+                .append(fmt(launcher.getVelocityCenterAgeSeconds(),5)).append('\n');
         try {
             samples.write(line.toString());
             if (now - lastFlush >= .5) { samples.flush(); lastFlush = now; }
@@ -429,6 +445,11 @@ public class VolleyConsistencyTest extends OpMode {
         if (shown != null) telemetry.addData("Flywheel target this volley", "%.0f ticks/s", targetFor(shown));
         telemetry.addData("Phase / feed state", "%s / %s", phase, shooting.state());
         telemetry.addData("Flywheel", "%.0f / %.0f ticks/s", f, launcher.getTargetVelocity());
+        telemetry.addData("POSITION200 / fast / control", "%.2f / %.1f / %.2f ticks/s",
+                f, launcher.getFastVelocity(), launcher.getControlVelocity());
+        telemetry.addData("Integral trim / nearest-limit margin", "%.3f / %.3f V", launcher.getIntegralVolts(),
+                Math.max(0, FlywheelIntegralControl.MAX_INTEGRAL_VOLTS - Math.abs(launcher.getIntegralVolts())));
+        // With no fixed cap the margin shows as Infinity; the trim value is what matters.
         telemetry.addData("Shots detected", shooting.shotCount());
         telemetry.addData("Loop time median / p90", "%.1f / %.1f ms", lt[0] * 1000, lt[1] * 1000);
         switch (phase) {
@@ -453,7 +474,9 @@ public class VolleyConsistencyTest extends OpMode {
                 telemetry.addLine("LB=undo.  Y=save (after 4).  BACK=invalid, repeat volley.");
                 break;
             case COMPLETE:
-                telemetry.addLine("COMPLETE. Press STOP and send the three files.");
+                telemetry.addLine(runFault.isEmpty() && ioFault.isEmpty()
+                        ? "COMPLETE. Press STOP and send the three files."
+                        : "RUN STOPPED. Press STOP; inspect fault and partial files before restarting.");
                 break;
         }
         for (int c = 0; c < ALL.length; c++) {
@@ -467,6 +490,7 @@ public class VolleyConsistencyTest extends OpMode {
                 ids.append('#').append(id).append(' ').append(hitsById[id]).append('/').append(countById[id]).append("   ");
             telemetry.addData("Hits by ball", ids.toString().trim());
         }
+        if (!runFault.isEmpty()) telemetry.addData("RUN FAULT", runFault);
         if (!ioFault.isEmpty()) telemetry.addData("STORAGE FAULT", ioFault);
         telemetry.addData("Files", fileName);
         telemetry.addData("Folder", outputDirectory);
@@ -486,7 +510,8 @@ public class VolleyConsistencyTest extends OpMode {
 
     private void storageFault(IOException e) {
         ioFault = e.toString();
-        shooting.stopFeed();
+        shooting.stopAll();
+        setLed(LED_OFF);
         phase = Phase.COMPLETE;
     }
 
@@ -494,14 +519,16 @@ public class VolleyConsistencyTest extends OpMode {
         if (report == null) return;
         try (BufferedWriter out = new BufferedWriter(new FileWriter(report))) {
             out.write("Volley consistency test: " + PLAN_NAMES[planIndex] + "\n");
+            out.write("Run fault: " + runFault + "; storage fault: " + ioFault + "\n");
             out.write("Order: " + planOrder() + "\n");
-            out.write(String.format(Locale.US, "Flywheel target %.0f ticks/s. Paced recovery: +/-%.0f for %.0f ms, max %.0f ms.%n",
-                    flywheelTarget, SynchronizedFeed.PACED_RECOVER_TOLERANCE, SynchronizedFeed.PACED_RECOVER_DWELL * 1000,
-                    SynchronizedFeed.PACED_MAX_RECOVER_SECONDS * 1000));
+            out.write(String.format(Locale.US, "Flywheel target %.0f ticks/s. Paced recovery: +/-%.0f for %.0f ms, no recovery deadline.%n",
+                    flywheelTarget, SynchronizedFeed.PACED_RECOVER_TOLERANCE, SynchronizedFeed.PACED_RECOVER_DWELL * 1000));
             out.write(String.format(Locale.US, "Shot detection: drop >= %.0f below min(peak, target); re-arm after %.0f rise.%n",
                     SynchronizedFeed.SHOT_DROP, SynchronizedFeed.SHOT_REARM_RISE));
             out.write(String.format(Locale.US, "Flywheel KS=%.7f KV=%.9f KP=%.4f KI=%.4f.%n",
                     Launcher.KS, Launcher.KV, Launcher.KP, Launcher.KI));
+            out.write("Feedback=POSITION_200MS with fast transient recovery. Contact/dip statistics use fast velocity; primary sample velocity is smooth.\n"
+                    + "Paced feed requires a fresh 200ms post-contact window; recovery waits without a deadline.\n");
             double[] lt = percentiles(allLoopDts);
             out.write(String.format(Locale.US, "Loop time (recent) median %.1f ms, p90 %.1f ms.%n%n", lt[0] * 1000, lt[1] * 1000));
             out.write("condition, ball1, ball2, ball3, ball4, total, mean_speed_before_contact_by_ball, mean_volley_s\n");
@@ -533,11 +560,11 @@ public class VolleyConsistencyTest extends OpMode {
                     out.write(String.format(Locale.US, "#%d, %d/%d, %d, %d, %s%n", id, hitsById[id], countById[id],
                             shortById[id], longById[id], dipNById[id] == 0 ? "NaN" : fmt(dipSumById[id] / dipNById[id], 0)));
                 }
-                out.write("By tunnel position: see the CONT-1440 row above (ball1..ball4 = firing position).\n");
+                out.write("By tunnel position: see the " + P1440.name + " row above (ball1..ball4 = firing position).\n");
             }
             out.write("\nPer-ball rows:\n");
             for (String row : ballRows) out.write(row + "\n");
-        } catch (IOException e) { ioFault = e.toString(); }
+        } catch (IOException e) { storageFault(e); }
     }
 
     @Override public void stop() {

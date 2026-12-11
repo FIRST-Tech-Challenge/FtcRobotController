@@ -4,11 +4,8 @@ import java.util.function.DoubleSupplier;
 
 /** Competition shooter: readiness, 100 ms transfer ramp, stored-batch feed (continuous or paced). */
 public final class ShootingCoordinator {
-    /**
-     * Feed mode used by MainTeleOp and every auto. CONTINUOUS is the original behavior.
-     * Switch to PACED only after the Volley Consistency Test shows it scores better.
-     */
-    public static final SynchronizedFeed.Mode COMPETITION_FEED_MODE = SynchronizedFeed.Mode.CONTINUOUS;
+    /** Shared automatic feed mode for MainTeleOp and autonomous shooting. */
+    public static final SynchronizedFeed.Mode COMPETITION_FEED_MODE = SynchronizedFeed.Mode.PACED;
 
     private final Launcher launcher;
     private final Transfer transfer;
@@ -39,7 +36,8 @@ public final class ShootingCoordinator {
         launcher.stopOuttake(); transfer.stopOuttake();
         launcher.update();
         feed.update(clock.getAsDouble(), shoot, launcher.isFlywheelsOn(),
-                launcher.getTargetVelocity(), launcher.getMeasuredVelocity(), transfer.getMeasuredVelocity(), waitForFlywheel);
+                launcher.getTargetVelocity(), launcher.getMeasuredVelocity(), transfer.getMeasuredVelocity(),
+                waitForFlywheel, launcher.getFastVelocity(), launcher.getVelocityWindowStartSeconds());
         if (feed.transferTarget() > 0) transfer.setTargetVelocity(feed.transferTarget());
         else transfer.stopAll();
         transfer.update();
@@ -53,10 +51,11 @@ public final class ShootingCoordinator {
     /** Experiment settings; allowed only while no shot request is active. */
     public void setFeedMode(SynchronizedFeed.Mode mode) { feed.setMode(mode); }
     public void setTransferSetpoint(double ticksPerSecond) { feed.setTransferSetpoint(ticksPerSecond); }
-    public void setPacedRecovery(double tolerance, double dwellSeconds, double maxSeconds) {
-        feed.setPacedRecovery(tolerance, dwellSeconds, maxSeconds);
+    public void setPacedRecovery(double tolerance, double dwellSeconds) {
+        feed.setPacedRecovery(tolerance, dwellSeconds);
     }
 
+    public String fault() { return feed.fault(); }
     public SynchronizedFeed.State state() { return feed.state(); }
     public SynchronizedFeed.Mode feedMode() { return feed.mode(); }
     public boolean isFeeding() { return feed.intakeEnabled(); }
