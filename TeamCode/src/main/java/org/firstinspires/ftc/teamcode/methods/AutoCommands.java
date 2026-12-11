@@ -83,14 +83,10 @@ public class AutoCommands {
         return sequential(
                 intakeTogg,
                 follow(follower, AutoPaths.GeneralPaths.flowerFarTo()),
-                //shooterTogg,
-                Commands.waitMs(750),
-                //shooterTogg,
                 flowerFarJiggle(follower),
-                Commands.waitMs(500),
+                Commands.waitMs(300),
                 flowerFaHalfJiggle(follower),
-                //shooterTogg,
-                Commands.waitMs(100),
+                Commands.waitMs(300),
                 follow(follower, AutoPaths.GeneralPaths.flowerFarFro())
         );
     }

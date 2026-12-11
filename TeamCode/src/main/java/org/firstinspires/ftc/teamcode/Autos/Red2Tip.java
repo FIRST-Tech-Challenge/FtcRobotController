@@ -60,28 +60,24 @@ public class Red2Tip extends OpMode {
                 autoCommand.intakeTogg,   // intake ON to push the preloaded balls up into the shooter
                 Commands.waitMs(SHOOTING_WINDOW_MS),   // keep shooting for 3.3s (preload volley)
                 autoCommand.shooterTogg,   // STOP shooting (intake stays on)
-                //selectShootingPoint(AutoPaths.Red2TipPoints.corner),
                 follow(follower, AutoPaths.Red2TipPaths.startToCornerWait()),   // DRIVE: close shooting spot (58.2, 11.9) -> curve through (30, 20) -> corner wait spot (30, 11), facing 180 deg
                 follow(follower, AutoPaths.Red2TipPaths.cornerWaitToCorner()),   // DRIVE: corner wait spot (30, 11) -> corner collect (9, 8.5)
-                //follow(follower, AutoPaths.Red2TipPaths.lilShoot()),
-                parallel(   // do these at the same time:
-                        sequential(   // drive:
-                                follow(follower, AutoPaths.Red2TipPaths.aimAssistToCornerWait()),   // DRIVE: corner collect (9, 8.5) -> back out to corner wait spot (30, 11)
-                                follow(   // DRIVE: big curve up the left side to the recorded FAR shooting spot; 50% brake, 80% speed (starts at corner wait spot (30, 11))
-                                        follower, AutoPaths.Red2TipPaths.flowerWaitToFarShoot()
-                                                .with(Constants.foresightConfig.brakeAggression.at(0.5)).with(Constants.foresightConfig.maxPathSpeed.at(0.8))
-                                )
+                parallel(
+                        follow(
+                                follower, AutoPaths.Red2TipPaths.flowerWaitToFarShoot() //freshly optimized
+                                        .with(Constants.foresightConfig.brakeAggression.at(0.5)).with(Constants.foresightConfig.maxPathSpeed.at(0.8))
                         ),
-                        sequential(   // ...while driving:
-                                Commands.waitMs(500),   // wait 0.5s into the drive
-                                autoCommand.holdBalls   // ramp UP -> Hold
+                        sequential(
+                                Commands.waitMs(400),
+                                autoCommand.holdBalls,
+                                Commands.waitMs(300),
+                                selectShootingPoint(AutoPaths.Red2TipPoints.far)
                         )
                 ),
-                selectShootingPoint(AutoPaths.Red2TipPoints.far),   // switch to the recorded FAR shooting waypoint (flywheel speed + turret aim)
                 autoCommand.shooterTogg,   // START shooting (far volley)
                 Commands.waitMs(SHOOTING_WINDOW_MS),   // keep shooting for 3.3s
                 autoCommand.shooterTogg,   // STOP shooting
-                follow(follower, AutoPaths.Red2TipPaths.farShootToFlowerWait()),   // DRIVE: far shooting spot -> far flower wait spot (47, 117)
+                follow(follower, AutoPaths.Red2TipPaths.farShootToFlowerWait()),
                 autoCommand.flowerCollectFarShoot(follower),
                 autoCommand.holdBalls,
                 follow(
