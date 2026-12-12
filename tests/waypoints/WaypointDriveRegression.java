@@ -69,15 +69,15 @@ public final class WaypointDriveRegression {
             near(endpoint.x(), recorded.x); near(endpoint.y(), recorded.y);
             near(Math.toDegrees(endpoint.heading()), recorded.headingDeg);
         }
-        check(AutoPaths.Red2TipPoints.close == ShootingWaypoints.RED2TIP_CLOSE
+        check(AutoPaths.Red2TipPoints.close == ShootingWaypoints.ALL.get(0)
                 && AutoPaths.Red2TipPoints.corner == ShootingWaypoints.RED2TIP_CORNER
                 && AutoPaths.Red2TipPoints.far == ShootingWaypoints.RED2TIP_FAR,
-                "Red2Tip uses its frozen shooting solutions (old IDs 1, 2 and 11)");
-        check(!ShootingWaypoints.ALL.contains(ShootingWaypoints.RED2TIP_CLOSE)
-                && !ShootingWaypoints.ALL.contains(ShootingWaypoints.RED2TIP_CORNER)
+                "Red2Tip: close = Dec 11 waypoint 1; corner/far = frozen old IDs 2 and 11");
+        check(!ShootingWaypoints.ALL.contains(ShootingWaypoints.RED2TIP_CORNER)
                 && !ShootingWaypoints.ALL.contains(ShootingWaypoints.RED2TIP_FAR),
                 "Auto-only points are never chosen by teleop nearest-point selection");
-        checkPose(AutoPaths.Red2TipPoints.startClose, ShootingWaypoints.RED2TIP_CLOSE);
+        checkPose(AutoPaths.Red2TipPoints.startClose, ShootingWaypoints.ALL.get(0));
+        checkPose(AutoPaths.Red2TipPaths.coolio, ShootingWaypoints.ALL.get(0));
         checkPose(AutoPaths.Red2TipPaths.lilShoot().endPose(), ShootingWaypoints.RED2TIP_CORNER);
         checkPose(AutoPaths.Red2TipPaths.flowerWaitToFarShoot().endPose(), ShootingWaypoints.RED2TIP_FAR);
         checkPose(AutoPaths.Red2TipPaths.park().endPose(), ShootingWaypoints.RED2TIP_FAR);

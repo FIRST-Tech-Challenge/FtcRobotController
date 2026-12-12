@@ -36,12 +36,11 @@ public final class ShootingWaypoints {
     ));
 
     /**
-     * Red2Tip auto shooting spots, frozen at their previous waypoint values (old IDs 1, 2 and 11) so the
-     * auto is unchanged by the Dec 11 retune. Not in ALL: teleop nearest-point selection never picks them.
-     * IDs 101/102/111 keep WaypointTurretCorrections keys separate from the new teleop IDs.
-     * Speeds/turret angles predate the two-wheel rebuild and chain change; retune them for the auto.
+     * Red2Tip auto corner/far shooting spots, frozen at their previous waypoint values (old IDs 2 and 11).
+     * Red2Tip's close spot now uses ALL.get(0). Not in ALL: teleop nearest-point selection never picks them.
+     * IDs 102/111 keep WaypointTurretCorrections keys separate from the new teleop IDs.
+     * Speeds/turret angles predate the two-wheel rebuild and chain change.
      */
-    public static final Point RED2TIP_CLOSE = new Point(101, 58.22274275652067, 11.869801198403668, 90.19369300896139, 3.7656903765690375, 1407);
     public static final Point RED2TIP_CORNER = new Point(102, 11.34150467519685, 13.251726045383244, 87.13372727966066, -36.40167364016737, 1467);
     public static final Point RED2TIP_FAR = new Point(111, 27.557010200079972, 128.65080585629923, 269.89468963889857, 28.619246861924687, 1413);
 

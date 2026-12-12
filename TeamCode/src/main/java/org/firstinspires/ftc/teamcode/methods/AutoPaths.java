@@ -203,8 +203,9 @@ public final class AutoPaths {
     /** Red2Tip alone uses the exact recorded shooting poses; shared auto routes stay unchanged. */
     public static final class Red2TipPoints {
         private Red2TipPoints() {}
-        // Frozen copies of the pre-Dec-11 waypoints (old IDs 1, 2, 11); ShootingWaypoints.ALL was replaced.
-        public static final ShootingWaypoints.Point close = ShootingWaypoints.RED2TIP_CLOSE;
+        // close: Dec 11 waypoint 1 (3.6 in from the old close spot). corner/far: frozen pre-Dec-11 values
+        // (old IDs 2 and 11); there is no far-side waypoint in the Dec 11 set.
+        public static final ShootingWaypoints.Point close = ShootingWaypoints.ALL.get(0); // ID 1
         public static final ShootingWaypoints.Point corner = ShootingWaypoints.RED2TIP_CORNER;
         public static final ShootingWaypoints.Point far = ShootingWaypoints.RED2TIP_FAR;
         public static final Pose startClose = recordedPose(close);
@@ -228,7 +229,9 @@ public final class AutoPaths {
         public static final Pose cornerWait =
                 poseFactory.of(30, 11, 180);
 
-        public static final Pose coolio = poseFactory.of(58.22274275652067, 11.869801198403668, 90.19369300896139);
+        // Close shooting stop: the exact pose where waypoint 1's turret angle and speed were recorded.
+        // Was the old ID 1 pose (58.22274275652067, 11.869801198403668, 90.19369300896139).
+        public static final Pose coolio = Red2TipPoints.startClose;
 
         // old path3 controls (flower wait -> far shoot, up the left side of the hive)
         public static final Pose farControl1 =
