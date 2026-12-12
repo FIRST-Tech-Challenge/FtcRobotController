@@ -42,6 +42,14 @@ public class Red1TipFar extends OpMode {
     private BulkReads bulk;
     //private Transfer transfer;
 
+    // Path timeouts = guessed drive time + 1.5s. On timeout the routine moves on;
+    // the follower keeps correcting toward that path's end until the next path starts.
+    private static final long START_TO_SHOOT_TIMEOUT_MS = 1000 + 1500;        // ~6 in short hop
+    private static final long SHOOT_TO_FLOWER_WAIT_TIMEOUT_MS = 2000 + 1500;  // ~16 in + ~190 deg turn
+    private static final long FLOWER_WAIT_TO_COLLECT_TIMEOUT_MS = 3000 + 1500; // ~23 in at 40% speed
+    private static final long COLLECT_CREEP_TIMEOUT_MS = 1200 + 1500;         // ~15 in
+    private static final long PARK_TIMEOUT_MS = 700 + 1500;                   // ~3 in at 80% speed
+
     private double kP = 0.02;
     private double kD = 0.0;
 
@@ -72,7 +80,8 @@ public class Red1TipFar extends OpMode {
         return sequential(
                 autoCommand.toggleAuto,   // turret auto mode ON (toggle)
                 autoCommand.fWheelTogg,   // flywheel ON - start spinning up to shooting speed
-                follow(follower, AutoPaths.Opp.startToShoot()),   // DRIVE: far start (61.4, 133.4) -> far shooting spot (57, 130), facing 270 deg
+                follow(follower, AutoPaths.Opp.startToShoot())
+                        .raceWith(Commands.waitMs(START_TO_SHOOT_TIMEOUT_MS)),   // DRIVE: far start (61.4, 133.4) -> far shooting spot (57, 130), facing 270 deg
                 Commands.waitMs(5000),   // wait 5s before shooting
                 autoCommand.shooterTogg,   // START shooting (feed balls into the flywheel)
                 autoCommand.intakeTogg,   // intake ON to push the preloaded balls up into the shooter
@@ -80,19 +89,21 @@ public class Red1TipFar extends OpMode {
                 autoCommand.intakeTogg,   // intakeTogg again - NOTE: intakeTogg only turns collecting ON, so this does NOT stop the intake
                 autoCommand.shooterTogg,   // STOP shooting
                 autoCommand.toggleAuto,   // turret auto mode OFF (toggle)
-                follow(follower, AutoPaths.Opp.shootToFlowerWait()),   // DRIVE: far shooting spot (57, 130) -> far flower wait spot (47, 117), turning to 80 deg
+                follow(follower, AutoPaths.Opp.shootToFlowerWait())
+                        .raceWith(Commands.waitMs(SHOOT_TO_FLOWER_WAIT_TIMEOUT_MS)),   // DRIVE: far shooting spot (57, 130) -> far flower wait spot (47, 117), turning to 80 deg
                 autoCommand.rampTogg,   // ramp UP -> DOWN
                 autoCommand.flowerCollectFarShootFS(follower),   // COLLECT + SHOOT at far flower: intake on, drive in to (47, 127.5), shoot 1s, jiggle, wait 0.5s, half-jiggle back to (47, 125), START shooting for 1.5s, drive back to wait spot (shooter is left ON)
                 follow(   // DRIVE: far flower wait spot (47, 117) -> collect spot (26, 126) at 40% speed
                         follower, AutoPaths.Opp.flowerWaitToCollect()
                                 .with(Constants.foresightConfig.maxPathSpeed.at(0.4))
-                ),
+                ).raceWith(Commands.waitMs(FLOWER_WAIT_TO_COLLECT_TIMEOUT_MS)),
                 autoCommand.rampTogg,   // ramp DOWN -> UP
-                follow(follower, AutoPaths.Opp.collectCreep()),   // DRIVE: creep from collect spot (26, 126) -> (15, 116)
+                follow(follower, AutoPaths.Opp.collectCreep())
+                        .raceWith(Commands.waitMs(COLLECT_CREEP_TIMEOUT_MS)),   // DRIVE: creep from collect spot (26, 126) -> (15, 116)
                 follow(   // DRIVE + PARK: (15, 116) -> park (15, 113) at 80% speed
                         follower, AutoPaths.Opp.park()
                                 .with(Constants.foresightConfig.maxPathSpeed.at(0.8))
-                )
+                ).raceWith(Commands.waitMs(PARK_TIMEOUT_MS))
         );
     }
 

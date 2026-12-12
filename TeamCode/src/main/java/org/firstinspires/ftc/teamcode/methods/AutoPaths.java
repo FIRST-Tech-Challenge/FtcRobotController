@@ -32,7 +32,7 @@ public final class AutoPaths {
                 poseFactory.of(11.7, 48.5, 170);
 
         public static final Pose cornerCollect =
-                poseFactory.of(9, 8.5, 180);
+                poseFactory.of(9.5, 8.5, 180);
 
         public static final Pose parkCorner =
                 poseFactory.of(12, 10, 180);
@@ -348,9 +348,10 @@ public final class AutoPaths {
 
         private Corner() {}
 
+        // starts at the recorded close shooting pose (waypoint 1), where Red1Tip now shoots
         public static Path park() {
-            return Paths.line(GeneralPoints.shootClose, GeneralPoints.parkCorner)
-                    .linear(GeneralPoints.shootClose, GeneralPoints.parkCorner);
+            return Paths.line(Red2TipPoints.startClose, GeneralPoints.parkCorner)
+                    .linear(Red2TipPoints.startClose, GeneralPoints.parkCorner);
         }
     }
 
