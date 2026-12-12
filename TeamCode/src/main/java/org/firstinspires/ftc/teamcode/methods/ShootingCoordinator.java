@@ -62,6 +62,13 @@ public final class ShootingCoordinator {
     public int shotCount() { return feed.shotCount(); }
     public boolean shotDetected() { return feed.shotDetected(); }
     public double lastRecoverSeconds() { return feed.lastRecoverSeconds(); }
+    /** Diagnostics only (shot-detector state for loop logs). */
+    public double lastShotTime() { return feed.lastShotTime(); }
+    public double lastRawShotTime() { return feed.lastRawShotTime(); }
+    public double lastSmoothShotTime() { return feed.lastSmoothShotTime(); }
+    public boolean rawInDip() { return feed.rawInDip(); }
+    public boolean smoothInDip() { return feed.smoothInDip(); }
+    public double transferMeasuredVelocity() { return transfer.getMeasuredVelocity(); }
     public int recoverTimeouts() { return feed.recoverTimeouts(); }
     public double feedSeconds() { return feed.feedSeconds(); }
     public void stopFeed() { feed.cancel(); transfer.stopAll(); intake.stop(); }

@@ -8,7 +8,6 @@ import static com.pedropathing.ivy.pedro.PedroCommands.follow;
 import com.pedropathing.follower.Follower;
 import com.pedropathing.ivy.Command;
 import com.pedropathing.ivy.commands.Commands;
-import com.qualcomm.hardware.limelightvision.LLResultTypes;
 import com.qualcomm.robotcore.hardware.HardwareMap;
 
 import org.firstinspires.ftc.teamcode.pedro.Constants;
@@ -24,8 +23,6 @@ public class AutoCommands {
     // how long to sit at the flower collecting balls
     public static long FLOWER_WAIT_MS = 2000;
 
-    LimelightVision vision;
-
     public AutoCommands(HardwareMap hardwareMap) {
         // One shared, rate-limited battery reading instead of per-class reads every loop.
         BatteryVoltage battery = new BatteryVoltage(hardwareMap);
@@ -35,7 +32,6 @@ public class AutoCommands {
         transfer = new Transfer(hardwareMap, battery);
         shooting = new ShootingCoordinator(launcher, transfer, intake);
         turret = new Turret(hardwareMap);
-        vision = new LimelightVision(hardwareMap, 4);
     }
 
     public Command shooterTogg = instant(() -> shootRequested = !shootRequested);
@@ -55,8 +51,6 @@ public class AutoCommands {
     public Command holdBalls = instant(() -> intake.holdBalls());
 
     public Command toggleAuto = instant(() -> turret.toggleTurretAuto());
-
-    public Command startVis = instant(() -> vision.shouldStart());
 
     // takes the OpMode's follower (the one that gets update()d every loop)
     public Command flowerCollectClose(Follower follower) {
@@ -89,14 +83,10 @@ public class AutoCommands {
         return sequential(
                 intakeTogg,
                 follow(follower, AutoPaths.GeneralPaths.flowerFarTo()),
-                //shooterTogg,
-                Commands.waitMs(750),
-                //shooterTogg,
                 flowerFarJiggle(follower),
-                Commands.waitMs(500),
+                Commands.waitMs(300),
                 flowerFaHalfJiggle(follower),
-                //shooterTogg,
-                Commands.waitMs(100),
+                Commands.waitMs(300),
                 follow(follower, AutoPaths.GeneralPaths.flowerFarFro())
         );
     }
@@ -142,11 +132,6 @@ public class AutoCommands {
 
 
 
-
-    // Call every loop with the follower pose: runs the flywheel (distance-based speed).
-    public void updateLauncher(LimelightVision.TagObservation vision, int count, double robotYawRateDegPerSec, Follower follower) {
-
-    }
 
     public void otherUpdate(Follower follower) {
         otherUpdate(follower, null);

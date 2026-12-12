@@ -132,13 +132,13 @@ public final class PacedFeedRegression {
 
         // 4d. Smooth backup counter (position feedback path): a ball whose raw dip is one 20-tick
         // step short (37) is still counted once from the smooth dip; raw+smooth of one ball count once,
-        // in either order.
+        // in either order. Smooth dip is 57, like the softest real balls (56) in the Dec 11 replay.
         for (int sc = 0; sc < 3; sc++) {
             SynchronizedFeed sf = new SynchronizedFeed();
             sf.setMode(SynchronizedFeed.Mode.PACED);
             double ts = 0;
             for (int i = 0; i < 40; i++) { ts += DT; sf.update(ts, true, true, 1497, 1500, 1720, true, 1500, ts - .2); }
-            double[] smooth = {1495, 1490, 1484, 1478, 1474, 1472, 1471, 1472, 1474};
+            double[] smooth = {1490, 1480, 1468, 1456, 1448, 1442, 1440, 1442, 1446};
             for (int i = 0; i < smooth.length; i++) {
                 double raw = sc == 0 ? (i < 6 ? 1460 : 1480)          // raw only reaches a 37 drop
                         : sc == 1 ? (i == 0 ? 1440 : 1480)            // raw crosses first
@@ -156,6 +156,17 @@ public final class PacedFeedRegression {
             tn += DT; sn.update(tn, true, true, 1497, v, 1600, true, 1480, tn - .2);
         }
         check(sn.shotCount() == 0, "9 ticks/s smooth noise must not count, got " + sn.shotCount());
+        // A ball pressed against the wheel by the feeding transfer sags the smooth speed up to ~20
+        // (Field Calibration Dec 11) without a raw dip; that must not count as a contact.
+        SynchronizedFeed sg = new SynchronizedFeed();
+        sg.setMode(SynchronizedFeed.Mode.PACED);
+        double tg = 0;
+        for (int i = 0; i < 40; i++) { tg += DT; sg.update(tg, true, true, 1497, 1500, 1600, true, 1500, tg - .2); }
+        for (double v : new double[]{1494, 1489, 1484, 1480, 1477, 1478, 1483, 1490, 1496}) {
+            tg += DT; sg.update(tg, true, true, 1497, v, 1600, true, 1480, tg - .2);
+        }
+        check(sg.shotCount() == 0 && sg.state() != SynchronizedFeed.State.RECOVER,
+                "20 ticks/s feed-pressure sag must not count or stop the feed, got " + sg.shotCount());
 
         // 5. A wheel that never recovers stays paused without a deadline.
         Sim s = new Sim(SynchronizedFeed.Mode.PACED, 1440);

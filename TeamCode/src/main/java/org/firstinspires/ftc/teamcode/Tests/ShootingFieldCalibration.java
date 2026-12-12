@@ -24,7 +24,9 @@ import org.firstinspires.ftc.teamcode.methods.ShootingCoordinator;
 import org.firstinspires.ftc.teamcode.methods.Transfer;
 import org.firstinspires.ftc.teamcode.pedro.Constants;
 
+import java.io.BufferedWriter;
 import java.io.File;
+import java.io.FileWriter;
 import java.io.IOException;
 import java.util.Locale;
 
@@ -52,6 +54,14 @@ public final class ShootingFieldCalibration extends OpMode {
     private boolean shootRequested;
     private String status="Select one target during INIT. Place robot at (56,8,90deg), turret forward.";
     private String fileError="",lastSaved="No saved entries";
+    // Per-loop diagnostic log for the first LOG_VOLLEYS paced volleys (double-count investigation).
+    private static final int LOG_VOLLEYS=2;
+    private static final double LOG_TAIL_S=1.0;
+    private BufferedWriter volleyLog;
+    private int loggedVolleys,lastLoggedShots;
+    private double volleyLogStart,volleyLogEnd=Double.NaN,lastLogLoop=Double.NaN;
+    private boolean wasVolleyActive;
+    private String volleyLogStatus="Loop log: next "+LOG_VOLLEYS+" volleys";
 
     @Override public void init() {
         follower=Constants.create(hardwareMap);
@@ -173,7 +183,51 @@ public final class ShootingFieldCalibration extends OpMode {
                 status="NOT SAVED: capture pose with A, then turret with B, then press Y separately.";
             else saveRow(elapsed);
         }
+        logVolleyLoop(now);
         showTelemetry(angle,turretSpeed,turretPower);
+    }
+    /** Opens a log when a volley starts (first LOG_VOLLEYS only), writes every loop, closes LOG_TAIL_S after it ends. */
+    private void logVolleyLoop(double now) {
+        boolean active=volley.active();
+        if(active && !wasVolleyActive && volleyLog==null && loggedVolleys<LOG_VOLLEYS) {
+            try {
+                File base=hardwareMap.appContext.getExternalFilesDir(null);
+                if(base==null) throw new IOException("App external storage unavailable");
+                File dir=new File(base,"shooting-calibration");
+                if(!dir.isDirectory() && !dir.mkdirs()) throw new IOException("Cannot create "+dir);
+                loggedVolleys++;
+                File file=new File(dir,"field-volley-loop-"+System.currentTimeMillis()+"-v"+loggedVolleys+".csv");
+                volleyLog=new BufferedWriter(new FileWriter(file));
+                volleyLog.write("t_s,loop_ms,volley_active,feed_state,target_ticks_s,smooth_ticks_s,fast_ticks_s,control_ticks_s,"
+                        +"transfer_ticks_s,transfer_stopped_lt150,shot_detected,shot_count,last_raw_shot_s,last_smooth_shot_s,"
+                        +"raw_in_dip,smooth_in_dip,requested_V,battery_V,volley_outcome\n");
+                volleyLogStart=now; volleyLogEnd=Double.NaN; lastLoggedShots=0;
+                volleyLogStatus="Loop log "+loggedVolleys+"/"+LOG_VOLLEYS+": "+file.getName();
+            } catch(IOException ex) { volleyLog=null; volleyLogStatus="Loop log FAILED: "+ex.getMessage(); }
+        }
+        if(!active && wasVolleyActive && volleyLog!=null) volleyLogEnd=now;
+        wasVolleyActive=active;
+        if(volleyLog==null) { lastLogLoop=now; return; }
+        try {
+            double transferSpeed=shooting.transferMeasuredVelocity();
+            int count=volley.shots();
+            volleyLog.write(String.format(Locale.US,"%.4f,%.2f,%b,%s,%.1f,%.2f,%.2f,%.2f,%.1f,%b,%b,%d,%.4f,%.4f,%b,%b,%.3f,%.3f,%s%n",
+                    now-volleyLogStart,Double.isFinite(lastLogLoop) ? (now-lastLogLoop)*1000 : Double.NaN,active,shooting.state(),
+                    launcher.getTargetVelocity(),launcher.getMeasuredVelocity(),launcher.getFastVelocity(),launcher.getControlVelocity(),
+                    transferSpeed,Math.abs(transferSpeed)<150,count>lastLoggedShots,count,
+                    shooting.lastRawShotTime()-volleyLogStart,shooting.lastSmoothShotTime()-volleyLogStart,
+                    shooting.rawInDip(),shooting.smoothInDip(),launcher.getRequestedVolts(),battery.get(),
+                    volley.outcome().replace(',',';')));
+            lastLoggedShots=count;
+            if(Double.isFinite(volleyLogEnd) && now-volleyLogEnd>=LOG_TAIL_S) closeVolleyLog();
+        } catch(IOException ex) { volleyLogStatus="Loop log write FAILED: "+ex.getMessage(); closeVolleyLog(); }
+        lastLogLoop=now;
+    }
+    private void closeVolleyLog() {
+        if(volleyLog==null) return;
+        try { volleyLog.close(); } catch(IOException ignored) { }
+        volleyLog=null;
+        if(loggedVolleys>=LOG_VOLLEYS) volleyLogStatus="Loop log done: "+loggedVolleys+" volleys saved in shooting-calibration/";
     }
     private boolean sticksCentered() {
         return Math.abs(gamepad1.left_stick_y)<.05 && Math.abs(gamepad1.left_stick_x)<.05
@@ -234,6 +288,7 @@ public final class ShootingFieldCalibration extends OpMode {
         telemetry.addData("Battery / feed / ramp","%.2f V / %s / %s (%.3f)",battery.get(),shooting.state(),intake.getRampState(),intake.rampthingy());
         telemetry.addData("Paced volley / contacts", "%s / %d",volley.active() ? "RUNNING" : volley.manualFeeding() ? "MANUAL FEED" : "IDLE",volley.shots());
         telemetry.addData("Last volley",volley.outcome());
+        telemetry.addLine(volleyLogStatus);
         telemetry.addData("Drive ready",driveArmed && session.phase()==ShootingCalibrationSession.Phase.DRIVE);
         telemetry.addLine("GP1 A: pose+hold | B: turret snapshot | Y: save+drive | OPTIONS: driver reference");
         telemetry.addLine("GP2 LEFT/RIGHT: turret after A | UP/DOWN: speed +/-1 between volleys");
@@ -248,5 +303,6 @@ public final class ShootingFieldCalibration extends OpMode {
         else if(shooting!=null) shooting.stopAll();
         if(follower!=null) { follower.stop(); follower.drivetrain.stop(); }
         if(csv!=null) try { csv.close(); } catch(IOException ex) { fileError=ex.getMessage(); }
+        closeVolleyLog();
     }
 }

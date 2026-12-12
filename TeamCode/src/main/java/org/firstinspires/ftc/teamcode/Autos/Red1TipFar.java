@@ -4,7 +4,6 @@ import com.pedropathing.follower.Follower;
 import com.pedropathing.ivy.Command;
 import com.pedropathing.ivy.Scheduler;
 import com.pedropathing.ivy.commands.Commands;
-import org.firstinspires.ftc.teamcode.methods.LimelightVision;
 import com.qualcomm.robotcore.eventloop.opmode.Autonomous;
 import com.qualcomm.robotcore.eventloop.opmode.OpMode;
 import com.qualcomm.robotcore.hardware.Servo;
@@ -35,7 +34,6 @@ public class Red1TipFar extends OpMode {
 
     private Follower follower;
     private AutoCommands autoCommand;
-    private LimelightVision vision;
     private Turret turret;
     private DcMotorEx turretMotor;
     private int turretZeroTicks;
@@ -43,8 +41,6 @@ public class Red1TipFar extends OpMode {
     private Servo led;
     private BulkReads bulk;
     //private Transfer transfer;
-
-    boolean started = false;
 
     private double kP = 0.02;
     private double kD = 0.0;
@@ -74,27 +70,26 @@ public class Red1TipFar extends OpMode {
 
     private Command autoRoutine() {
         return sequential(
-                autoCommand.toggleAuto,
-                autoCommand.fWheelTogg,
-                follow(follower, AutoPaths.Opp.startToShoot()),
-                Commands.waitMs(5000),
-                autoCommand.shooterTogg,
-                autoCommand.intakeTogg,
-                Commands.waitMs(1500),
-                autoCommand.intakeTogg,
-                autoCommand.shooterTogg,
-                autoCommand.startVis,
-                autoCommand.toggleAuto,
-                follow(follower, AutoPaths.Opp.shootToFlowerWait()),
-                autoCommand.rampTogg,
-                autoCommand.flowerCollectFarShootFS(follower),
-                follow(
+                autoCommand.toggleAuto,   // turret auto mode ON (toggle)
+                autoCommand.fWheelTogg,   // flywheel ON - start spinning up to shooting speed
+                follow(follower, AutoPaths.Opp.startToShoot()),   // DRIVE: far start (61.4, 133.4) -> far shooting spot (57, 130), facing 270 deg
+                Commands.waitMs(5000),   // wait 5s before shooting
+                autoCommand.shooterTogg,   // START shooting (feed balls into the flywheel)
+                autoCommand.intakeTogg,   // intake ON to push the preloaded balls up into the shooter
+                Commands.waitMs(1500),   // keep shooting for 1.5s (preload volley)
+                autoCommand.intakeTogg,   // intakeTogg again - NOTE: intakeTogg only turns collecting ON, so this does NOT stop the intake
+                autoCommand.shooterTogg,   // STOP shooting
+                autoCommand.toggleAuto,   // turret auto mode OFF (toggle)
+                follow(follower, AutoPaths.Opp.shootToFlowerWait()),   // DRIVE: far shooting spot (57, 130) -> far flower wait spot (47, 117), turning to 80 deg
+                autoCommand.rampTogg,   // ramp UP -> DOWN
+                autoCommand.flowerCollectFarShootFS(follower),   // COLLECT + SHOOT at far flower: intake on, drive in to (47, 127.5), shoot 1s, jiggle, wait 0.5s, half-jiggle back to (47, 125), START shooting for 1.5s, drive back to wait spot (shooter is left ON)
+                follow(   // DRIVE: far flower wait spot (47, 117) -> collect spot (26, 126) at 40% speed
                         follower, AutoPaths.Opp.flowerWaitToCollect()
                                 .with(Constants.foresightConfig.maxPathSpeed.at(0.4))
                 ),
-                autoCommand.rampTogg,
-                follow(follower, AutoPaths.Opp.collectCreep()),
-                follow(
+                autoCommand.rampTogg,   // ramp DOWN -> UP
+                follow(follower, AutoPaths.Opp.collectCreep()),   // DRIVE: creep from collect spot (26, 126) -> (15, 116)
+                follow(   // DRIVE + PARK: (15, 116) -> park (15, 113) at 80% speed
                         follower, AutoPaths.Opp.park()
                                 .with(Constants.foresightConfig.maxPathSpeed.at(0.8))
                 )
@@ -122,7 +117,6 @@ public class Red1TipFar extends OpMode {
         OpModeStorage.turretForwardZeroTicks = turretZeroTicks;
         OpModeStorage.turretForwardZeroConfirmed = true;
 
-        vision = new LimelightVision(hardwareMap, 4);
         follower.setPose(AutoPaths.GeneralPoints.startFar);
 
        // transfer = new Transfer(hardwareMap);
@@ -141,7 +135,6 @@ public class Red1TipFar extends OpMode {
     }
 @Override
     public void start() {
-        //vision.start();
         schedule(autoRoutine());
         turret.mainPD.reset();
         haveLastHeading = false;
@@ -171,14 +164,6 @@ public class Red1TipFar extends OpMode {
         //visualizer.draw(follower.pose());
 
         readYaw(follower.pose().heading());
-        vision.update();
-
-        if (LimelightVision.shouldStart && !started) {
-            vision.start();
-            started = true;
-        }
-
-        telemetry.addData("Started Vision?", LimelightVision.shouldStart);
 
 
         /*if (!launcher.getFault().isEmpty()) {
@@ -213,8 +198,6 @@ public class Red1TipFar extends OpMode {
         telemetry.addData("Y", follower.pose().y());
         telemetry.addData("Heading", Math.toDegrees(follower.pose().heading()));
         telemetry.addData("Follower Mode", follower.mode());
-        telemetry.addData("LL Tags", vision.getVisibleTagIds());
-        telemetry.addData("LL Frame Age (ms)", vision.getFrameAgeMs());
         telemetry.addData("Current Velo", launcher.getFlywheelVelo());
         telemetry.addData("Target Velo", launcher.getTargetVelocity());
         telemetry.addData("Shooting feed state", autoCommand.getFeedState());
@@ -226,7 +209,6 @@ public class Red1TipFar extends OpMode {
     @Override
     public void stop() {
         //turret.stop();
-        vision.stop();
         OpModeStorage.autonomousEndPose = follower.pose(); //saves your position in that file
         OpModeStorage.LastAllegiance = "RED";
 

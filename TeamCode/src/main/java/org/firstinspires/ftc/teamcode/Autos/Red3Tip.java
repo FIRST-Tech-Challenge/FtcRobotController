@@ -4,7 +4,6 @@ import com.pedropathing.follower.Follower;
 import com.pedropathing.ivy.Command;
 import com.pedropathing.ivy.Scheduler;
 import com.pedropathing.ivy.commands.Commands;
-import org.firstinspires.ftc.teamcode.methods.LimelightVision;
 import com.qualcomm.robotcore.eventloop.opmode.Autonomous;
 import com.qualcomm.robotcore.eventloop.opmode.OpMode;
 import com.qualcomm.robotcore.hardware.Servo;
@@ -35,7 +34,6 @@ public class Red3Tip extends OpMode {
 
     private Follower follower;
     private AutoCommands autoCommand;
-    private LimelightVision vision;
     private Turret turret;
     private DcMotorEx turretMotor;
     private int turretZeroTicks;
@@ -43,8 +41,6 @@ public class Red3Tip extends OpMode {
     private Servo led;
     private BulkReads bulk;
     //private Transfer transfer;
-
-    boolean started = false;
 
     private double kP = 0.02;
     private double kD = 0.0;
@@ -74,44 +70,44 @@ public class Red3Tip extends OpMode {
 
     private Command autoRoutine() {
         return sequential(
-                autoCommand.toggleAuto,
-                autoCommand.fWheelTogg,
-                follow(follower, AutoPaths.GeneralPaths.startToShootClose()),
-                Commands.waitMs(1000),
-                autoCommand.shooterTogg,
-                autoCommand.intakeTogg,
-                Commands.waitMs(1500),
-                autoCommand.intakeTogg,
-                autoCommand.shooterTogg,
-                follow(follower, AutoPaths.GeneralPaths.shootCloseToFlowerWait()),
-                autoCommand.flowerCollectClose(follower),
-                autoCommand.intakeTogg,
-                autoCommand.toggleAuto,
-                follow(follower, AutoPaths.TweaTip.flowerWaitToShoot()
+                autoCommand.toggleAuto,   // turret auto mode ON (toggle)
+                autoCommand.fWheelTogg,   // flywheel ON - start spinning up to shooting speed
+                follow(follower, AutoPaths.GeneralPaths.startToShootClose()),   // DRIVE: start (56, 8) -> close shooting spot (56, 12), facing 90 deg
+                Commands.waitMs(1000),   // wait 1s for the robot to settle / flywheel to reach speed
+                autoCommand.shooterTogg,   // START shooting (feed balls into the flywheel)
+                autoCommand.intakeTogg,   // intake ON to push the preloaded balls up into the shooter
+                Commands.waitMs(1500),   // keep shooting for 1.5s (preload volley)
+                autoCommand.intakeTogg,   // intakeTogg again - NOTE: intakeTogg only turns collecting ON, so this does NOT stop the intake
+                autoCommand.shooterTogg,   // STOP shooting
+                follow(follower, AutoPaths.GeneralPaths.shootCloseToFlowerWait()),   // DRIVE: close shooting spot (56, 12) -> close flower wait spot (33, 46.5), turning to 180 deg
+                autoCommand.flowerCollectClose(follower),   // COLLECT at close flower: intake on, ramp DOWN, drive in to (12, 48.5), jiggle, wait 2s, back out to wait spot at 20% speed, ramp to HOLD
+                autoCommand.intakeTogg,   // intake ON (it is already on)
+                autoCommand.toggleAuto,   // turret auto mode OFF (toggle)
+                follow(follower, AutoPaths.TweaTip.flowerWaitToShoot()   // DRIVE: close flower wait spot (33, 46.5) -> 3Tip shooting spot (36, 12), facing 180 deg, at 60% speed
                         .with(Constants.foresightConfig.maxPathSpeed.at(0.6))
                 ),
-                autoCommand.intakeTogg,
-                Commands.waitMs(2500),
-                autoCommand.shooterTogg,
-                Commands.waitMs(2000),
-                autoCommand.shooterTogg,
-                autoCommand.rampTogg,
-                follow(follower, AutoPaths.TweaTip.WallTo()),
-                autoCommand.shooterTogg,
-                autoCommand.waitForFeedMs(50),
-                autoCommand.shooterTogg,
-                Commands.waitMs(500),
-                parallel(
-                        follow(follower, AutoPaths.TweaTip.WallFro()),
-                        sequential(
-                                Commands.waitMs(500),
-                                autoCommand.rampTogg
+                autoCommand.intakeTogg,   // intake ON (it is already on)
+                Commands.waitMs(2500),   // wait 2.5s
+                autoCommand.shooterTogg,   // START shooting
+                Commands.waitMs(2000),   // keep shooting for 2s
+                autoCommand.shooterTogg,   // STOP shooting
+                autoCommand.rampTogg,   // ramp from HOLD back to UP
+                follow(follower, AutoPaths.TweaTip.WallTo()),   // DRIVE: 3Tip shooting spot (36, 12) -> corner collect (9, 8.5)
+                autoCommand.shooterTogg,   // START shooting
+                autoCommand.waitForFeedMs(50),   // wait until the feed actually starts, then 50ms more (short shot pulse)
+                autoCommand.shooterTogg,   // STOP shooting
+                Commands.waitMs(500),   // wait 0.5s
+                parallel(   // do these at the same time:
+                        follow(follower, AutoPaths.TweaTip.WallFro()),   // DRIVE: corner collect (9, 8.5) -> back to 3Tip shooting spot (36, 12)
+                        sequential(   // ...while driving:
+                                Commands.waitMs(500),   // wait 0.5s into the drive
+                                autoCommand.rampTogg   // ramp UP -> DOWN
                         )
                 ),
-                autoCommand.shooterTogg,
-                Commands.waitMs(2000),
-                autoCommand.shooterTogg,
-                follow(follower, AutoPaths.TweaTip.park())
+                autoCommand.shooterTogg,   // START shooting
+                Commands.waitMs(2000),   // keep shooting for 2s
+                autoCommand.shooterTogg,   // STOP shooting
+                follow(follower, AutoPaths.TweaTip.park())   // DRIVE + PARK: 3Tip shooting spot (36, 12) -> park (10, 90), facing 270 deg
                 );
     }
 
@@ -136,7 +132,6 @@ public class Red3Tip extends OpMode {
         OpModeStorage.turretForwardZeroTicks = turretZeroTicks;
         OpModeStorage.turretForwardZeroConfirmed = true;
 
-        vision = new LimelightVision(hardwareMap, 4);
         follower.setPose(AutoPaths.GeneralPoints.startClose);
     }
     @Override
@@ -164,14 +159,6 @@ public class Red3Tip extends OpMode {
         //visualizer.draw(follower.pose());
 
         readYaw(follower.pose().heading());
-        vision.update();
-
-        if (LimelightVision.shouldStart && !started) {
-            vision.start();
-            started = true;
-        }
-
-        telemetry.addData("Started Vision?", LimelightVision.shouldStart);
 
 
         /*if (!launcher.getFault().isEmpty()) {
@@ -206,8 +193,6 @@ public class Red3Tip extends OpMode {
         telemetry.addData("Y", follower.pose().y());
         telemetry.addData("Heading", Math.toDegrees(follower.pose().heading()));
         telemetry.addData("Follower Mode", follower.mode());
-        telemetry.addData("LL Tags", vision.getVisibleTagIds());
-        telemetry.addData("LL Frame Age (ms)", vision.getFrameAgeMs());
         telemetry.addData("Current Velo", launcher.getFlywheelVelo());
         telemetry.addData("Target Velo", launcher.getTargetVelocity());
         telemetry.addData("Shooting feed state", autoCommand.getFeedState());
@@ -218,7 +203,6 @@ public class Red3Tip extends OpMode {
 
     @Override
     public void stop() {
-        vision.stop();
         OpModeStorage.autonomousEndPose = follower.pose(); //saves your position in that file
         OpModeStorage.LastAllegiance = "RED";
 

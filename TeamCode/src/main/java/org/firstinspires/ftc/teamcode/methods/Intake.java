@@ -15,6 +15,8 @@ public class Intake {
     public static double RAMP_UP = 0.62;
     public static double RAMP_HOLD = 0.15;
     public static double RAMP_DOWNER = 0.23;
+    public static double RAMP_TRIM_STEP = 0.01;
+    public static double RAMP_TRIM_LIMIT = 0.15;
 
     public enum RampState { UP, DOWN, HOLD, DOWNER }
 
@@ -22,6 +24,9 @@ public class Intake {
     private final Servo ramp;
     private final BatteryVoltage battery;
     private RampState rampState = RampState.UP;
+    private boolean rampCommanded = false;
+    private double rampTrim = 0.0;
+    private boolean lastTrimUp, lastTrimDown;
     private boolean intakeOn = false;
     private double requestedPower;
 
@@ -47,7 +52,7 @@ public class Intake {
         stop();
         // Intake and outtake are power commands; stop must not switch to velocity control.
         intake.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
-        //setRampState(RampState.UP);
+        // The ramp is not moved during INIT; call sneakyEh() at START to command UP.
     }
 
     public void intake() {
@@ -58,20 +63,22 @@ public class Intake {
         setRampState(RampState.UP);
     }
 
-    public void rampFix(boolean up, boolean down)
-    {
-        if(up){
-            RAMP_DOWN += 0.003;
-            RAMP_UP += 0.003;
-            RAMP_HOLD += 0.003;
-            RAMP_DOWNER += 0.003;
-        } else if(down) {
-            RAMP_DOWN -= 0.003;
-            RAMP_UP -= 0.003;
-            RAMP_HOLD -= 0.003;
-            RAMP_DOWNER -= 0.003;
-        }
+    /**
+     * Driver trim for servo slip: each new press (not each loop) shifts every ramp position
+     * by RAMP_TRIM_STEP and moves the servo right away. The trim belongs to this Intake
+     * instance, so it resets each OpMode instead of drifting the shared constants.
+     */
+    public void rampFix(boolean up, boolean down) {
+        boolean upPressed = up && !lastTrimUp, downPressed = down && !lastTrimDown;
+        lastTrimUp = up;
+        lastTrimDown = down;
+        if (upPressed == downPressed) return;
+        rampTrim += upPressed ? RAMP_TRIM_STEP : -RAMP_TRIM_STEP;
+        rampTrim = Math.max(-RAMP_TRIM_LIMIT, Math.min(RAMP_TRIM_LIMIT, rampTrim));
+        if (rampCommanded) setRampState(rampState);
     }
+
+    public double getRampTrim() { return rampTrim; }
 
     /** Sets a requested normalized power and applies battery compensation. */
     public void setPower(double power) {
@@ -125,8 +132,10 @@ public class Intake {
     public void holdBalls() { setRampState(RampState.HOLD); }
 
     private void setRampState(RampState state) {
-        ramp.setPosition(rampPositionFor(state));
+        double position = rampPositionFor(state) + rampTrim;
+        ramp.setPosition(Math.max(0.0, Math.min(1.0, position)));
         rampState = state;
+        rampCommanded = true;
     }
 
     public static double rampPositionFor(RampState state) {

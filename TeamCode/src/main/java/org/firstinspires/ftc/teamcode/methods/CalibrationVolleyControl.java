@@ -4,9 +4,11 @@ import java.util.function.DoubleSupplier;
 
 /** Independent manual feed controls and latched paced volley (SynchronizedFeed.TRANSFER_TARGET) shared by both TeleOps. */
 public final class CalibrationVolleyControl {
-    // Same termination rules as VolleyConsistencyTest; these are not individual pulse durations.
+    // Same end-after-last-shot rule as VolleyConsistencyTest; these are not individual pulse durations.
+    // MAX_FEED_S is 15 s (volley test: 6 s) because this clock also covers flywheel spin-up from rest:
+    // calibration volleys often timed out at 3 of 4 balls when ball 4 fed slowly.
     private static final int BALLS = 4;
-    private static final double END_AFTER_LAST_SHOT_S = .5, MAX_FEED_S = 6;
+    private static final double END_AFTER_LAST_SHOT_S = .5, MAX_FEED_S = 15;
     private final Launcher launcher;
     private final Transfer transfer;
     private final Intake intake;

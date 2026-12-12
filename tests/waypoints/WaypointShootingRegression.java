@@ -133,42 +133,34 @@ public final class WaypointShootingRegression {
         check(!ManualTurretJog.requested(false, false), "Release ends manual input");
         near(ManualTurretJog.encoderPower(false, false, true), 0);
         near(ManualTurretJog.encoderPower(true, false, false), 0);
-        int[] speeds = {1407, 1467, 1444, 1441, 1475, 1610};
-        double[] headings = {90.19369300896139, 87.13372727966066, 90.23693493659674,
-                91.43148038091861, 94.62961400693953, 98.5288802116406};
-        double[] angles = {3.7656903765690375, -36.40167364016737, -19.832635983263597,
-                29.372384937238493, 47.44769874476987, 58.74476987447699};
-        check(ShootingWaypoints.ALL.size() == 12, "Six existing plus six retuned red-hive entries");
-        for (int n = 0; n < 6; n++) {
+        // Dec 11 retune (shooting-red-scoring-1797038616649-977459777.csv) replaced every entry:
+        // {x, y, turret_capture_heading_deg, turret_deg, target_velocity}, IDs 1-11 in CSV row order.
+        double[][] recorded = {
+                {59.530058132381896, 15.19681915523499, 93.00562724874227, -3.281907433380084, 1464},
+                {79.98968650036909, 14.565118504321482, 91.7200900242975, 24.488078541374474, 1472},
+                {112.53512164739173, 14.120138573834277, 87.08486410633839, 53.77279102384291, 1579},
+                {128.56220395546262, 14.20625701664001, 88.28879423057985, 58.8218793828892, 1681},
+                {36.49427759365773, 17.463342861866387, 88.4540984688725, -33.32398316970547, 1471},
+                {16.223354790154406, 20.0310474305641, 85.73382536775318, -46.95652173913043, 1523},
+                {16.781885342335137, 27.62584536094365, 88.6774729754886, -58.064516129032256, 1518},
+                {38.26938178595596, 25.86903970072589, 87.11010848551075, -36.100981767180926, 1487},
+                {59.87871785802165, 19.545348159910187, 83.07895132793674, -2.2720897615708275, 1501},
+                {83.69052196112206, 15.103298397514765, 81.10920673357509, 31.556802244039268, 1510},
+                {107.9812742218258, 10.354490505428766, 80.21226629176903, 47.46143057503506, 1522}
+        };
+        check(ShootingWaypoints.ALL.size() == recorded.length, "Exactly the eleven Dec 11 red-hive entries");
+        for (int n = 0; n < recorded.length; n++) {
             ShootingWaypoints.Point p = ShootingWaypoints.ALL.get(n);
-            check(p.id == n + 1 && p.velocityTicksPerSecond == speeds[n], "Exact recorded id/velocity");
-            near(p.headingDeg, headings[n]); near(p.turretDeg, angles[n]);
+            double[] raw = recorded[n];
+            check(p.id == n + 1 && p.velocityTicksPerSecond == (int) raw[4], "Exact recorded id/velocity");
+            near(p.x, raw[0]); near(p.y, raw[1]); near(p.headingDeg, raw[2]); near(p.turretDeg, raw[3]);
             check(ShootingWaypoints.nearest(p.x, p.y) == p, "Each recorded coordinate selects itself");
             check(ShootingWaypoints.nearest(p.x, p.y + .1) == p, "Nearby selection uses exact recorded object");
-        }
-        // forchatgpt.csv is already in the field frame; catch accidental double transforms.
-        double[][] oppositeSide = {
-                {124.12103607898622, 131.5169783464567, 270.76810690920314, -49.45606694560669, 1604},
-                {100.67961445004921, 129.22625684362697, 271.20261622344265, -39.66527196652719, 1489},
-                {77.51547505536418, 129.6856064683809, 271.86431128985515, -22.845188284518827, 1430},
-                {52.75679941252461, 130.3960172397884, 272.5997040974121, -0.502092050209205, 1409},
-                {27.557010200079972, 128.65080585629923, 269.89468963889857, 28.619246861924687, 1413},
-                {5.384535301388718, 126.56718096395177, 275.4882047577888, 39.9163179916318, 1444}
-        };
-        for (int n = 0; n < oppositeSide.length; n++) {
-            ShootingWaypoints.Point added = ShootingWaypoints.ALL.get(n + 6);
-            double[] raw = oppositeSide[n];
-            check(added.id == n + 7, "Retune preserves IDs 7-12");
-            near(added.x, raw[0]); near(added.y, raw[1]);
-            near(added.headingDeg, raw[2]);
-            near(added.turretDeg, raw[3]); near(added.velocityTicksPerSecond, raw[4]);
-            check(ShootingWaypoints.nearest(added.x, added.y) == added,
-                    "Opposite-side coordinates select their own retuned solution");
-            WaypointShootingControl opposite = new WaypointShootingControl();
-            check(opposite.select(0, added.x, added.y, added.headingDeg), "Select opposite-side waypoint");
-            check(opposite.selected() == added, "Selection preserves retuned heading/turret/speed");
-            at(opposite, .1, added);
-            check(opposite.ready(), "Opposite-side point is READY at Pedro completion");
+            WaypointShootingControl control = new WaypointShootingControl();
+            check(control.select(0, p.x, p.y, p.headingDeg) && control.selected() == p,
+                    "Selection preserves recorded heading/turret/speed");
+            at(control, .1, p);
+            check(control.ready(), "Recorded point is READY at Pedro completion");
         }
         check(ShootingWaypoints.nearest(Double.NaN, 0) == null, "Reject invalid localization");
         boolean immutable = false;

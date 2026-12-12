@@ -49,9 +49,14 @@ public final class SynchronizedFeed {
      * steps). The raw detector misses balls whose raw dip lands one 20-tick step short (37 at target
      * 1497). Replayed on four volley tests (1796431268107 .. 1796433946403), every ball showed a
      * smooth dip of 25-61 ticks/s; counts were identical for limits 12-20. Volley test 1796435217611:
-     * softest real dip 15, largest pre-ball noise 8.8, so 12 sits in the middle.
+     * softest real dip 15, largest pre-ball noise 8.8, so 12 was chosen.
+     * Raised to 30 (Dec 11, tight chain, KP .048): with 12, the transfer pressing a ball against the
+     * wheel sagged the smooth speed 13-20 ticks/s, this counter fired, RECOVER stopped the transfer, the
+     * ball stalled and was counted again on the next feed (Field Calibration loop logs
+     * 1797037441719/585533/631521; also volley test 1797020683606 volley 9). Replayed on those plus volley
+     * tests 1796853340308 and 1797020683606: every real ball dipped 56-121, every false sag 13-20.
      */
-    public static final double SMOOTH_SHOT_DROP = 12, SMOOTH_REARM_RISE = 10;
+    public static final double SMOOTH_SHOT_DROP = 30, SMOOTH_REARM_RISE = 10;
     /** A raw and a smooth detection this close together are the same ball (smooth lags ~0.1 s). */
     public static final double SOURCE_MERGE_SECONDS = .25;
 
@@ -129,6 +134,11 @@ public final class SynchronizedFeed {
     /** True only on the update() that detected a new contact. */
     public boolean shotDetected() { return shotThisUpdate; }
     public double lastShotTime() { return lastShotTime; }
+    /** Diagnostics only: last raw (fast) and smooth detector crossings, counted or merged. */
+    public double lastRawShotTime() { return lastRawShotTime; }
+    public double lastSmoothShotTime() { return lastSmoothShotTime; }
+    public boolean rawInDip() { return inDip; }
+    public boolean smoothInDip() { return smoothInDip; }
     /** PACED only: seconds the most recent RECOVER phase lasted. */
     public double lastRecoverSeconds() { return lastRecoverSeconds; }
     /** Retained for existing CSV schemas; recovery has no timeout. */

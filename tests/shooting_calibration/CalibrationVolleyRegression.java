@@ -130,9 +130,11 @@ public final class CalibrationVolleyRegression {
         r.volley.stop(); r.allStopped();
 
         Rig timeout = new Rig(); timeout.tick(500, true);
-        for (int n = 0; n < 305; n++) timeout.tick(500, false);
+        for (int n = 0; n < 740; n++) timeout.tick(500, false);
+        check(timeout.volley.active(), "Volley is still running before the 15-second limit");
+        for (int n = 0; n < 20; n++) timeout.tick(500, false);
         check(!timeout.volley.active() && timeout.volley.outcome().startsWith("TIMEOUT"),
-                "Same six-second maximum as volley test, including spin-up");
+                "15-second maximum, including spin-up");
         timeout.allStopped();
         check(!timeout.volley.wheelEnabled() && !timeout.launcher.isFlywheelsOn(), "Timeout also disables flywheel");
         timeout.tick(0, false, false, true, false, false, 0);
