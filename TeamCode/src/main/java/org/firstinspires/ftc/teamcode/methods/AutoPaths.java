@@ -341,6 +341,13 @@ public final class AutoPaths {
                     .linear(Red2TipPoints.farShoot, GeneralPoints.parkFar);
         }
 
+        public static Path parkUDF() {
+            return Paths.curve(Red2TipPoints.farShoot, parkControl, GeneralPoints.parkUp)
+                    .linear(Red2TipPoints.farShoot, GeneralPoints.parkUp);
+        }
+
+
+
     }
 
     // CORNER (1Tip)
