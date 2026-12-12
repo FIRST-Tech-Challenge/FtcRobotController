@@ -49,6 +49,8 @@ import com.qualcomm.robotcore.hardware.PIDFCoefficients;
 
 /*
  * TEAM CHANGE LOG (newest first). Full details: "TeleOp Code Change Log" doc.
+ * 2026-12-07 George: intake moved to gamepad 1 (driver) triggers; gamepad 2 (operator)
+ *            now runs only the launcher and sorter.
  * 2026-12-02 George: D-pad changes launcher speed one step per tap (limits 300-2400);
  *            telemetry shows gamepad 2 + launcher/sorter; sorter B/X on gamepad 2.
  *            (A strafing change was tried and undone: turning got worse on the robot.)
@@ -239,7 +241,7 @@ public class BioBuzzStarterbotTeleopMecanum extends OpMode {
          * allow us to avoid setting the same motors/servos power more than once per loop. That can
          * create erratic behavior.
          */
-        intakePower = gamepad2.right_trigger - gamepad2.left_trigger;
+        intakePower = gamepad1.right_trigger - gamepad1.left_trigger;   // driver controls the intake
 
         /*
         * when the dpad is pressed, update the launcher velocity
@@ -276,7 +278,7 @@ public class BioBuzzStarterbotTeleopMecanum extends OpMode {
         telemetry.addData("Intake power", "%.2f", intakePower);
         telemetry.addData("Front wheels", "left (%.2f), right (%.2f)", leftFrontPower, rightFrontPower);
         telemetry.addData("Back wheels", "left (%.2f), right (%.2f)", leftBackPower, rightBackPower);
-        telemetry.addData("Gamepad 2 triggers", "left (%.2f), right (%.2f)", gamepad2.left_trigger, gamepad2.right_trigger);
+        telemetry.addData("Driver triggers (intake)", "left (%.2f), right (%.2f)", gamepad1.left_trigger, gamepad1.right_trigger);
     }
 
     /*
