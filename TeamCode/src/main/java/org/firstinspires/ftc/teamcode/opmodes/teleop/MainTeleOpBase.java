@@ -88,13 +88,14 @@ public abstract class MainTeleOpBase extends LinearOpMode {
     }
     //This function allows FTC Dashboard to order the telemetry correctly
 
-    public static double vel = 1900;
+    public static double vel = 1880;
     public static double LAUNCH_INTAKE_SPEED = 0.7;
     public static double LAUNCH_VELOCITY_TOLERANCE = 41;
     public static double intakePower = -0.8;
     public static double transferPower = 0.7;
+    public static double turnspeed = 0.8;
 
-    public static int CORRECT_READINGS_BEFORE_SHOOT = 10;
+    public static int CORRECT_READINGS_BEFORE_SHOOT = 1;
 
     // Feeder / Limelight servo
     public static double position = 0.15;
@@ -107,15 +108,16 @@ public abstract class MainTeleOpBase extends LinearOpMode {
     public static double AXIAL_D = 0.0;
     public static double AXIAL_F = 0.0;
 
-    public static double MAX_AUTO_AXIAL = 0.35;
+    public static double MAX_AUTO_AXIAL = 0.30;
+    public static double DRIVESMOOTHFACTOR = 0.0;
 
-    public static double AXIAL_ERROR_TOL = 1.5;
+    public static double AXIAL_ERROR_TOL = 2;
     public static double YAW_ERROR_TOL = 2;
 
     // Automatic yaw
-    public static double yawGain = 0.05;
-    public static double rotationVelocityGain = 0.12;
-    public static double maxAutoYaw = 0.35;
+    public static double yawGain = 0.03;
+    public static double rotationVelocityGain = 0.08;
+    public static double maxAutoYaw = 0.30;
 
     // Limelight
     public static final int pythonPipeline = 3;
@@ -151,14 +153,14 @@ public abstract class MainTeleOpBase extends LinearOpMode {
     // ROBOT STATE
     // =========================================================
 
-    private boolean launcherActive = false;
+    private boolean launcherActive = true;
     private boolean intakeActive = false;
     // Launch diagnostics
     private enum LaunchBlockReason {
         READY("READY"),
         AUTO_AIM_OFF("AUTO AIM OFF"),
         NO_TARGET_DETECTED("NO TARGET DETECTED"),
-        YAW_NOT_ALIGNED("YAW NOT ALIGNED"),
+        YAW_NOT_ALIGNED("YAW NOT rALIGNED"),
         AXIAL_NOT_ALIGNED("AXIAL NOT ALIGNED"),
         LAUNCHER_SPINNING_UP("LAUNCHER SPINNING UP"),
         INCORRECT_TARGET("INCORRECT TARGET");
@@ -340,6 +342,7 @@ public abstract class MainTeleOpBase extends LinearOpMode {
         FR.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
         BR.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
 
+        flower.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
 
         // -------------------------
         // Pinpoint configuration
@@ -438,9 +441,9 @@ public abstract class MainTeleOpBase extends LinearOpMode {
             intake.setPower(-intakePower);
         }
 
-        if (gamepad1.a) {
+        if (gamepad2.a) {
             flower.setPower(flowerToggle);
-        } else if (gamepad1.b) {
+        } else if (gamepad2.b) {
              flower.setPower(-flowerToggle);
         } else {
             flower.setPower(0);
@@ -601,6 +604,13 @@ public abstract class MainTeleOpBase extends LinearOpMode {
         // Override manual yaw
         yaw = -autoYaw;
 
+        if (gamepad1.right_trigger>= 0.3) {
+            frontLeftPower = axial + lateral + yaw;
+            frontRightPower = axial - lateral - yaw;
+            backLeftPower = axial - lateral + yaw;
+            backRightPower = axial + lateral - yaw;
+        }
+
         // Alignment checks
         axialAligned =
                 Math.abs(axialError) <= AXIAL_ERROR_TOL;
@@ -620,6 +630,8 @@ public abstract class MainTeleOpBase extends LinearOpMode {
         } else if (!launcherReady) {
             launchBlockReason = LaunchBlockReason.LAUNCHER_SPINNING_UP;
             goodReadings -= 1;
+            axial = 0;
+            yaw = 0;
         } else {
             launchBlockReason = LaunchBlockReason.READY;
             aimLocked = true;
@@ -627,6 +639,8 @@ public abstract class MainTeleOpBase extends LinearOpMode {
             if (goodReadings >= CORRECT_READINGS_BEFORE_SHOOT) {
                 AUTOLAUNCH = true;
             }
+            axial = 0;
+            yaw = 0;
         }
     }
 
@@ -645,6 +659,17 @@ public abstract class MainTeleOpBase extends LinearOpMode {
         lateral = gamepad1.left_stick_x;
         yaw = gamepad1.right_stick_x;
 
+        frontLeftPower = axial + lateral + (turnspeed * yaw);
+        frontRightPower = axial - lateral - (turnspeed * yaw);
+
+        backLeftPower = axial - lateral + (turnspeed * yaw);
+        backRightPower = axial + lateral - (turnspeed * yaw);
+
+        frontLeftPower = (frontLeftPower - FL.getPower()*-DRIVESMOOTHFACTOR);
+        frontRightPower = (frontRightPower - FR.getPower()*-DRIVESMOOTHFACTOR);
+        backLeftPower = (backLeftPower - BL.getPower()*-DRIVESMOOTHFACTOR);
+        backRightPower = (backRightPower - BR.getPower()*-DRIVESMOOTHFACTOR);
+
 
         // -------------------------
         // Automatic aiming
@@ -659,36 +684,11 @@ public abstract class MainTeleOpBase extends LinearOpMode {
         // Mecanum calculations
         // -------------------------
 
-        frontLeftPower = axial + lateral + yaw;
-        frontRightPower = axial - lateral - yaw;
-
-        backLeftPower = axial - lateral + yaw;
-        backRightPower = axial + lateral - yaw;
-
 
         // -------------------------
         // Normalize motor powers
         // Prevent any motor from exceeding 1.0.
         // -------------------------
-
-        double maxPower = Math.max(
-                Math.max(
-                        Math.abs(frontLeftPower),
-                        Math.abs(frontRightPower)
-                ),
-                Math.max(
-                        Math.abs(backLeftPower),
-                        Math.abs(backRightPower)
-                )
-        );
-
-        if (maxPower > 1.0) {
-            frontLeftPower /= maxPower;
-            frontRightPower /= maxPower;
-
-            backLeftPower /= maxPower;
-            backRightPower /= maxPower;
-        }
 
 
         // -------------------------
@@ -715,8 +715,8 @@ public abstract class MainTeleOpBase extends LinearOpMode {
 
     public static double BALL_0_TO_1 = 450;
     public static double BALL_1_TO_2 = 1100;
-    public static double BALL_2_TO_3 = 1750;
-    public static double BALL_3_TO_4 = 2300;
+    public static double BALL_2_TO_3 = 1700;
+    public static double BALL_3_TO_4 = 2150;
 
     // Lower thresholds prevent count fluctuations
     public static double BALL_HYSTERESIS = 50;
@@ -856,83 +856,21 @@ public abstract class MainTeleOpBase extends LinearOpMode {
 
         double time = ledTimer.seconds();
 
-        // -----------------------------------------------------
-        // LEFT LED: ROBOT STATUS
-        // -----------------------------------------------------
-
-        switch (launchBlockReason) {
-
-            case AUTO_AIM_OFF:
-                lightLeft.setPosition(
-                        Math.sin(time * Math.PI) > 0
-                                ? LED_RED : LED_OFF
-                );
-                break;
-
-            case NO_TARGET_DETECTED:
-                // Slow red pulse
-                lightLeft.setPosition(
-                        Math.sin(time * Math.PI * 2) > 0
-                                ? LED_RED : LED_OFF
-                );
-                break;
-
-            case INCORRECT_TARGET:
-                // Fast orange blink
-                lightLeft.setPosition(
-                        ((int)(time * 4) % 2 == 0)
-                                ? LED_ORANGE : LED_RED
-                );
-                break;
-
-            case YAW_NOT_ALIGNED:
-                // Blue indicates rotational alignment needed
-                lightLeft.setPosition(LED_BLUE);
-                break;
-
-            case AXIAL_NOT_ALIGNED:
-                // Cyan indicates distance alignment needed
-                lightLeft.setPosition(LED_CYAN);
-                break;
-
-            case LAUNCHER_SPINNING_UP:
-                if (AUTOLAUNCH) {
-                    lightLeft.setPosition(
-                            ((int)(time * 3) % 2 == 0)
-                                    ? LED_GREEN : LED_WHITE
-                    );
-                    break;
-                }
-                // Pulsing yellow
-                double pulse = (Math.sin(time * Math.PI) + 1) / 2;
-
-                lightLeft.setPosition(
-                        blendColor(LED_RED, LED_VIOLET, pulse)
-                );
-                break;
-
-            case READY:
-                if (AUTOLAUNCH) {
-                    // Alternating green and white
-                    lightLeft.setPosition(
-                            ((int)(time * 3) % 2 == 0)
-                                    ? LED_GREEN : LED_WHITE
-                    );
-                } else {
-                    lightLeft.setPosition(LED_GREEN);
-                }
-                break;
-        }
         if (ballCount == 0) {
             lightRight.setPosition(LED_OFF);
+            lightLeft.setPosition(LED_OFF);
         } else if (ballCount == 1) {
             lightRight.setPosition(LED_RED);
+            lightLeft.setPosition(LED_RED);
         }  else if (ballCount == 2) {
             lightRight.setPosition(LED_ORANGE);
+            lightLeft.setPosition(LED_ORANGE);
         }  else if (ballCount == 3) {
             lightRight.setPosition(LED_YELLOW);
+            lightLeft.setPosition(LED_YELLOW);
         }  else if (ballCount == 4) {
             lightRight.setPosition(LED_GREEN);
+            lightLeft.setPosition(LED_GREEN);
             intake.setPower(-intakePower);
         }
     }
