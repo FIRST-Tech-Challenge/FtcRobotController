@@ -15,7 +15,7 @@ public final class CalibrationVolleyControl {
     private final ShootingCoordinator shooting;
     private final DoubleSupplier clock;
     private boolean active, manualIntake, manualTransfer, wheelEnabled;
-    private boolean intakeNeedsRelease, transferNeedsRelease;
+    private boolean intakeNeedsRelease, transferNeedsRelease, prepared;
     private int shots;
     private double startedAt, lastShot = Double.NaN, volleyTarget;
     private String outcome = "No volley yet";
@@ -54,6 +54,7 @@ public final class CalibrationVolleyControl {
             if (active) end("STOPPED by second Y tap");
             else if (Double.isFinite(selectedTarget) && selectedTarget > 0) {
                 shooting.stopFeed();
+                prepared = false;
                 active = wheelEnabled = true;
                 startedAt = now; lastShot = Double.NaN; shots = 0;
                 volleyTarget = selectedTarget;
@@ -114,8 +115,20 @@ public final class CalibrationVolleyControl {
         shooting.stopFeed();
     }
 
+    /**
+     * Pose shooting pre-spin: while true and no volley is running, the wheel runs at update()'s selectedTarget
+     * without feeding. Setting it false switches the wheel off only if this call had switched it on, so
+     * waypoint shooting and manual controls are unaffected. A started volley takes over as before.
+     */
+    public void setWheelPrepared(boolean on) {
+        if (active) { prepared = false; return; }
+        if (on) wheelEnabled = true;
+        else if (prepared) wheelEnabled = false;
+        prepared = on;
+    }
+
     public void stop() {
-        active = manualIntake = manualTransfer = wheelEnabled = false;
+        active = manualIntake = manualTransfer = wheelEnabled = prepared = false;
         blockManualInputs();
         shooting.stopAll();
     }

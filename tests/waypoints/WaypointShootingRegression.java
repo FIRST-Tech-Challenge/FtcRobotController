@@ -133,7 +133,7 @@ public final class WaypointShootingRegression {
         check(!ManualTurretJog.requested(false, false), "Release ends manual input");
         near(ManualTurretJog.encoderPower(false, false, true), 0);
         near(ManualTurretJog.encoderPower(true, false, false), 0);
-        // Dec 11 retune (shooting-red-scoring-1797038616649-977459777.csv) replaced every entry:
+        // Dec 11 close-side retune (shooting-red-scoring-1797038616649-977459777.csv) replaced every CLOSE entry:
         // {x, y, turret_capture_heading_deg, turret_deg, target_velocity}, IDs 1-11 in CSV row order.
         double[][] recorded = {
                 {59.530058132381896, 15.19681915523499, 93.00562724874227, -3.281907433380084, 1464},
@@ -148,10 +148,31 @@ public final class WaypointShootingRegression {
                 {83.69052196112206, 15.103298397514765, 81.10920673357509, 31.556802244039268, 1510},
                 {107.9812742218258, 10.354490505428766, 80.21226629176903, 47.46143057503506, 1522}
         };
-        check(ShootingWaypoints.ALL.size() == recorded.length, "Exactly the eleven Dec 11 red-hive entries");
-        for (int n = 0; n < recorded.length; n++) {
+        // Dec 11 far side: shooting-red-scoring-1797041891041-441940987.csv rows 1-8 (row 9 at (65.83, 117.39)
+        // left out on purpose) then shooting-red-scoring-1797043099575-1393876960.csv rows 1-4, IDs 12-23.
+        double[][] recordedFar = {
+                {66.04142316683071, 126.70706200787401, 272.84754434163517, -6.563814866760168, 1479},
+                {88.74247393270177, 127.06606406865158, 271.44940461853355, -33.32398316970547, 1479},
+                {110.40949303334153, 126.76785686823328, 270.1291973538618, -49.22861150070126, 1529},
+                {132.2063199741634, 126.58735620693898, 270.83095147975644, -57.81206171107994, 1632},
+                {38.89616478146531, 126.50025375246064, 272.36893249592487, 26.7601683029453, 1478},
+                {21.600488377368354, 124.51193021038387, 274.1573287376335, 44.93688639551192, 1503},
+                {21.918983759842522, 116.36368879183071, 276.0457462695478, 44.93688639551192, 1503},
+                {41.21685839074804, 117.5416961429626, 270.4936084366495, 35.34361851332398, 1475},
+                {64.54086664154774, 120.92897430179626, 269.5994547120248, -0.25245441795231416, 1527},
+                {85.68947619340551, 120.7156492218258, 271.9448733711155, -37.11079943899018, 1483},
+                {111.24989426980808, 120.12763556532974, 271.6640706339579, -58.569424964936886, 1524},
+                {133.01798182209646, 119.91768423966536, 272.35577072139426, -66.14305750350631, 1624}
+        };
+        check(ShootingWaypoints.CLOSE.size() == recorded.length, "Exactly the eleven Dec 11 close-side entries");
+        check(ShootingWaypoints.FAR.size() == recordedFar.length, "Exactly the twelve Dec 11 far-side entries");
+        check(ShootingWaypoints.ALL.size() == recorded.length + recordedFar.length, "ALL is CLOSE then FAR");
+        double[][] all = new double[recorded.length + recordedFar.length][];
+        System.arraycopy(recorded, 0, all, 0, recorded.length);
+        System.arraycopy(recordedFar, 0, all, recorded.length, recordedFar.length);
+        for (int n = 0; n < all.length; n++) {
             ShootingWaypoints.Point p = ShootingWaypoints.ALL.get(n);
-            double[] raw = recorded[n];
+            double[] raw = all[n];
             check(p.id == n + 1 && p.velocityTicksPerSecond == (int) raw[4], "Exact recorded id/velocity");
             near(p.x, raw[0]); near(p.y, raw[1]); near(p.headingDeg, raw[2]); near(p.turretDeg, raw[3]);
             check(ShootingWaypoints.nearest(p.x, p.y) == p, "Each recorded coordinate selects itself");
@@ -208,7 +229,7 @@ public final class WaypointShootingRegression {
         r.intake.toggleRamp();
         check(r.intake.getRampState() == Intake.RampState.DOWN, "Test starts with ramp DOWN");
         r.tick(false, true, 0); r.tick(true, true, 500);
-        check(r.volley.active() && r.launcher.getTargetVelocity() == 1475
+        check(r.volley.active() && r.launcher.getTargetVelocity() == r.point.velocityTicksPerSecond
                 && r.intake.getRampState() == Intake.RampState.DOWN,
                 "Y starts recorded-target volley with ramp DOWN, without changing ramp");
         r.intake.holdBalls();

@@ -100,7 +100,9 @@ public class VolleyConsistencyTest extends OpMode {
 
     // ---------- Settings ----------
     private static final int BALLS = 4;
-    private double flywheelTarget = 1497;   // Tight chain @ transfer 1300: 1527 ran 11 long/48, 1517 ran 4 long/48, 0 short. D-pad up/down changes it by 10
+    /** Default INIT flywheel target; tests/volley/VolleyConsistencySim reads it. */
+    public static final double DEFAULT_FLYWHEEL_TARGET = 1497;
+    private double flywheelTarget = DEFAULT_FLYWHEEL_TARGET;   // Tight chain @ transfer 1300: 1527 ran 11 long/48, 1517 ran 4 long/48, 0 short. D-pad up/down changes it by 10
     /** Auto-end a volley this long after the 4th detected contact. */
     private static final double END_AFTER_LAST_SHOT_S = 0.5;
     private static final double MAX_FEED_S = 6.0;

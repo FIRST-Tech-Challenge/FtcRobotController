@@ -148,6 +148,25 @@ public final class CalibrationVolleyRegression {
         recovery.tick(1280, true, true, false, false, false, 1407); recovery.feedStopped();
         check(recovery.shooting.state() == SynchronizedFeed.State.RECOVER,
                 "Both held triggers cannot override a paced recovery pause");
+        // Pose-shooting pre-spin: wheel runs without feeding, switches off only what it switched on.
+        Rig pre = new Rig();
+        pre.volley.setWheelPrepared(true);
+        for (int n = 0; n < 25; n++) pre.tick(300, false, false, false, false, false, 1520);
+        check(pre.volley.wheelEnabled() && pre.f.power != 0 && pre.launcher.getTargetVelocity() == 1520 && !pre.volley.active(),
+                "Prepared wheel spins to the selected target");
+        pre.feedStopped();
+        pre.volley.setWheelPrepared(false);
+        pre.tick(0, false, false, false, false, false, 1520);
+        check(!pre.volley.wheelEnabled() && pre.f.power == 0, "Unpreparing switches the pre-spin off");
+        Rig keep = new Rig(); keep.tick(1407, true); keep.volley.cancelFeed("takeover");
+        keep.volley.setWheelPrepared(false); keep.tick(1407, false);
+        check(keep.volley.wheelEnabled(), "Unprepare never stops a wheel it did not start (waypoint takeover behavior)");
+        Rig handoff = new Rig(); handoff.volley.setWheelPrepared(true);
+        handoff.tick(1520, false, false, false, false, false, 1520);
+        handoff.tick(1520, false, false, true, false, false, 1520);
+        check(handoff.volley.active(), "Fire after pre-spin starts the volley");
+        handoff.volley.setWheelPrepared(false); handoff.tick(1520, false, false, false, false, false, 1520);
+        check(handoff.volley.active() && handoff.volley.wheelEnabled(), "Unprepare during a volley changes nothing");
         System.out.println("Independent held intake/transfer, Y volley, P1440 equivalence, completion, timeout, cancellation and STOP passed");
     }
 }

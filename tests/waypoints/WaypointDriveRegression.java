@@ -72,7 +72,7 @@ public final class WaypointDriveRegression {
         check(AutoPaths.Red2TipPoints.close == ShootingWaypoints.ALL.get(0)
                 && AutoPaths.Red2TipPoints.corner == ShootingWaypoints.RED2TIP_CORNER
                 && AutoPaths.Red2TipPoints.far == ShootingWaypoints.RED2TIP_FAR,
-                "Red2Tip: close = Dec 11 waypoint 1; corner/far = frozen old IDs 2 and 11");
+                "Red2Tip: close = Dec 11 waypoint 1; corner = frozen old ID 2; far = auto-only copy of waypoint 17");
         check(!ShootingWaypoints.ALL.contains(ShootingWaypoints.RED2TIP_CORNER)
                 && !ShootingWaypoints.ALL.contains(ShootingWaypoints.RED2TIP_FAR),
                 "Auto-only points are never chosen by teleop nearest-point selection");

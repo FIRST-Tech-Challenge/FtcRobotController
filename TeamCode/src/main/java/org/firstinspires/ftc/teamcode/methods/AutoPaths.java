@@ -205,7 +205,7 @@ public final class AutoPaths {
         private Red2TipPoints() {}
         // close: Dec 11 waypoint 1 (3.6 in from the old close spot). corner: frozen pre-Dec-11 value (old ID 2).
         // far: Dec 11 far-side waypoint (row 6 of the far CSV), 7.3 in from the old far spot.
-        public static final ShootingWaypoints.Point close = ShootingWaypoints.ALL.get(0); // ID 1
+        public static final ShootingWaypoints.Point close = ShootingWaypoints.CLOSE.get(0); // ID 1
         public static final ShootingWaypoints.Point corner = ShootingWaypoints.RED2TIP_CORNER;
         public static final ShootingWaypoints.Point far = ShootingWaypoints.RED2TIP_FAR;
         public static final Pose startClose = recordedPose(close);

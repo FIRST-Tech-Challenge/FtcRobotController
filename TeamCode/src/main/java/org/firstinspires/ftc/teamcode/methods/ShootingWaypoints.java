@@ -1,5 +1,6 @@
 package org.firstinspires.ftc.teamcode.methods;
 
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
@@ -21,7 +22,7 @@ public final class ShootingWaypoints {
     // Already in the field frame: copy X/Y and B heading directly; no 180-degree transform.
     // Copy robot-relative turret angles and target speeds directly.
     // Ramp is independent; encoder zero ticks are deliberately not copied.
-    public static final List<Point> ALL = Collections.unmodifiableList(Arrays.asList(
+    public static final List<Point> CLOSE = Collections.unmodifiableList(Arrays.asList(
             new Point(1, 59.530058132381896, 15.19681915523499, 93.00562724874227, -3.281907433380084, 1464),
             new Point(2, 79.98968650036909, 14.565118504321482, 91.7200900242975, 24.488078541374474, 1472),
             new Point(3, 112.53512164739173, 14.120138573834277, 87.08486410633839, 53.77279102384291, 1579),
@@ -35,10 +36,37 @@ public final class ShootingWaypoints {
             new Point(11, 107.9812742218258, 10.354490505428766, 80.21226629176903, 47.46143057503506, 1522)
     ));
 
+    // Far side (Dec 11). Same copy rules as CLOSE. From shooting-red-scoring-1797041891041-441940987.csv
+    // rows 1-8 (row 9, saved at (65.83, 117.39), deliberately left out) and
+    // shooting-red-scoring-1797043099575-1393876960.csv rows 1-4.
+    public static final List<Point> FAR = Collections.unmodifiableList(Arrays.asList(
+            new Point(12, 66.04142316683071, 126.70706200787401, 272.84754434163517, -6.563814866760168, 1479),   // ...041 row 1
+            new Point(13, 88.74247393270177, 127.06606406865158, 271.44940461853355, -33.32398316970547, 1479),   // ...041 row 2
+            new Point(14, 110.40949303334153, 126.76785686823328, 270.1291973538618, -49.22861150070126, 1529),   // ...041 row 3
+            new Point(15, 132.2063199741634, 126.58735620693898, 270.83095147975644, -57.81206171107994, 1632),   // ...041 row 4
+            new Point(16, 38.89616478146531, 126.50025375246064, 272.36893249592487, 26.7601683029453, 1478),     // ...041 row 5
+            new Point(17, 21.600488377368354, 124.51193021038387, 274.1573287376335, 44.93688639551192, 1503),   // ...041 row 6 (also RED2TIP_FAR)
+            new Point(18, 21.918983759842522, 116.36368879183071, 276.0457462695478, 44.93688639551192, 1503),   // ...041 row 7
+            new Point(19, 41.21685839074804, 117.5416961429626, 270.4936084366495, 35.34361851332398, 1475),     // ...041 row 8
+            new Point(20, 64.54086664154774, 120.92897430179626, 269.5994547120248, -0.25245441795231416, 1527), // ...099 row 1
+            new Point(21, 85.68947619340551, 120.7156492218258, 271.9448733711155, -37.11079943899018, 1483),    // ...099 row 2
+            new Point(22, 111.24989426980808, 120.12763556532974, 271.6640706339579, -58.569424964936886, 1524), // ...099 row 3
+            new Point(23, 133.01798182209646, 119.91768423966536, 272.35577072139426, -66.14305750350631, 1624)  // ...099 row 4
+    ));
+
+    /** Every teleop waypoint (CLOSE then FAR). nearest() searches this list. */
+    public static final List<Point> ALL = Collections.unmodifiableList(concat(CLOSE, FAR));
+
+    private static List<Point> concat(List<Point> a, List<Point> b) {
+        List<Point> out = new ArrayList<>(a);
+        out.addAll(b);
+        return out;
+    }
+
     /**
      * Red2Tip auto corner/far shooting spots. Corner is frozen at its previous waypoint value (old ID 2);
      * far is the Dec 11 far-side waypoint (see RED2TIP_FAR).
-     * Red2Tip's close spot now uses ALL.get(0). Not in ALL: teleop nearest-point selection never picks them.
+     * Red2Tip's close spot now uses CLOSE.get(0). Not in ALL: teleop nearest-point selection never picks them.
      * IDs 102/111 keep WaypointTurretCorrections keys separate from the new teleop IDs.
      * The corner speed/turret angle predates the two-wheel rebuild and chain change.
      */

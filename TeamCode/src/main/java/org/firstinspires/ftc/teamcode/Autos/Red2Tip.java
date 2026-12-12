@@ -37,8 +37,8 @@ public class Red2Tip extends OpMode {
     private static final long TO_CORNER_WAIT_TIMEOUT_MS = 2000 + 1500;        // ~32 in curve + 90 deg turn
     private static final long CORNER_WAIT_TO_CORNER_TIMEOUT_MS = 1500 + 1500; // ~21 in
     private static final long CORNER_TO_FAR_SHOOT_TIMEOUT_MS = 4500 + 1500;   // ~134 in full-field curve at 80% speed
-    private static final long FAR_SHOOT_TO_FLOWER_WAIT_TIMEOUT_MS = 2000 + 1500; // ~25 in + ~190 deg turn
-    private static final long BACK_TO_FAR_SHOOT_TIMEOUT_MS = 2500 + 1500;     // ~35 in curve + ~190 deg turn
+    private static final long FAR_SHOOT_TO_FLOWER_WAIT_TIMEOUT_MS = 2000; // ~25 in + ~190 deg turn
+    private static final long BACK_TO_FAR_SHOOT_TIMEOUT_MS = 2500;     // ~35 in curve + ~190 deg turn
     private static final long PARK_TIMEOUT_MS = 2000 + 1500;                  // ~26 in curve + 180 deg turn
     private final TuningTurretControl aimMotor = new TuningTurretControl(0.140, 1.0, 1.0, 0.150);
     private ShootingWaypoints.Point shootingPoint = AutoPaths.Red2TipPoints.close;
@@ -73,7 +73,7 @@ public class Red2Tip extends OpMode {
                 follow(follower, AutoPaths.Red2TipPaths.startToCornerWait())
                         .raceWith(Commands.waitMs(TO_CORNER_WAIT_TIMEOUT_MS)),   // DRIVE: close shooting spot (58.2, 11.9) -> curve through (30, 20) -> corner wait spot (30, 11), facing 180 deg
                 follow(follower, AutoPaths.Red2TipPaths.cornerWaitToCorner()
-                        .with(Constants.foresightConfig.brakeAggression.at(0.8)).with(Constants.foresightConfig.maxPathSpeed.at(0.5))
+                        .with(Constants.foresightConfig.brakeAggression.at(0.8)).with(Constants.foresightConfig.maxPathSpeed.at(0.3))
                 )
                         .raceWith(Commands.waitMs(CORNER_WAIT_TO_CORNER_TIMEOUT_MS)),   // DRIVE: corner wait spot (30, 11) -> corner collect (9, 8.5)
                 parallel(
@@ -93,7 +93,8 @@ public class Red2Tip extends OpMode {
                 autoCommand.shooterTogg,   // STOP shooting
                 follow(follower, AutoPaths.Red2TipPaths.farShootToFlowerWait())
                         .raceWith(Commands.waitMs(FAR_SHOOT_TO_FLOWER_WAIT_TIMEOUT_MS)),
-                autoCommand.flowerCollectFarShoot(follower),
+                autoCommand.flowerCollectFarShoot(follower)
+                        .raceWith(Commands.waitMs(5000)),
                 autoCommand.holdBalls,
                 follow(
                         follower, AutoPaths.Red2TipPaths.shootThingy()
@@ -102,8 +103,7 @@ public class Red2Tip extends OpMode {
                 autoCommand.shooterTogg,
                 Commands.waitMs(SHOOTING_WINDOW_MS),   // keep shooting for 3.3s
                 autoCommand.stopShooter,   // STOP shooting and stop the feed
-                follow(follower, AutoPaths.Red2TipPaths.park())
-                        .raceWith(Commands.waitMs(PARK_TIMEOUT_MS))   // DRIVE + PARK: far shooting spot -> curve through (40, 115) -> park (15, 116)
+                follow(follower, AutoPaths.Red2TipPaths.park())   // DRIVE + PARK: far shooting spot -> curve through (40, 115) -> park (15, 116)
         );
     }
 

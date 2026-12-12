@@ -22,6 +22,10 @@ import org.firstinspires.ftc.teamcode.methods.CoordinateTurretControl;
 import org.firstinspires.ftc.teamcode.methods.Intake;
 import org.firstinspires.ftc.teamcode.methods.Launcher;
 import org.firstinspires.ftc.teamcode.methods.OpModeStorage;
+import org.firstinspires.ftc.teamcode.methods.PoseShootingControl;
+import org.firstinspires.ftc.teamcode.methods.ProvisionalShootingModel;
+import org.firstinspires.ftc.teamcode.methods.ShootingModelFiles;
+import org.firstinspires.ftc.teamcode.methods.ShootingModelStore;
 import org.firstinspires.ftc.teamcode.methods.ShootingCoordinator;
 import org.firstinspires.ftc.teamcode.methods.ShootingWaypoints;
 import org.firstinspires.ftc.teamcode.methods.Transfer;
@@ -33,7 +37,12 @@ import org.firstinspires.ftc.teamcode.methods.WaypointTurretCorrections;
 import org.firstinspires.ftc.teamcode.methods.WaypointDrive;
 import org.firstinspires.ftc.teamcode.pedro.Constants;
 
-/** Discrete recorded RED_SCORING waypoints; no Limelight, geometric aiming or speed curve. */
+import java.util.Locale;
+
+/**
+ * Recorded RED_SCORING waypoints (GP1 LB, unchanged) plus pose shooting (GP1 Y): hold the current pose, aim the
+ * turret geometrically and pick the flywheel speed from the validated distance model. No Limelight.
+ */
 @TeleOp(name = "MainTeleOp")
 public class MainTeleOp extends OpMode {
     private static final double GRAPH_PERIOD_SECONDS = 0.1;
@@ -60,6 +69,18 @@ public class MainTeleOp extends OpMode {
     private int zeroTicks;
     private double driverOffsetRad = Math.PI;
     private String actionStatus = "Select a waypoint with GP1 left bumper";
+    /**
+     * GP1 D-pad UP toggles pose shooting (GP1 Y) at runtime. OFF at every start: GP1 Y then does nothing and
+     * MainTeleOp behaves as the waypoint-only version. Turning it OFF mid-shot cancels that shot.
+     */
+    private boolean poseShootingEnabled = false;
+    private boolean lastPoseToggle, experimentalModel;
+    // Pose shooting (GP1 Y). Only a VALIDATED model is ever loaded; with none, GP1 Y is refused.
+    private final PoseShootingControl poseShot = new PoseShootingControl();
+    private ShootingModelStore.Loaded shootingModel;
+    private ShootingModelStore eventStore;
+    private boolean lastPoseButton, eventLogFailed;
+    private String sessionId = "";
 
     @Override public void init() {
         turretCorrections.clear();
@@ -87,6 +108,15 @@ public class MainTeleOp extends OpMode {
         follower.setPose(validPose ? handoff : new Pose(0, 0, 0));
         follower.manual(0, 0, 0);
         lastInitA = gamepad2.a;
+        shootingModel = ShootingModelFiles.loadCompetition();
+        // A VALIDATED model always wins. Without one, the EXPERIMENTAL provisional model (11 Dec 11 waypoints)
+        // is used, only while pose shooting is toggled ON, with a warning on telemetry.
+        experimentalModel = !shootingModel.validated();
+        if (experimentalModel) shootingModel = ProvisionalShootingModel.loaded();
+        poseShot.setModel(shootingModel.ok() ? shootingModel.model : null);
+        eventStore = ShootingModelFiles.store();
+        poseShootingEnabled = false;
+        sessionId = String.valueOf(System.currentTimeMillis());
         telemetry.setMsTransmissionInterval(100);
         showInit();
     }
@@ -114,6 +144,8 @@ public class MainTeleOp extends OpMode {
         telemetry.addLine("GP1 LT: intake | RT: transfer | BACK: stop all | GP2 Y: paced volley");
         telemetry.addLine("GP1 LEFT/RIGHT: adjust turret; after arrival, release to save for this TeleOp only.");
         telemetry.addLine("Panels > Graph: Turret error (deg), tolerance +/-0.25, and Turret aim active");
+        telemetry.addData("Pose shooting model (GP1 Y)", modelText());
+        telemetry.addLine("Pose shooting starts OFF; GP1 D-pad UP toggles it after START.");
         telemetry.update();
     }
 
@@ -129,6 +161,8 @@ public class MainTeleOp extends OpMode {
         lastSelect = gamepad1.left_bumper; waypoint.primeVolleyButton(gamepad2.y);
         lastRamp = gamepad1.a; lastHold = gamepad1.x;
         lastOptions = gamepad1.options;
+        lastPoseButton = gamepad1.y;
+        lastPoseToggle = gamepad1.dpad_up;   // held through START is not a toggle
         intake.sneakyEh(); // Command the ramp UP so its real position matches the tracked state.
         intake.rampFix(gamepad2.dpad_up, gamepad2.dpad_down); // Prime: a held D-pad is not a press.
         volley.primeManualInputs(gamepad1.left_trigger > .1, gamepad1.right_trigger > .2);
@@ -141,6 +175,20 @@ public class MainTeleOp extends OpMode {
         bulk.clear();
         double now = System.nanoTime() / 1e9;
         boolean select = gamepad1.left_bumper && !lastSelect;
+        if (gamepad1.dpad_up && !lastPoseToggle) {
+            poseShootingEnabled = !poseShootingEnabled;
+            if (!poseShootingEnabled && poseShot.active()) {
+                poseShot.abort("Cancelled: pose shooting turned OFF", now);
+                volley.cancelFeed("Cancelled: pose shooting turned OFF");
+                WaypointDrive.release(follower);
+            }
+            actionStatus = "Pose shooting (GP1 Y) " + (!poseShootingEnabled ? "OFF"
+                    : poseShot.model() == null ? "ON, but no model loaded: GP1 Y will be refused"
+                    : experimentalModel ? "ON with EXPERIMENTAL UNVALIDATED model" : "ON");
+        }
+        lastPoseToggle = gamepad1.dpad_up;
+        boolean posePress = poseShootingEnabled && gamepad1.y && !lastPoseButton;
+        lastPoseButton = gamepad1.y;
         boolean volleyButton = gamepad2.y;
         boolean ramp = gamepad1.a && !lastRamp, hold = gamepad1.x && !lastHold;
         lastSelect = gamepad1.left_bumper;
@@ -170,7 +218,9 @@ public class MainTeleOp extends OpMode {
             releaseWaypoint(takeover ? "Driver stick takeover" : "Cancelled by operator");
         if (gamepad1.options && !lastOptions) driverOffsetRad = follower.pose().heading();
         lastOptions = gamepad1.options;
-        if (!waypoint.active()) manualDrive();
+        if (posePress && !poseShot.active() && waypoint.active() && !volley.active())
+            releaseWaypoint("Switched to pose shooting");
+        if (!waypoint.active() && !poseShot.active()) manualDrive();
         follower.update(); // Fresh Pinpoint-backed field pose before choosing a waypoint.
         Pose pose = follower.pose();
         double turretAngle = (turretTicks - (double) zeroTicks)
@@ -182,6 +232,12 @@ public class MainTeleOp extends OpMode {
             actionStatus = "Saved turret angle for waypoint " + edit.id + " for this TeleOp only";
         } else if (edit != null && turretCorrections.editing() == null) {
             actionStatus = "Turret adjustment not saved: robot moved or reference/motor data became invalid";
+        }
+        if (select && poseShot.active()) {
+            // GP1 LB cancels a pose shot and selects a waypoint in the same press.
+            poseShot.abort("Cancelled by GP1 LB", now);
+            volley.cancelFeed("Cancelled by GP1 LB");
+            WaypointDrive.release(follower);
         }
         if (select && turretCorrections.pending()) {
             actionStatus = "Wait for turret adjustment to save, then tap left bumper again";
@@ -203,11 +259,50 @@ public class MainTeleOp extends OpMode {
         if (waypoint.active()) WaypointDrive.maintain(follower, waypoint.selected(),
                 waypoint.state() == WaypointShootingControl.State.HOLDING);
 
+        // Pose shooting: every readiness condition is re-checked inside update() on every loop.
+        boolean triggers = gamepad1.left_trigger > .1 || gamepad1.right_trigger > .2;
+        PoseShootingControl.Inputs poseIn = new PoseShootingControl.Inputs();
+        poseIn.now = now;
+        poseIn.x = pose.x(); poseIn.y = pose.y(); poseIn.heading = Math.toDegrees(pose.heading());
+        poseIn.poseValid = finitePose(pose);
+        poseIn.referenceConfirmed = referenceConfirmed;
+        poseIn.turretValid = turretValid;
+        poseIn.turretDeg = turretAngle;
+        poseIn.volleyActive = volley.active();
+        poseIn.volleyShots = volley.shots();
+        poseIn.volleyOutcome = volley.outcome();
+        poseIn.cancelInput = takeover ? "drive sticks" : gamepad1.b ? "GP1 B" : gamepad1.back ? "GP1 BACK"
+                : gamepad1.right_bumper ? "GP1 RB" : manualTurret ? "turret D-pad" : select ? "GP1 LB"
+                : triggers ? "manual intake/transfer" : null;
+        if (posePress && !poseShot.active() && volley.active()) {
+            actionStatus = "GP1 Y ignored: a volley is already running";
+            posePress = false;
+        }
+        poseIn.press = posePress;
+        boolean wasPoseActive = poseShot.active();
+        poseShot.update(poseIn);
+        if (posePress || wasPoseActive != poseShot.active()) actionStatus = "Pose shot: " + poseShot.result();
+        if (poseShot.cancelFeed()) volley.cancelFeed(poseShot.cancelReason());
+        if (poseShot.active()) {
+            double[] h = poseShot.holdPose();
+            if (!wasPoseActive || !follower.holding())
+                follower.hold(PoseFactory.degrees().of(h[0], h[1], h[2]));
+            actionStatus = "Pose shot " + poseShot.state();
+        } else if (wasPoseActive) {
+            WaypointDrive.release(follower);
+            turretHold.reset(turretAngle);
+        }
+        logPoseEvents();
+
         ShootingWaypoints.Point point = waypoint.selected();
         // Per-run correction overrides only this point's robot-relative turret angle.
         double turretError = point == null ? Double.NaN : turretCorrections.target(point) - turretAngle;
         boolean turretAimActive = waypoint.active() && referenceConfirmed && turretValid && !manualTurret;
         if (turretAimActive) turretHold.reset(turretCorrections.target(point));
+        // Priority: manual jog > waypoint aim > pose aim > position hold. Pose and waypoint are never both active.
+        boolean poseAimActive = poseShot.active() && !turretAimActive && !manualTurret
+                && Double.isFinite(poseShot.turretTargetDeg());
+        if (poseAimActive) turretHold.reset(poseShot.turretTargetDeg());
         // Opposing manual buttons still command zero; release holds the latest measured position.
         if (manualTurret && gamepad1.dpad_left == gamepad1.dpad_right) turretHold.reset(turretAngle);
         double jogPower = manualTurret ? ManualTurretJog.encoderPower(
@@ -215,21 +310,25 @@ public class MainTeleOp extends OpMode {
         boolean holdValid = turretValid && !gamepad1.back && (manualTurret || referenceConfirmed);
         double encoderPower = turretHold.update(turretAngle, turretSpeed, jogPower, holdValid);
         turretStatus = !holdValid ? "DISABLED" : manualTurret ? "MANUAL JOG"
-                : turretAimActive ? "WAYPOINT HOLD" : "POSITION HOLD";
+                : turretAimActive ? "WAYPOINT HOLD" : poseAimActive ? "POSE AIM" : "POSITION HOLD";
         turretMotor.setPower(CoordinateTurretControl.motorPower(turretAngle, encoderPower, -1));
         sendPanelsData(now, point, turretAngle, turretError, turretSpeed, turretAimActive);
         if (ramp) intake.toggleRamp();
         if (hold) intake.holdBalls();
         boolean ready = waypoint.ready() && referenceConfirmed && turretValid && !manualTurret;
-        if (volley.active() && !ready) volley.cancelFeed("Cancelled: waypoint control unavailable");
-        boolean fireCommand = waypoint.volleyTap(volleyButton, volley.active(), ready);
+        // A pose-shot volley is guarded by PoseShootingControl's own continuous checks instead.
+        boolean poseVolley = poseShot.state() == PoseShootingControl.State.FIRING;
+        if (volley.active() && !ready && !poseVolley) volley.cancelFeed("Cancelled: waypoint control unavailable");
+        boolean fireCommand = waypoint.volleyTap(volleyButton, volley.active(), ready) || poseShot.fireEdge();
         if (waypoint.volleyTapRejected()) actionStatus = "Y ignored: wait for waypoint READY, release Y and tap again";
-        double targetVelocity = point == null ? 0 : point.velocityTicksPerSecond;
+        double targetVelocity = poseShot.active() ? poseShot.flywheelTarget()
+                : point == null ? 0 : point.velocityTicksPerSecond;
+        volley.setWheelPrepared(poseShot.prepareWheel());
         launcher.SHOOTING_VELOCITY = targetVelocity;
         boolean reverse = gamepad1.b || gamepad1.right_bumper;
         volley.update(gamepad1.left_trigger > .1, gamepad1.right_trigger > .2, fireCommand,
                 reverse && !manualTurret, gamepad1.back, targetVelocity);
-        updateIndicators(ready);
+        updateIndicators(ready || poseVolley);
         showTelemetry(pose, point, turretAngle, turretError, ready, reverse);
     }
 
@@ -288,7 +387,7 @@ public class MainTeleOp extends OpMode {
     }
 
     private void updateIndicators(boolean ready) {
-        led.setPosition(ready ? .50 : waypoint.active() ? .70 : 1.0);
+        led.setPosition(ready ? .50 : waypoint.active() || poseShot.active() ? .70 : 1.0);
         if (ready && launcher.flywheelAtSpeed()) {
             gamepad2.rumble(1, 1, Gamepad.RUMBLE_DURATION_CONTINUOUS); isRumbling = true;
         } else if (isRumbling) { gamepad2.stopRumble(); isRumbling = false; }
@@ -296,6 +395,24 @@ public class MainTeleOp extends OpMode {
 
     private void showTelemetry(Pose pose, ShootingWaypoints.Point point, double turretAngle,
                                double turretError, boolean ready, boolean reverse) {
+        telemetry.addData("Pose shooting (GP1 D-pad UP)", poseShootingEnabled ? "ON" : "OFF - concrete waypoints only");
+        if (poseShootingEnabled && experimentalModel)
+            telemetry.addLine("*** EXPERIMENTAL UNVALIDATED MODEL - supervised testing only ***");
+        if (poseShootingEnabled) {
+        telemetry.addData("Pose shot (GP1 Y)", "%s | %s", poseShot.state(), poseShot.result());
+        telemetry.addData("Pose model", modelText());
+        if (poseShot.locked() != null)
+            telemetry.addData("Pose lock d / turret / speed", "%.1f in / %.2f deg / %.0f",
+                    poseShot.locked().distance, poseShot.locked().turretDeg, poseShot.locked().speed);
+        if (poseShot.model() != null) {
+            com.pedropathing.math.Pose p = pose;
+            org.firstinspires.ftc.teamcode.methods.ShootingModel.Solution live =
+                    poseShot.model().evaluate(p.x(), p.y(), Math.toDegrees(p.heading()));
+            telemetry.addData("Pose shot here", live.ok() ? String.format(Locale.US, "OK d=%.1f in, speed %.0f",
+                    live.distance, live.speed) : live.status + ": " + live.reason);
+        }
+        if (eventLogFailed) telemetry.addLine("WARNING: pose event log not writable");
+        }
         telemetry.addData("Waypoint mode", waypoint.state());
         telemetry.addData("Waypoint state", waypoint.status());
         telemetry.addData("Last input", actionStatus);
@@ -324,9 +441,36 @@ public class MainTeleOp extends OpMode {
         telemetry.addData("Ramp trim (GP2 UP/DOWN)", "%+.3f", intake.getRampTrim());
         telemetry.addLine("RED SCORING only: twelve recorded solutions, no vision or coordinate aiming");
         telemetry.addLine("GP1 LB: nearest waypoint + hold | D-pad LEFT/RIGHT: turret | sticks or B: manual");
+        telemetry.addLine("GP1 D-pad UP: toggle pose shooting");
+        if (poseShootingEnabled)
+            telemetry.addLine("GP1 Y: pose shot here (hold, aim, volley); Y again, sticks, B, BACK, RB, LB, D-pad, LT/RT cancel");
         telemetry.addLine("GP1 LT: intake | RT: transfer | BACK: stop all | B/RB: reverse | GP2 Y: volley");
         telemetry.addLine("GP1 A: ramp | X: hold balls | GP2 UP/DOWN: ramp trim");
         telemetry.update();
+    }
+
+    private String modelText() {
+        if (shootingModel == null) return "not loaded";
+        if (experimentalModel) return shootingModel.ok()
+                ? "EXPERIMENTAL (no validated model) " + shootingModel.model.fingerprint() + ", Dec 11 waypoints"
+                : "UNAVAILABLE - " + shootingModel.describe();
+        if (!shootingModel.validated()) return "UNAVAILABLE - " + shootingModel.describe();
+        return String.format(Locale.US, "v%d VALIDATED %s from %s", shootingModel.version(),
+                shootingModel.model.fingerprint(), shootingModel.source);
+    }
+
+    /** Pose-shot transitions to /sdcard/FIRST/shooting-model/teleop-events.csv; never stops the OpMode. */
+    private void logPoseEvents() {
+        for (String event : poseShot.drainEvents()) {
+            if (eventLogFailed) continue;
+            try {
+                eventStore.appendLine("teleop-events.csv", "utc_ms,session,model,t,state,event",
+                        System.currentTimeMillis() + "," + sessionId + ","
+                                + (poseShot.model() == null ? "none" : poseShot.model().fingerprint()) + "," + event);
+            } catch (Exception e) {
+                eventLogFailed = true;
+            }
+        }
     }
 
     private static boolean finitePose(Pose pose) {
