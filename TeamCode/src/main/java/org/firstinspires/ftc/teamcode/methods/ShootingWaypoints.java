@@ -36,13 +36,17 @@ public final class ShootingWaypoints {
     ));
 
     /**
-     * Red2Tip auto corner/far shooting spots, frozen at their previous waypoint values (old IDs 2 and 11).
+     * Red2Tip auto corner/far shooting spots. Corner is frozen at its previous waypoint value (old ID 2);
+     * far is the Dec 11 far-side waypoint (see RED2TIP_FAR).
      * Red2Tip's close spot now uses ALL.get(0). Not in ALL: teleop nearest-point selection never picks them.
      * IDs 102/111 keep WaypointTurretCorrections keys separate from the new teleop IDs.
-     * Speeds/turret angles predate the two-wheel rebuild and chain change.
+     * The corner speed/turret angle predates the two-wheel rebuild and chain change.
      */
     public static final Point RED2TIP_CORNER = new Point(102, 11.34150467519685, 13.251726045383244, 87.13372727966066, -36.40167364016737, 1467);
-    public static final Point RED2TIP_FAR = new Point(111, 27.557010200079972, 128.65080585629923, 269.89468963889857, 28.619246861924687, 1413);
+    // RED2TIP_FAR: shooting-red-scoring-1797041891041-441940987.csv row 6 (Dec 11, far side), the
+    // recorded waypoint nearest the old far spot (27.56, 128.65; 1413 t/s, turret 28.62) at 7.3 in.
+    // Same copy rules as ALL: A-snapshot X/Y, B heading, turret angle and target speed copied directly.
+    public static final Point RED2TIP_FAR = new Point(111, 21.600488377368354, 124.51193021038387, 274.1573287376335, 44.93688639551192, 1503);
 
     private ShootingWaypoints() { }
 
