@@ -54,10 +54,10 @@ public final class AutoPaths {
                 poseFactory.of(47, 117, 80);
 
         public static final Pose flowerFar =
-                poseFactory.of(47, 127.5, 90);
+                poseFactory.of(47, 126.5, 90);
 //feet <3
         public static final Pose jiggle =
-                poseFactory.of(47, 127.25, 90);
+                poseFactory.of(47, 126.25, 90);
 
         public static final Pose midBack =
                 poseFactory.of(47, 125, 90);

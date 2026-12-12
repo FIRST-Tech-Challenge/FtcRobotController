@@ -74,7 +74,7 @@ public final class ShootingWaypoints {
     // RED2TIP_FAR: shooting-red-scoring-1797041891041-441940987.csv row 6 (Dec 11, far side), the
     // recorded waypoint nearest the old far spot (27.56, 128.65; 1413 t/s, turret 28.62) at 7.3 in.
     // Same copy rules as ALL: A-snapshot X/Y, B heading, turret angle and target speed copied directly.
-    public static final Point RED2TIP_FAR = new Point(111, 21.600488377368354, 124.51193021038387, 274.1573287376335, 44.93688639551192, 1503);
+    public static final Point RED2TIP_FAR = new Point(111, 21.918983759842522, 116.36368879183071, 276.0457462695478, 44.93688639551192, 1503);
 
     private ShootingWaypoints() { }
 

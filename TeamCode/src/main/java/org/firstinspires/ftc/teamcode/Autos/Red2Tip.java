@@ -94,7 +94,7 @@ public class Red2Tip extends OpMode {
                 follow(follower, AutoPaths.Red2TipPaths.farShootToFlowerWait())
                         .raceWith(Commands.waitMs(FAR_SHOOT_TO_FLOWER_WAIT_TIMEOUT_MS)),
                 autoCommand.flowerCollectFarShoot(follower)
-                        .raceWith(Commands.waitMs(5000)),
+                       ,
                 autoCommand.holdBalls,
                 follow(
                         follower, AutoPaths.Red2TipPaths.shootThingy()

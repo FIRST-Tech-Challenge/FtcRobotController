@@ -82,12 +82,14 @@ public class AutoCommands {
     public Command flowerCollectFarShoot(Follower follower) {
         return sequential(
                 intakeTogg,
-                follow(follower, AutoPaths.GeneralPaths.flowerFarTo()),
+                follow(follower, AutoPaths.GeneralPaths.flowerFarTo())
+                        .raceWith(Commands.waitMs(2000)),
                 flowerFarJiggle(follower),
                 Commands.waitMs(300),
                 flowerFaHalfJiggle(follower),
                 Commands.waitMs(300),
                 follow(follower, AutoPaths.GeneralPaths.flowerFarFro())
+                        .raceWith(Commands.waitMs(2000))
         );
     }
 
