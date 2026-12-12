@@ -231,26 +231,33 @@ public final class AutoPaths {
 
         // old path3 controls (flower wait -> far shoot, up the left side of the hive)
         public static final Pose farControl1 =
-                poseFactory.of(47, 44, 0);
+                poseFactory.of(36, 12, 0);
+
+        public static final Pose DUMYCONT =
+                poseFactory.of(17, 23, 0);
+
 
         public static final Pose closeControl1 =
                 poseFactory.of(30, 20, 0);
 
         public static final Pose farControl2 =
-                poseFactory.of(6, 107, 0);
+                poseFactory.of(21, 3, 0);
 
         public static final Pose farControl3 =
-                poseFactory.of(35, 109, 0);
+                poseFactory.of(37, 140, 0);
+
+        public static final Pose farControl4=
+                poseFactory.of(35, 113, 0);
 
         // old path4 control (far shoot -> far flower wait)
         public static final Pose flowerWaitControl =
                 poseFactory.of(45, 113, 0);
 
         public static final Pose flowerFarControl =
-                poseFactory.of(70, 100, 0);
+                poseFactory.of(27, 100, 0);
 
         public static final Pose parkControl =
-                poseFactory.of(40, 115, 0);
+                poseFactory.of(34, 110, 0);
 
 
 
@@ -260,6 +267,11 @@ public final class AutoPaths {
         public static Path startToCornerWait() {
             return Paths.curve(coolio, closeControl1, cornerWait)
                     .linear(coolio, cornerWait);
+        }
+
+        public static Path DUMMYPATH() {
+            return Paths.curve(coolio, DUMYCONT, GeneralPoints.parkUp)
+                    .linear(coolio, GeneralPoints.parkUp);
         }
 
         // old path21
@@ -284,21 +296,24 @@ public final class AutoPaths {
                     .linear(GeneralPoints.cornerCollect, cornerWait);
         }
 
-        // old path3, ending on the recorded far shooting spot
+        // old path3, ending on the recorded far shooting spot.
+        // Starts at cornerWait (30, 11) because that is where the robot actually is
+        // when Red2Tip / Red2TipJsPArk run this (right after aimAssistToCornerWait).
         public static Path flowerWaitToFarShoot() {
             return Paths.curve(
-                    GeneralPoints.flowerWaitClose,
+                    GeneralPoints.cornerCollect,
                     farControl1,
                     farControl2,
                     farControl3,
                     Red2TipPoints.farShoot
-            ).linear(GeneralPoints.flowerWaitClose, Red2TipPoints.farShoot);
+            ).linear(GeneralPoints.cornerCollect, Red2TipPoints.farShoot);
         }
 
         // old path4, starting from the recorded far shooting spot
         public static Path farShootToFlowerWait() {
-            return Paths.line(
+            return Paths.curve(
                     Red2TipPoints.farShoot,
+                    farControl4,
                     GeneralPoints.flowerWaitFar
             ).linear(Red2TipPoints.farShoot, GeneralPoints.flowerWaitFar);
         }

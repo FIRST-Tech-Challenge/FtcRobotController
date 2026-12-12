@@ -1,7 +1,5 @@
 package org.firstinspires.ftc.teamcode.methods;
 
-import com.qualcomm.hardware.limelightvision.LLResult;
-import com.qualcomm.hardware.limelightvision.LLResultTypes;
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.DcMotorSimple;
@@ -10,7 +8,6 @@ import com.qualcomm.robotcore.hardware.Servo;
 import com.qualcomm.robotcore.util.ElapsedTime;
 import com.qualcomm.robotcore.util.Range;
 
-import java.util.List;
 import org.firstinspires.ftc.robotcore.external.Telemetry;
 
 public class Turret {
@@ -340,10 +337,6 @@ public class Turret {
     private static final double TRANSLATION_VELOCITY_ALPHA = 0.5;
     private static final double METERS_TO_INCHES = 39.3700787402;
 
-    private static boolean isTargetTag(int id) {
-        return id >= 30 && id <= 37;
-    }
-
     public class PD {
         private double targetErrorDeg = Double.NaN;
         private double rawErrorDeg = Double.NaN;
@@ -430,216 +423,6 @@ public class Turret {
             setRotationPower(power);
         }
 
-        public void calculate(double ignoredError, double kP, double kD,
-                              double kS, double maxPower, double angleTolerance,
-                              LLResult result, Telemetry telemetry) {
-            calculate(ignoredError, kP, kD, kS, maxPower,
-                    angleTolerance, result, 0.0, telemetry);
-        }
-
-        public void calculate(double ignoredError, double kP, double kD,
-                              double kS, double maxPower, double angleTolerance,
-                              LLResult result, double yawRate, Telemetry telemetry) {
-            calculateHybrid(kP, kD, kS, maxPower, angleTolerance,
-                    result, yawRate, Double.NaN, 0.0, telemetry);
-        }
-
-        /** Legacy entrypoint for MainTeleOp and autonomous callers. */
-        public void calculateHybrid(double kP, double kD, double kS,
-                                    double maxPower, double angleTolerance,
-                                    LLResult result, double robotYawRateDegPerSec,
-                                    double robotHeadingRad, double turnStick, Telemetry telemetry) {
-            LimelightVision.AimingSelection selection =
-                    LimelightVision.selectAimingTarget(result);
-            calculateHybridProcessed(kP, kD, kS, maxPower, angleTolerance,
-                    selection.target, selection.count,
-                    robotYawRateDegPerSec, robotHeadingRad, turnStick, telemetry);
-        }
-
-        /** Processed-target entrypoint; reuses LimelightVision's cached selection. */
-        public void calculateHybrid(double kP, double kD, double kS,
-                                    double maxPower, double angleTolerance,
-                                    LimelightVision.TagObservation target,
-                                    int aimingTargetCount,
-                                    double robotYawRateDegPerSec,
-                                    double robotHeadingRad, double turnStick, Telemetry telemetry) {
-            calculateHybridProcessed(kP, kD, kS, maxPower, angleTolerance,
-                    target, aimingTargetCount, robotYawRateDegPerSec,
-                    robotHeadingRad, turnStick, telemetry);
-        }
-
-        /**
-         * Shared hybrid controller for either input path.
-         * All angles are turret degrees (NOT raw encoder ticks).
-         */
-        private void calculateHybridProcessed(
-                double kP, double kD, double kS, double maxPower,
-                double angleTolerance, LimelightVision.TagObservation target,
-                int aimingTargetCount, double robotYawRateDegPerSec,
-                double robotHeadingRad, double turnStick, Telemetry telemetry) {
-
-            if (!isRotationCalibrated() || !Double.isFinite(rotationDeg)
-                    || !Double.isFinite(turretAngularVelocityDegPerSec)) {
-                stopTracking();
-                trackingMode = "NOT CALIBRATED";
-                return;
-            }
-
-            if (Double.isFinite(robotHeadingRad)) {
-                if (haveHeading) {
-                    double delta = Math.atan2(
-                            Math.sin(robotHeadingRad - previousHeadingRad),
-                            Math.cos(robotHeadingRad - previousHeadingRad));
-                    unwrappedRobotHeadingDeg += Math.toDegrees(delta);
-                } else {
-                    unwrappedRobotHeadingDeg = Math.toDegrees(robotHeadingRad);
-                    haveHeading = true;
-                }
-                previousHeadingRad = robotHeadingRad;
-            } else {
-                haveHeading = false;
-                desiredFieldHeadingDeg = Double.NaN;
-                catchingUp = false;
-            }
-
-            double bestTx = target == null ? Double.NaN : target.txDeg;
-            int bestId = target == null ? -1 : target.id;
-            targetCount = Math.max(0, aimingTargetCount);
-            final boolean visual = bestId != -1 && Double.isFinite(bestTx)
-                    && isTargetTag(bestId);
-            double visionPower = 0;
-
-            if (visual) {
-                if (trackedTagId != bestId) haveFilteredError = false;
-                trackedTagId = bestId;
-                rawErrorDeg = bestTx;
-                estimateSpreadDeg = Double.NaN;
-                double alpha = Range.clip(TARGET_SMOOTHING_ALPHA, 0.01, 1.0);
-                targetErrorDeg = haveFilteredError
-                        ? targetErrorDeg + alpha * (bestTx - targetErrorDeg)
-                        : bestTx;
-                haveFilteredError = true;
-                acquiredVisualLock = true;
-                sinceLastVisual.reset();
-
-                // Encoder-derived turret velocity supplies true velocity damping.
-                double dTerm = -Math.max(0, kD) * turretAngularVelocityDegPerSec;
-                visionPower = Math.abs(targetErrorDeg) <= angleTolerance
-                        ? dTerm : VISION_TO_TURRET_SIGN * targetErrorDeg * kP + dTerm;
-                if (Math.abs(targetErrorDeg) <= angleTolerance
-                        && Math.abs(turretAngularVelocityDegPerSec) < 2.0) {
-                    visionPower = 0;
-                }
-
-                // Store world target bearing for temporary odometry-only hold.
-                if (haveHeading) {
-                    desiredFieldHeadingDeg = rotationDeg
-                            - HEADING_COMPENSATION_SIGN * unwrappedRobotHeadingDeg
-                            + VISION_TO_TURRET_SIGN * targetErrorDeg;
-                }
-            } else {
-                trackedTagId = -1;
-                rawErrorDeg = Double.NaN;
-                targetErrorDeg = Double.NaN;
-                haveFilteredError = false;
-            }
-
-            boolean fastTurn = haveHeading && Math.abs(turnStick)
-                    >= Range.clip(FAST_TURN_STICK_THRESHOLD, 0.0, 1.0);
-            boolean withinRecoveryTime = acquiredVisualLock
-                    && sinceLastVisual.seconds()
-                    <= Range.clip(TAG_LOSS_HOLD_SECONDS, 0.0, 5.0);
-            boolean canHold = haveHeading && Double.isFinite(desiredFieldHeadingDeg)
-                    && (visual || withinRecoveryTime);
-
-            headingHoldErrorDeg = canHold
-                    ? (desiredFieldHeadingDeg
-                       + HEADING_COMPENSATION_SIGN * unwrappedRobotHeadingDeg)
-                      - rotationDeg
-                    : Double.NaN;
-
-            if (fastTurn && canHold) catchingUp = true;
-            if (catchingUp && (!canHold || (visual
-                    && Math.abs(headingHoldErrorDeg) <= HOLD_SETTLE_TOLERANCE_DEG
-                    && !fastTurn))) {
-                catchingUp = false;
-            }
-
-            telemetry.addData("Visual? True = good", visual);
-            telemetry.addData("Can Hold? True = good", canHold);
-
-            if (!visual && !canHold) {
-                stopTracking();
-                return;
-            }
-
-            double feedback;
-            if (canHold && (catchingUp || !visual)) {
-                feedback = HEADING_HOLD_KP * headingHoldErrorDeg
-                        - HEADING_HOLD_KD * turretAngularVelocityDegPerSec;
-                if (Math.abs(headingHoldErrorDeg) <= HOLD_SETTLE_TOLERANCE_DEG
-                        && Math.abs(turretAngularVelocityDegPerSec) < 2.0) {
-                    feedback = 0;
-                }
-                trackingMode = visual ? "VISION + HOLD" : "HEADING HOLD";
-            } else {
-                feedback = visionPower;
-                trackingMode = "VISION";
-            }
-
-            yawFeedforwardPower = 0;
-            if (Double.isFinite(robotYawRateDegPerSec)
-                    && Math.abs(robotYawRateDegPerSec)
-                    >= ROBOT_YAW_FF_DEADBAND_DEG_PER_SEC) {
-                yawFeedforwardPower = Range.clip(
-                        robotYawRateDegPerSec * ROBOT_YAW_FF_GAIN,
-                        -ROBOT_YAW_FF_MAX_POWER, ROBOT_YAW_FF_MAX_POWER);
-            }
-            // Compensate for lateral movement of the robot relative to a
-            // stationary AprilTag. Only active with a fresh valid visual target,
-            // an estimated distance, and a recent robot pose update. It never
-            // initiates scanning or modifies existing yaw feedforward logic.
-            translationFeedforwardPower = 0;
-            translationTargetRangeMeters = Double.NaN;
-            if (visual && target != null && lastTranslationNs != 0
-                    && System.nanoTime() - lastTranslationNs < 250_000_000L
-                    && Double.isFinite(target.distanceMeters)
-                    && target.distanceMeters >= 0.35
-                    && target.distanceMeters <= 6.0
-                    && Double.isFinite(TRANSLATION_FF_GAIN)) {
-                translationTargetRangeMeters = target.distanceMeters;
-                // Robot coordinate convention: +X forward, +Y left.
-                // The turret's physical heading is opposite encoder-positive
-                // when HEADING_COMPENSATION_SIGN is +1 (existing convention).
-                double turretBearingRad = -HEADING_COMPENSATION_SIGN
-                        * Math.toRadians(rotationDeg);
-                double velocityAcrossView = -Math.sin(turretBearingRad)
-                        * robotForwardInchesPerSec
-                        + Math.cos(turretBearingRad) * robotLeftInchesPerSec;
-                double requiredTurretDegPerSec = HEADING_COMPENSATION_SIGN
-                        * Math.toDegrees(velocityAcrossView
-                            / (target.distanceMeters * METERS_TO_INCHES));
-                if (Math.abs(requiredTurretDegPerSec) >=
-                        Range.clip(TRANSLATION_FF_DEADBAND_DEG_PER_SEC, 0.0, 30.0)) {
-                    double ff = requiredTurretDegPerSec * TRANSLATION_FF_GAIN;
-                    translationFeedforwardPower = Range.clip(ff,
-                            -Math.abs(TRANSLATION_FF_MAX_POWER),
-                            Math.abs(TRANSLATION_FF_MAX_POWER));
-                }
-            }
-            predictivePower = 0;
-            if (canHold && fastTurn) {
-                predictivePower = Range.clip(turnStick * JOYSTICK_PREDICT_GAIN,
-                        -JOYSTICK_PREDICT_MAX_POWER, JOYSTICK_PREDICT_MAX_POWER);
-            }
-            double request = feedback + yawFeedforwardPower
-                    + translationFeedforwardPower + predictivePower;
-            if (Math.abs(request) > 1e-6) request += Math.abs(kS) * Math.signum(request);
-            commandedPower = Range.clip(request, -Math.abs(maxPower), Math.abs(maxPower));
-            setRotationPower(commandedPower); // Enforces limits and RUN_WITHOUT_ENCODER.
-            commandedPower = appliedPower;
-        }
-
         private void stopTracking() {
             stopRotation();
             targetErrorDeg = Double.NaN;
@@ -693,12 +476,5 @@ public class Turret {
         }
         public double getCommandedPower() { return commandedPower; }
 
-        public boolean LLisTargeting(List<LLResultTypes.FiducialResult> tags) {
-            if (tags == null) return false;
-            for (LLResultTypes.FiducialResult tag : tags) {
-                if (tag != null && isTargetTag(tag.getFiducialId())) return true;
-            }
-            return false;
-        }
     }
 }

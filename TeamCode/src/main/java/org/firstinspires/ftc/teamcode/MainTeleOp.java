@@ -129,6 +129,8 @@ public class MainTeleOp extends OpMode {
         lastSelect = gamepad1.left_bumper; waypoint.primeVolleyButton(gamepad2.y);
         lastRamp = gamepad1.a; lastHold = gamepad1.x;
         lastOptions = gamepad1.options;
+        intake.sneakyEh(); // Command the ramp UP so its real position matches the tracked state.
+        intake.rampFix(gamepad2.dpad_up, gamepad2.dpad_down); // Prime: a held D-pad is not a press.
         volley.primeManualInputs(gamepad1.left_trigger > .1, gamepad1.right_trigger > .2);
         turretHold.reset((turretMotor.getCurrentPosition() - (double) zeroTicks)
                 / CoordinateTurretControl.TICKS_PER_DEGREE);
@@ -319,6 +321,7 @@ public class MainTeleOp extends OpMode {
         telemetry.addData("Volley active / contacts / feed", "%s / %d / %s", volley.active(), volley.shots(), shooting.state());
         telemetry.addData("Last volley", volley.outcome());
         telemetry.addData("Ramp / reverse", "%s / %s", intake.getRampState(), reverse);
+        telemetry.addData("Ramp trim (GP2 UP/DOWN)", "%+.3f", intake.getRampTrim());
         telemetry.addLine("RED SCORING only: twelve recorded solutions, no vision or coordinate aiming");
         telemetry.addLine("GP1 LB: nearest waypoint + hold | D-pad LEFT/RIGHT: turret | sticks or B: manual");
         telemetry.addLine("GP1 LT: intake | RT: transfer | BACK: stop all | B/RB: reverse | GP2 Y: volley");

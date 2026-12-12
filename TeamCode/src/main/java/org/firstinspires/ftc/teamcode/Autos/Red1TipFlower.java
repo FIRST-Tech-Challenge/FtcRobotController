@@ -4,7 +4,6 @@ import com.pedropathing.follower.Follower;
 import com.pedropathing.ivy.Command;
 import com.pedropathing.ivy.Scheduler;
 import com.pedropathing.ivy.commands.Commands;
-import org.firstinspires.ftc.teamcode.methods.LimelightVision;
 import com.qualcomm.robotcore.eventloop.opmode.Autonomous;
 import com.qualcomm.robotcore.eventloop.opmode.OpMode;
 import com.qualcomm.robotcore.hardware.Servo;
@@ -35,7 +34,6 @@ public class Red1TipFlower extends OpMode {
 
     private Follower follower;
     private AutoCommands autoCommand;
-    private LimelightVision vision;
     private Turret turret;
     private DcMotorEx turretMotor;
     private int turretZeroTicks;
@@ -43,8 +41,6 @@ public class Red1TipFlower extends OpMode {
     private Servo led;
     private BulkReads bulk;
     //private Transfer transfer;
-
-    boolean started = false;
 
     private double kP = 0.02;
     private double kD = 0.0;
@@ -74,22 +70,22 @@ public class Red1TipFlower extends OpMode {
 
     private Command autoRoutine() {
         return sequential(
-                autoCommand.toggleAuto,
-                autoCommand.fWheelTogg,
-                follow(follower, AutoPaths.GeneralPaths.startToShootClose()),
-                Commands.waitMs(750),
-                autoCommand.shooterTogg,
-                autoCommand.intakeTogg,
-                Commands.waitMs(1500),
-                autoCommand.intakeTogg,
-                autoCommand.shooterTogg,
-                follow(follower, AutoPaths.GeneralPaths.shootCloseToFlowerWait()),
-                autoCommand.flowerCollectClose(follower),
-                autoCommand.toggleAuto,
-                follow(follower, AutoPaths.Flower.park()),
-                autoCommand.stopIntake,
-                autoCommand.fWheelTogg,
-                autoCommand.rampTogg
+                autoCommand.toggleAuto,   // turret auto mode ON (toggle)
+                autoCommand.fWheelTogg,   // flywheel ON - start spinning up to shooting speed
+                follow(follower, AutoPaths.GeneralPaths.startToShootClose()),   // DRIVE: start (56, 8) -> close shooting spot (56, 12), facing 90 deg
+                Commands.waitMs(750),   // wait 0.75s for the robot to settle / flywheel to reach speed
+                autoCommand.shooterTogg,   // START shooting (feed balls into the flywheel)
+                autoCommand.intakeTogg,   // intake ON to push the preloaded balls up into the shooter
+                Commands.waitMs(1500),   // keep shooting for 1.5s (preload volley)
+                autoCommand.intakeTogg,   // intakeTogg again - NOTE: intakeTogg only turns collecting ON, so this does NOT stop the intake
+                autoCommand.shooterTogg,   // STOP shooting
+                follow(follower, AutoPaths.GeneralPaths.shootCloseToFlowerWait()),   // DRIVE: close shooting spot (56, 12) -> close flower wait spot (33, 46.5), turning to 180 deg
+                autoCommand.flowerCollectClose(follower),   // COLLECT at close flower: intake on, ramp DOWN, drive in to (12, 48.5), jiggle, wait 2s, back out to wait spot at 20% speed, ramp to HOLD
+                autoCommand.toggleAuto,   // turret auto mode OFF (toggle)
+                follow(follower, AutoPaths.Flower.park()),   // DRIVE + PARK: close flower wait spot (33, 46.5) -> corner park (12, 10)
+                autoCommand.stopIntake,   // intake OFF
+                autoCommand.fWheelTogg,   // flywheel OFF
+                autoCommand.rampTogg   // ramp from HOLD back to UP
         );
     }
 
@@ -114,7 +110,6 @@ public class Red1TipFlower extends OpMode {
         OpModeStorage.turretForwardZeroTicks = turretZeroTicks;
         OpModeStorage.turretForwardZeroConfirmed = true;
 
-        vision = new LimelightVision(hardwareMap, 4);
         follower.setPose(AutoPaths.GeneralPoints.startClose);
 
        // transfer = new Transfer(hardwareMap);
@@ -131,7 +126,6 @@ public class Red1TipFlower extends OpMode {
     }
 @Override
     public void start() {
-        //vision.start();
         schedule(autoRoutine());
         turret.mainPD.reset();
         haveLastHeading = false;
@@ -161,14 +155,6 @@ public class Red1TipFlower extends OpMode {
         //visualizer.draw(follower.pose());
 
         readYaw(follower.pose().heading());
-        vision.update();
-
-        if (LimelightVision.shouldStart && !started) {
-            vision.start();
-            started = true;
-        }
-
-        telemetry.addData("Started Vision?", LimelightVision.shouldStart);
 
 
         /*if (!launcher.getFault().isEmpty()) {
@@ -203,8 +189,6 @@ public class Red1TipFlower extends OpMode {
         telemetry.addData("Y", follower.pose().y());
         telemetry.addData("Heading", Math.toDegrees(follower.pose().heading()));
         telemetry.addData("Follower Mode", follower.mode());
-        telemetry.addData("LL Tags", vision.getVisibleTagIds());
-        telemetry.addData("LL Frame Age (ms)", vision.getFrameAgeMs());
         telemetry.addData("Current Velo", launcher.getFlywheelVelo());
         telemetry.addData("Target Velo", launcher.getTargetVelocity());
         telemetry.addData("Shooting feed state", autoCommand.getFeedState());
@@ -216,7 +200,6 @@ public class Red1TipFlower extends OpMode {
     @Override
     public void stop() {
         //turret.stop();
-        vision.stop();
         OpModeStorage.autonomousEndPose = follower.pose(); //saves your position in that file
         OpModeStorage.LastAllegiance = "RED";
 

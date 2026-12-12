@@ -53,44 +53,41 @@ public class Red2Tip extends OpMode {
 
     private Command autoRoutine() {
         return sequential(
-                selectShootingPoint(AutoPaths.Red2TipPoints.close),
-                follow(follower, AutoPaths.Red2TipPaths.thingthing()),
-                autoCommand.fWheelTogg,
-                autoCommand.shooterTogg,
-                autoCommand.intakeTogg,
-                Commands.waitMs(SHOOTING_WINDOW_MS),
-                autoCommand.shooterTogg,
-                //selectShootingPoint(AutoPaths.Red2TipPoints.corner),
-                follow(follower, AutoPaths.Red2TipPaths.startToCornerWait()),
-                follow(follower, AutoPaths.Red2TipPaths.cornerWaitToCorner()),
-                //follow(follower, AutoPaths.Red2TipPaths.lilShoot()),
+                selectShootingPoint(AutoPaths.Red2TipPoints.close),   // use the recorded CLOSE shooting waypoint (sets flywheel speed + turret aim)
+                follow(follower, AutoPaths.Red2TipPaths.thingthing()),   // DRIVE: start (56, 8) -> close shooting spot (58.2, 11.9)
+                autoCommand.fWheelTogg,   // flywheel ON
+                autoCommand.shooterTogg,   // START shooting (waits for flywheel to reach speed before feeding)
+                autoCommand.intakeTogg,   // intake ON to push the preloaded balls up into the shooter
+                Commands.waitMs(SHOOTING_WINDOW_MS),   // keep shooting for 3.3s (preload volley)
+                autoCommand.shooterTogg,   // STOP shooting (intake stays on)
+                follow(follower, AutoPaths.Red2TipPaths.startToCornerWait()),   // DRIVE: close shooting spot (58.2, 11.9) -> curve through (30, 20) -> corner wait spot (30, 11), facing 180 deg
+                follow(follower, AutoPaths.Red2TipPaths.cornerWaitToCorner()),   // DRIVE: corner wait spot (30, 11) -> corner collect (9, 8.5)
                 parallel(
-                        sequential(
-                                follow(follower, AutoPaths.Red2TipPaths.aimAssistToCornerWait()),
-                                follow(
-                                        follower, AutoPaths.Red2TipPaths.flowerWaitToFarShoot()
-                                                .with(Constants.foresightConfig.brakeAggression.at(0.5)).with(Constants.foresightConfig.maxPathSpeed.at(0.8))
-                                )
+                        follow(
+                                follower, AutoPaths.Red2TipPaths.flowerWaitToFarShoot() //freshly optimized
+                                        .with(Constants.foresightConfig.brakeAggression.at(0.5)).with(Constants.foresightConfig.maxPathSpeed.at(0.8))
                         ),
                         sequential(
-                                Commands.waitMs(500),
-                                autoCommand.rampTogg
+                                Commands.waitMs(400),
+                                autoCommand.holdBalls,
+                                Commands.waitMs(300),
+                                selectShootingPoint(AutoPaths.Red2TipPoints.far)
                         )
                 ),
-                selectShootingPoint(AutoPaths.Red2TipPoints.far),
-                autoCommand.shooterTogg,
-                Commands.waitMs(SHOOTING_WINDOW_MS),
-                autoCommand.shooterTogg,
+                autoCommand.shooterTogg,   // START shooting (far volley)
+                Commands.waitMs(SHOOTING_WINDOW_MS),   // keep shooting for 3.3s
+                autoCommand.shooterTogg,   // STOP shooting
                 follow(follower, AutoPaths.Red2TipPaths.farShootToFlowerWait()),
                 autoCommand.flowerCollectFarShoot(follower),
+                autoCommand.holdBalls,
                 follow(
                         follower, AutoPaths.Red2TipPaths.shootThingy()
                 ),
                 selectShootingPoint(AutoPaths.Red2TipPoints.far),
                 autoCommand.shooterTogg,
-                Commands.waitMs(SHOOTING_WINDOW_MS),
-                autoCommand.stopShooter,
-                follow(follower, AutoPaths.Red2TipPaths.park())
+                Commands.waitMs(SHOOTING_WINDOW_MS),   // keep shooting for 3.3s
+                autoCommand.stopShooter,   // STOP shooting and stop the feed
+                follow(follower, AutoPaths.Red2TipPaths.park())   // DRIVE + PARK: far shooting spot -> curve through (40, 115) -> park (15, 116)
         );
     }
 
