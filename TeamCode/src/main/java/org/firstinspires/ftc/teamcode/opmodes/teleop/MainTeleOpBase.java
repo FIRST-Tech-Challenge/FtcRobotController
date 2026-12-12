@@ -153,14 +153,14 @@ public abstract class MainTeleOpBase extends LinearOpMode {
     // ROBOT STATE
     // =========================================================
 
-    private boolean launcherActive = false;
+    private boolean launcherActive = true;
     private boolean intakeActive = false;
     // Launch diagnostics
     private enum LaunchBlockReason {
         READY("READY"),
         AUTO_AIM_OFF("AUTO AIM OFF"),
         NO_TARGET_DETECTED("NO TARGET DETECTED"),
-        YAW_NOT_ALIGNED("YAW NOT ALIGNED"),
+        YAW_NOT_ALIGNED("YAW NOT rALIGNED"),
         AXIAL_NOT_ALIGNED("AXIAL NOT ALIGNED"),
         LAUNCHER_SPINNING_UP("LAUNCHER SPINNING UP"),
         INCORRECT_TARGET("INCORRECT TARGET");
@@ -716,7 +716,7 @@ public abstract class MainTeleOpBase extends LinearOpMode {
     public static double BALL_0_TO_1 = 450;
     public static double BALL_1_TO_2 = 1100;
     public static double BALL_2_TO_3 = 1700;
-    public static double BALL_3_TO_4 = 2200;
+    public static double BALL_3_TO_4 = 2150;
 
     // Lower thresholds prevent count fluctuations
     public static double BALL_HYSTERESIS = 50;
