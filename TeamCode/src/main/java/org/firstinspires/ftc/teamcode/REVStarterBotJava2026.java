@@ -18,8 +18,8 @@ public class REVStarterBotJava2026 extends LinearOpMode {
   private DcMotor leftDrive;
 
   int targetVelocity;
-  
-    /**
+  double pokerUp;
+  /**
    * The section below contains the iterative OpMode for the robot to operate so
    * long as "Stop" has not been pressed OR communication to the Driver Station
    * has not been lost.
@@ -32,22 +32,23 @@ public class REVStarterBotJava2026 extends LinearOpMode {
     rightDrive = hardwareMap.get(DcMotor.class, "rightDrive");
     pollenServo = hardwareMap.get(Servo.class, "pollenServo");
     leftDrive = hardwareMap.get(DcMotor.class, "leftDrive");
-
     // Setting up motors and variables
     rightDrive.setDirection(DcMotor.Direction.REVERSE);
     flywheel.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
+
     targetVelocity = 1160;
+    pokerUp = 0.88;
     waitForStart();
     if (opModeIsActive()) {
       // Ensures the servo is up. Runs once after "Play" is pressed.
-      pollenServo.setPosition(1);
+      pollenServo.setPosition(pokerUp);
       // Loop for the OpMode containing the functions
       while (opModeIsActive()) {
         intakeControls();
         pollenPoker();
         arcadeDrive();
         flywheelControls();
-      // Allows for velocity to be seen on the Driver Station
+        // Allows for velocity to be seen on the Driver Station
         telemetry.addData("Flywheel Velocity", ((DcMotorEx) flywheel).getVelocity());
         telemetry.update();
       }
@@ -70,7 +71,7 @@ public class REVStarterBotJava2026 extends LinearOpMode {
       intakeMotor.setPower(0);
     }
   }
-  
+
   /**
    * Controls for the Pollen poking servo
    * This function contains the code for the servo powered pollen poker on the front of the robot.
@@ -78,9 +79,9 @@ public class REVStarterBotJava2026 extends LinearOpMode {
   private void pollenPoker() {
     // Servo control for poking out pollen
     if (gamepad1.crossWasPressed()) {
-      pollenServo.setPosition(0);
+      pollenServo.setPosition(-1);
     } else if (gamepad1.circleWasPressed()) {
-      pollenServo.setPosition(1);
+      pollenServo.setPosition(pokerUp);
     }
   }
 
@@ -89,6 +90,8 @@ public class REVStarterBotJava2026 extends LinearOpMode {
    * This function contains the code for the arcade drive controls.
    */
   private void arcadeDrive() {
+
+    // Correct steering direction
     double x = -gamepad1.left_stick_x;
     double y = -gamepad1.left_stick_y;
 
@@ -112,7 +115,7 @@ public class REVStarterBotJava2026 extends LinearOpMode {
     double rightTrim = 1.0;
 
     // Precision driving mode
-    double speed = 1.0;
+    double speed = 0.8;
 
     if (gamepad1.left_trigger > 0.5) {
       speed = 0.35;
@@ -126,28 +129,28 @@ public class REVStarterBotJava2026 extends LinearOpMode {
    * This function contains the controls for the flywheel system.
    */
   private void flywheelControls() {
+    double feederPower = 0;
+
     if (gamepad1.triangle) {
-      // Manual control for flywheel motor
+      // Spin up without feeding.
       ((DcMotorEx) flywheel).setVelocity(targetVelocity);
     } else if (gamepad1.square) {
-      // Reverse flywheel
       flywheel.setPower(-0.55);
     } else if (gamepad1.left_bumper) {
-      ((DcMotorEx) flywheel).setVelocity(targetVelocity);
-      // Auto feed into flywheel if within a set velocity range
-      if (((DcMotorEx) flywheel).getVelocity() >= targetVelocity - 20 && ((DcMotorEx) flywheel).getVelocity() <= targetVelocity + 20) {
-        crServo.setPower(1);
+      DcMotorEx flywheelMotor = (DcMotorEx) flywheel;
+      flywheelMotor.setVelocity(targetVelocity);
+      double velocity = flywheelMotor.getVelocity();
+      if (Math.abs(velocity - targetVelocity) <= 20) {
+        feederPower = 1;
       }
-    } else if (gamepad1.dpad_up) {
-      // Manual control for feeder servo
-      crServo.setPower(1);
-    } else if (gamepad1.dpad_down) {
-      // Reverse feeder
-      crServo.setPower(-1);
     } else {
-      // Turn off servo and motor when gamepad is not active
+      // Manual feeding and idle both cut flywheel power.
       flywheel.setPower(0);
-      crServo.setPower(0);
+      if (gamepad1.dpad_up) {
+        feederPower = 1;
+      } else if (gamepad1.dpad_down) {
+        feederPower = -1;
+      }
     }
   }
 }
