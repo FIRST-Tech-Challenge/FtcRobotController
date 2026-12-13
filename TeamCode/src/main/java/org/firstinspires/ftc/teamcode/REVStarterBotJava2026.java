@@ -152,5 +152,7 @@ public class REVStarterBotJava2026 extends LinearOpMode {
         feederPower = -1;
       }
     }
+
+    crServo.setPower(feederPower);
   }
 }
