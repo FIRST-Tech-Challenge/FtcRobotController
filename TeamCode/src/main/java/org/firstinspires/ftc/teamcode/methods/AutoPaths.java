@@ -32,13 +32,13 @@ public final class AutoPaths {
                 poseFactory.of(11.7, 48.5, 170);
 
         public static final Pose cornerCollect =
-                poseFactory.of(9.5, 8.5, 180);
+                poseFactory.of(9.5, 8.0, 180);
 
         public static final Pose parkCorner =
                 poseFactory.of(12, 10, 180);
 
         public static final Pose parkUp =
-                poseFactory.of(12, 94, 270);
+                poseFactory.of(16, 94, 270);
 
         // far (top) side
         public static final Pose startFar =
