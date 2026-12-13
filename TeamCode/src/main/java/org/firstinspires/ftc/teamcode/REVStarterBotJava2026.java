@@ -6,6 +6,7 @@ import com.qualcomm.robotcore.hardware.CRServo;
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.Servo;
+import com.qualcomm.robotcore.util.ElapsedTime;
 
 @TeleOp
 public class REVStarterBotJava2026 extends LinearOpMode {
@@ -38,15 +39,23 @@ public class REVStarterBotJava2026 extends LinearOpMode {
 
     targetVelocity = 1160;
     pokerUp = 0.88;
+    ElapsedTime loopTimer = new ElapsedTime();
+
     waitForStart();
     if (opModeIsActive()) {
       // Ensures the servo is up. Runs once after "Play" is pressed.
       pollenServo.setPosition(pokerUp);
+      // Reset timer before starting
+      loopTimer.reset();
+
       // Loop for the OpMode containing the functions
       while (opModeIsActive()) {
+        double dt = loopTimer.seconds();
+        loopTimer.reset();
+
         intakeControls();
         pollenPoker();
-        arcadeDrive();
+        arcadeDrive(dt);
         flywheelControls();
         // Allows for velocity to be seen on the Driver Station
         telemetry.addData("Flywheel Velocity", ((DcMotorEx) flywheel).getVelocity());
@@ -79,7 +88,7 @@ public class REVStarterBotJava2026 extends LinearOpMode {
   private void pollenPoker() {
     // Servo control for poking out pollen
     if (gamepad1.crossWasPressed()) {
-      pollenServo.setPosition(-1);
+      pollenServo.setPosition(0);
     } else if (gamepad1.circleWasPressed()) {
       pollenServo.setPosition(pokerUp);
     }
@@ -89,41 +98,48 @@ public class REVStarterBotJava2026 extends LinearOpMode {
    * Controls for Arcade Drive
    * This function contains the code for the arcade drive controls.
    */
-  private void arcadeDrive() {
-
+  private void arcadeDrive(double dt) {
     // Correct steering direction
-    double x = -gamepad1.left_stick_x;
-    double y = -gamepad1.left_stick_y;
+    double deadzone = 0.07;  // Deadzoning, stops small values and stick drift
+    double expo = 0.6; // 0 = linear, 1 = cubic
+    double smooth = 0.08; // seconds, higher = softer change
+    double accel = 2.5; // max power change per second
+    double decel = 4.0; // stopping power (faster than acceleration)
+    double turnScale = 0.7; // lower = gentler turning
 
-    // Joystick deadzone
-    if (Math.abs(x) < 0.1) x = 0;
-    if (Math.abs(y) < 0.05) y = 0;
+    double turn = shape(-gamepad1.left_stick_x, deadzone, expo) * turnScale;
+    double forward = shape(-gamepad1.left_stick_y, deadzone, expo);
 
-    double leftPower = y + x;
-    double rightPower = y - x;
+    double leftPower = forward + turn;
+    double rightPower = forward - turn;
 
-    // Normalisation
-    double max = Math.max(1.0,
-            Math.max(Math.abs(leftPower),
-                    Math.abs(rightPower)));
+    double max = Math.max(1.0, Math.max(Math.abs(leftPower), Math.abs(rightPower)));
+    leftPower/=max;
+    rightPower/=max;
 
-    leftPower /= max;
-    rightPower /= max;
-
-    // Motor calibration
-    double leftTrim = 1.0;
-    double rightTrim = 1.0;
-
-    // Precision driving mode
-    double speed = 0.8;
-
-    if (gamepad1.left_trigger > 0.5) {
-      speed = 0.35;
-    }
-
-    leftDrive.setPower(leftPower * leftTrim * speed);
-    rightDrive.setPower(rightPower * rightTrim * speed);
+    leftDrive.setPower(smooth(leftDrive.getPower(), leftPower, dt, smooth, accel, decel));
+    rightDrive.setPower(smooth(rightDrive.getPower(), rightPower, dt, smooth, accel, decel));
   }
+
+  // Following function used to shape the power given - allows the positioning to be spread
+  private double shape(double value, double deadzone, double expo){
+    double val = Math.abs(value);
+    if (val < deadzone) return 0;
+    val = (val-deadzone)/(1-deadzone);
+    if (value < 0) val *= -1;
+    val = expo * val * val * val  + (1-expo)*val;
+    return val;
+  }
+
+  // Following function to gradually increase the power to get to the target instead of doing it immediately
+  private double smooth(double current, double target, double dt, double smooth, double accel, double decel){
+    if (Math.abs(target - current) < 0.01) return target;
+    double step = (target-current) * (1 - Math.exp(-dt / smooth));
+    boolean slowing = Math.abs(target) < Math.abs(current) || target * current < 0;
+    double limit = (slowing ? decel: accel) * dt;
+    return current + Math.max(-limit, Math.min(limit, step));
+  }
+
   /**
    * Controls for the flywheel - manual and auto sequence
    * This function contains the controls for the flywheel system.
