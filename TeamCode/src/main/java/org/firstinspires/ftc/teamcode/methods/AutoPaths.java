@@ -35,7 +35,7 @@ public final class AutoPaths {
                 poseFactory.of(9.5, 8.0, 180);
 
         public static final Pose parkCorner =
-                poseFactory.of(12, 10, 180);
+                poseFactory.of(15, 10, 180);
 
         public static final Pose parkUp =
                 poseFactory.of(15, 94, 270);
