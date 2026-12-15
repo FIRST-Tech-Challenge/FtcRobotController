@@ -49,7 +49,7 @@ public class ShootingAutonomous extends BioBuzzRobotBase {
     public void init() {
         initHardware();
         telemetry.addData("Status", "Initialized");
-        if (launcher == null) telemetry.addData("WARNING", "launcher not configured");
+        if (!hasLauncher()) telemetry.addData("WARNING", "left_launcher / right_launcher not configured");
         if (limelight == null) telemetry.addData("WARNING", "limelight not configured");
     }
 
@@ -91,7 +91,7 @@ public class ShootingAutonomous extends BioBuzzRobotBase {
                 break;
 
             case SPINNING_UP:
-                if (Math.abs(launcher.getVelocity()) >= shotMin) {
+                if (getLauncherVelocity() >= shotMin) {
                     changeState(AutoState.FEEDING);
                 }
                 break;
@@ -110,7 +110,7 @@ public class ShootingAutonomous extends BioBuzzRobotBase {
                 windmillShooting = true;
                 if (stateTimer.seconds() >= FIRE_DURATION) {
                     changeState(AutoState.RESET);
-                    launcher.setVelocity(0);
+                    setLauncherVelocity(0);
                     intakePower = 0;
                     windmillShooting = false;
                 }
@@ -162,8 +162,8 @@ public class ShootingAutonomous extends BioBuzzRobotBase {
         telemetry.addData("Time", "%.1f s", runtime.seconds());
         addTagTelemetry();
         telemetry.addData("Motors", "LF=%.2f RF=%.2f LB=%.2f RB=%.2f", leftFrontPower, rightFrontPower, leftBackPower, rightBackPower);
-        if (launcher != null) {
-            telemetry.addData("Launcher", "%.0f / %d", Math.abs(launcher.getVelocity()), shotTarget);
+        if (hasLauncher()) {
+            telemetry.addData("Launcher", "%.0f / %d", getLauncherVelocity(), shotTarget);
         }
     }
 
@@ -175,14 +175,14 @@ public class ShootingAutonomous extends BioBuzzRobotBase {
     // Starts the shoot sequence by spinning up the launcher. With no launcher, skip the shot
     // and go straight to the drive moves.
     private void beginShot() {
-        if (launcher == null) {
+        if (!hasLauncher()) {
             changeState(AutoState.FORWARD_1);
             return;
         }
         // Lowest speed that still scores from here (see the shot map), or the default with no tag.
         shotTarget = distanceShotVelocity(LAUNCHER_TARGET_VELOCITY);
         shotMin = shotTarget - LAUNCHER_READY_MARGIN;
-        launcher.setVelocity(shotTarget);
+        setLauncherVelocity(shotTarget);
         changeState(AutoState.SPINNING_UP);
     }
 
@@ -190,7 +190,7 @@ public class ShootingAutonomous extends BioBuzzRobotBase {
     public void stop() {
         mecanumDrive(0, 0, 0);
         if (limelight != null) limelight.stop();
-        if (launcher != null) launcher.setVelocity(0);
+        if (hasLauncher()) setLauncherVelocity(0);
         if (intake != null) intake.setPower(0);
         if (transfer != null) transfer.setPosition(TRANSFER_STOW_POSITION);
         if (windmill != null) windmill.setPosition(WINDMILL_GUARDING_POSITION);

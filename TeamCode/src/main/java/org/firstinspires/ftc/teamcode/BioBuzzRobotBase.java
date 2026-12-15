@@ -34,7 +34,9 @@ public abstract class BioBuzzRobotBase extends OpMode {
      * Direction constants: if a motor or servo spins the wrong way, flip its
      * direction here (FORWARD <-> REVERSE). No other code changes needed.
      */
-    public static final DcMotorSimple.Direction LAUNCHER_DIRECTION = DcMotorSimple.Direction.FORWARD;
+    // The two launcher motors spin in opposite directions. Flip both if the shot goes the wrong way.
+    public static final DcMotorSimple.Direction LEFT_LAUNCHER_DIRECTION = DcMotorSimple.Direction.FORWARD;
+    public static final DcMotorSimple.Direction RIGHT_LAUNCHER_DIRECTION = DcMotorSimple.Direction.REVERSE;
     public static final DcMotorSimple.Direction INTAKE_DIRECTION = DcMotorSimple.Direction.REVERSE;
 
 
@@ -43,7 +45,8 @@ public abstract class BioBuzzRobotBase extends OpMode {
     protected DcMotor leftBackDrive = null;
     protected DcMotor rightFrontDrive = null;
     protected DcMotor rightBackDrive = null;
-    protected DcMotorEx launcher = null;
+    protected DcMotorEx leftLauncher = null;
+    protected DcMotorEx rightLauncher = null;
     protected DcMotor intake = null;
     protected Servo transfer = null;
     protected Servo windmill = null;
@@ -159,7 +162,8 @@ public abstract class BioBuzzRobotBase extends OpMode {
         // Mechanisms are optional: tryGet returns null if a device isn't in the robot config,
         // so the robot can drive with only the four wheel motors configured.
         intake = hardwareMap.tryGet(DcMotor.class, "intake");
-        launcher = hardwareMap.tryGet(DcMotorEx.class, "launcher");
+        leftLauncher = hardwareMap.tryGet(DcMotorEx.class, "left_launcher");
+        rightLauncher = hardwareMap.tryGet(DcMotorEx.class, "right_launcher");
 
         /*
          * To drive forward, most robots need the motor on one side to be reversed,
@@ -195,13 +199,8 @@ public abstract class BioBuzzRobotBase extends OpMode {
          * into the port right beside the motor itself. And that the motors polarity is consistent
          * through any wiring.
          */
-        if (launcher != null) {
-            launcher.setDirection(LAUNCHER_DIRECTION);
-            launcher.setMode(DcMotor.RunMode.STOP_AND_RESET_ENCODER);
-            launcher.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
-            launcher.setZeroPowerBehavior(FLOAT);
-            launcher.setPIDFCoefficients(DcMotor.RunMode.RUN_USING_ENCODER, new PIDFCoefficients(40, 0, 0, 12.5));
-        }
+        setUpLauncherMotor(leftLauncher, LEFT_LAUNCHER_DIRECTION);
+        setUpLauncherMotor(rightLauncher, RIGHT_LAUNCHER_DIRECTION);
 
         transfer = hardwareMap.tryGet(Servo.class, "transfer");
         if (transfer != null) transfer.setPosition(TRANSFER_STOW_POSITION); // start down
@@ -332,6 +331,34 @@ public abstract class BioBuzzRobotBase extends OpMode {
             velocity = v[i - 1] + t * (v[i] - v[i - 1]);
         }
         return (int) Math.round(Math.max(LAUNCHER_MIN_SHOT_VELOCITY, Math.min(LAUNCHER_MAX_SHOT_VELOCITY, velocity)));
+    }
+
+    private void setUpLauncherMotor(DcMotorEx motor, DcMotorSimple.Direction direction) {
+        if (motor == null) return;
+        motor.setDirection(direction);
+        motor.setMode(DcMotor.RunMode.STOP_AND_RESET_ENCODER);
+        motor.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
+        motor.setZeroPowerBehavior(FLOAT);
+        motor.setPIDFCoefficients(DcMotor.RunMode.RUN_USING_ENCODER, new PIDFCoefficients(40, 0, 0, 12.5));
+    }
+
+    /** True when at least one launcher motor is in the robot config. */
+    protected boolean hasLauncher() {
+        return leftLauncher != null || rightLauncher != null;
+    }
+
+    /** Sets the same velocity (ticks/s) on both launcher motors; their directions make them spin opposite ways. */
+    protected void setLauncherVelocity(double velocity) {
+        if (leftLauncher != null) leftLauncher.setVelocity(velocity);
+        if (rightLauncher != null) rightLauncher.setVelocity(velocity);
+    }
+
+    /** Launcher speed (ticks/s) of the slower configured motor, so a shot is ready only when both are up to speed. */
+    protected double getLauncherVelocity() {
+        double left = leftLauncher != null ? Math.abs(leftLauncher.getVelocity()) : Double.MAX_VALUE;
+        double right = rightLauncher != null ? Math.abs(rightLauncher.getVelocity()) : Double.MAX_VALUE;
+        double speed = Math.min(left, right);
+        return speed == Double.MAX_VALUE ? 0 : speed;
     }
 
     /** True when there is a recent distance to the tag. */
