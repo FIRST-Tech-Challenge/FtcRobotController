@@ -77,7 +77,7 @@ public class BioBuzzStarterbotTeleopMecanum extends BioBuzzRobotBase {
 
         telemetry.addData("Status", "Initialized");
         if (intake == null) telemetry.addData("WARNING", "intake not configured");
-        if (launcher == null) telemetry.addData("WARNING", "launcher not configured");
+        if (!hasLauncher()) telemetry.addData("WARNING", "left_launcher / right_launcher not configured");
         if (transfer == null) telemetry.addData("WARNING", "transfer not configured");
         if (windmill == null) telemetry.addData("WARNING", "windmill not configured");
         if (blocker == null) telemetry.addData("WARNING", "blocker not configured");
@@ -106,7 +106,7 @@ public class BioBuzzStarterbotTeleopMecanum extends BioBuzzRobotBase {
     private void startReset() {
         shootState = ShootState.RESET;
         fireTimer.reset();
-        launcher.setVelocity(0);
+        setLauncherVelocity(0);
         if (transfer != null) transfer.setPosition(TRANSFER_STOW_POSITION);
         if (windmill != null) windmill.setPosition(WINDMILL_GUARDING_POSITION);
     }
@@ -141,7 +141,7 @@ public class BioBuzzStarterbotTeleopMecanum extends BioBuzzRobotBase {
 
         switch (shootState) {
             case IDLE:
-                if (shootPressed && launcher != null) {
+                if (shootPressed && hasLauncher()) {
                     if (squarePressed) {
                         shotTarget = LAUNCHER_TARGET_VELOCITY;
                         shotMin = LAUNCHER_MIN_VELOCITY;
@@ -154,14 +154,14 @@ public class BioBuzzStarterbotTeleopMecanum extends BioBuzzRobotBase {
                         shotMin = shotTarget - LAUNCHER_READY_MARGIN;
                     }
                     shootState = ShootState.SPINNING_UP;
-                    launcher.setVelocity(shotTarget);
+                    setLauncherVelocity(shotTarget);
                 }
                 break;
 
             case SPINNING_UP:
                 if (shootPressed) {
                     startReset();
-                } else if (Math.abs(launcher.getVelocity()) >= shotMin) {
+                } else if (getLauncherVelocity() >= shotMin) {
                     shootState = ShootState.FEEDING;
                     fireTimer.reset();
                 }
@@ -237,8 +237,8 @@ public class BioBuzzStarterbotTeleopMecanum extends BioBuzzRobotBase {
         telemetry.addData("Buttons", "RB=%b LB=%b Sq=%b Ci=%b Tr=%b Cr=%b DU=%b DD=%b DL=%b DR=%b", gamepad1.right_bumper, gamepad1.left_bumper, gamepad1.square, gamepad1.circle, gamepad1.triangle, gamepad1.cross, gamepad1.dpad_up, gamepad1.dpad_down, gamepad1.dpad_left, gamepad1.dpad_right);
         addTagTelemetry();
         telemetry.addData("Intake", "power=%.1f | %s", intakePower, intake != null ? "OK" : "NOT CONFIGURED");
-        if (launcher != null) {
-            double speed = Math.abs(launcher.getVelocity());
+        if (hasLauncher()) {
+            double speed = getLauncherVelocity();
             telemetry.addData("Launcher", "%.0f / %d %s", speed, shotTarget, speed >= shotMin ? "READY" : "");
         } else {
             telemetry.addData("Launcher", "NOT CONFIGURED");
