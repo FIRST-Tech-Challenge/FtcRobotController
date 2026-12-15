@@ -14,7 +14,8 @@ import java.util.Random;
  *
  * Build and run from the repo root (any JDK 8+):
  *   javac -d build/sim TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/*.java tools/shooter-sim/*.java
- *   java -cp build/sim ShooterSim [iterations] [--robot tools/shooter-sim/robot.properties]
+ *   java -cp build/sim ShooterSim [iterations] [--robot tools/shooter-sim/robot.properties] [--feed RPM]
+ *   --feed fixes the supply feed speed (how fast the balls come out) instead of searching it.
  *
  * The physics is in ShooterPlant. If tools/shooter-sim/robot.properties exists (written by
  * SysIdFit from logs recorded on the robot), its fitted numbers replace the estimates below,
@@ -29,9 +30,14 @@ import java.util.Random;
 public class ShooterSim {
 
     static class Result {
-        double[] exitV = new double[4];
+        double[] exitV = new double[4], exitT = new double[4];
+        /** Average gap between balls (s) and how uneven the gaps are (std / mean). */
+        double meanGap, gapCv;
         int shots;
         double burstTime, spinupTime, overshoot, trackError, minRpm;
+        /** While firing: mean |shooter - target| / target, and mean |supply - feedRpm| / feedRpm. */
+        double burstTrack, supplyTrack;
+        double burstT, supplyN;
         double cost;
     }
 
@@ -81,12 +87,18 @@ public class ShooterSim {
                 lastControl = t;
                 ctrl.update(cdt > 0 ? cdt : r.controlPeriod, true, target, t >= FIRE_TIME, false,
                         rpmS, rpmP, vMeas);
+                if (t >= FIRE_TIME + 0.25 && res.shots < n) {
+                    // Supply must actually run at the feed speed (a steady, fast stream).
+                    res.supplyTrack += Math.abs(rpmP - g.feedRpm) / g.feedRpm;
+                    res.supplyN++;
+                }
                 nextControl += r.controlPeriod * (0.9 + 0.2 * rnd.nextDouble());
             }
 
             int shotsBefore = plant.shots;
             plant.forces(dt, ctrl.shooterPower, ctrl.supplyPower, ctrl.intakePower, Double.NaN);
             for (int i = shotsBefore; i < plant.shots && res.shots < n; i++) {
+                res.exitT[res.shots] = t;
                 res.exitV[res.shots++] = plant.exitV[i];
                 lastExit = t;
             }
@@ -110,10 +122,15 @@ public class ShooterSim {
                 if (t > FIRE_TIME - 0.5) res.trackError = Math.max(res.trackError, Math.abs(rpm - target) / target);
             } else if (firstContact >= 0 && res.shots < n) {
                 res.minRpm = Math.min(res.minRpm, rpm);
+                // Shooter must hold the target while firing, not just give equal (slow) shots.
+                res.burstTrack += Math.abs(rpm - target) / target * dt;
+                res.burstT += dt;
             }
             if (res.shots == n && t > lastExit + 0.3) break;
         }
         if (!reachedReady) res.spinupTime = FIRE_TIME;
+        if (res.burstT > 0) res.burstTrack /= res.burstT;
+        if (res.supplyN > 0) res.supplyTrack /= res.supplyN;
         res.burstTime = res.shots > 0 ? lastExit - FIRE_TIME : END_TIME;
 
         // ---- cost ----
@@ -127,11 +144,22 @@ public class ShooterSim {
             double cv = Math.sqrt(var) / mean;
             double worstDrop = 0;
             for (int i = 1; i < n; i++) worstDrop = Math.max(worstDrop, (res.exitV[0] - res.exitV[i]) / res.exitV[0]);
+            // Even spacing between balls (a steady stream, no pauses).
+            double gapMean = (res.exitT[n - 1] - res.exitT[0]) / (n - 1), gapVar = 0;
+            for (int i = 1; i < n; i++) {
+                double gap = res.exitT[i] - res.exitT[i - 1];
+                gapVar += (gap - gapMean) * (gap - gapMean) / (n - 1);
+            }
+            res.meanGap = gapMean;
+            res.gapCv = gapMean > 0 ? Math.sqrt(gapVar) / gapMean : 0;
             res.cost = 300 * cv + 150 * Math.max(0, worstDrop)
+                    + 20 * res.gapCv
+                    + 150 * res.burstTrack
+                    + 200 * res.supplyTrack
                     + 3 * res.burstTime
                     + 1.0 * res.spinupTime
                     + 200 * Math.max(0, res.overshoot - 0.03)
-                    + 100 * res.trackError;
+                    + 500 * res.trackError;
         }
         return res;
     }
@@ -154,7 +182,7 @@ public class ShooterSim {
         if (print) System.out.println("---- " + label);
         for (double target : TARGETS) {
             for (double m : MASSES) {
-                double scenarioCost = 0, spreadSum = 0, burstSum = 0, minRpm = 1e9;
+                double scenarioCost = 0, spreadSum = 0, burstSum = 0, minRpm = 1e9, gapSum = 0, gapCvSum = 0;
                 Result worstRun = null;
                 for (int s = 0; s < SEEDS; s++) {
                     ShooterPlant.Params r = robot.copy();
@@ -163,6 +191,8 @@ public class ShooterSim {
                     scenarioCost += res.cost / SEEDS;
                     spreadSum += spread(res);
                     burstSum += res.burstTime;
+                    gapSum += res.meanGap;
+                    gapCvSum += res.gapCv;
                     minRpm = Math.min(minRpm, res.minRpm);
                     if (worstRun == null || spread(res) > spread(worstRun)) worstRun = res;
                     k++;
@@ -174,9 +204,10 @@ public class ShooterSim {
                     StringBuilder sb = new StringBuilder();
                     for (int i = 0; i < worstRun.shots; i++) sb.append(String.format(Locale.US, "%5.2f ", worstRun.exitV[i]));
                     System.out.printf(Locale.US,
-                            "  target %4.0f, ball %2.0f g | spread avg %4.1f%% worst %5.1f%% (exit m/s %s) | burst %.2f s | min %4.0f RPM | spin-up %.2f s | overshoot %4.1f%%%n",
+                            "  target %4.0f, ball %2.0f g | spread avg %4.1f%% worst %5.1f%% (exit m/s %s) | gap %3.0f ms +/-%2.0f%% | min %4.0f RPM | spin-up %.2f s | overshoot %4.1f%%%n",
                             target, m * 1000, spreadSum / SEEDS * 100, spread(worstRun) * 100, sb.toString().trim(),
-                            burstSum / SEEDS, minRpm, worstRun.spinupTime, Math.max(0, worstRun.overshoot) * 100);
+                            gapSum / SEEDS * 1000, gapCvSum / SEEDS * 100, minRpm, worstRun.spinupTime,
+                            Math.max(0, worstRun.overshoot) * 100);
                 }
             }
         }
@@ -193,29 +224,30 @@ public class ShooterSim {
     }
 
     // ======================= Tuner =======================
-    // Parameter vector: log-scaled gains plus linear pacing numbers.
+    // Parameter vector: log-scaled gains plus the (linear) feeding boost.
     static final String[] NAMES = {"shooterKP", "shooterKI", "shooterKD", "shooterKF",
-            "supplyKP", "supplyKI", "supplyKF", "feedRpm", "gateHi", "gateLo", "boost"};
-    static final boolean[] LOG = {true, true, true, true, true, true, true, true, false, false, false};
-    static final double[] MIN = {1e-6, 1e-7, 1e-8, 5e-5, 1e-5, 1e-6, 2e-4, 50, -0.05, 0.0, 0.0};
-    static final double[] MAX = {0.1, 0.01, 0.01, 5e-4, 0.05, 0.05, 2e-3, 1150, 0.10, 0.25, 0.4};
+            "supplyKP", "supplyKI", "supplyKF", "feedRpm", "boost"};
+    static final boolean[] LOG = {true, true, true, true, true, true, true, true, false};
+    static final double[] MIN = {1e-6, 1e-7, 1e-8, 5e-5, 1e-5, 1e-6, 2e-4, 100, 0.0};
+    static final double[] MAX = {0.1, 0.01, 0.01, 5e-4, 0.05, 0.05, 2e-3, 1150, 0.5};
 
     static double[] toVec(Gains g) {
         return new double[]{g.shooterKP, g.shooterKI, g.shooterKD, g.shooterKF,
-                g.supplyKP, g.supplyKI, g.supplyKF, g.feedRpm, g.gateHi, g.gateLo, g.boost};
+                g.supplyKP, g.supplyKI, g.supplyKF, g.feedRpm, g.boost};
     }
 
     static Gains fromVec(double[] x, Gains base) {
         Gains g = base.copy();
         g.shooterKP = x[0]; g.shooterKI = x[1]; g.shooterKD = x[2]; g.shooterKF = x[3];
         g.supplyKP = x[4]; g.supplyKI = x[5]; g.supplyKF = x[6]; g.feedRpm = x[7];
-        g.gateHi = Math.min(x[8], x[9] - 0.005); g.gateLo = x[9]; g.boost = x[10];
+        g.boost = x[8];
         return g;
     }
 
     static Gains tune(Gains start, int iters, long seed) {
         Random rnd = new Random(seed);
         double[] best = toVec(start);
+        for (int i = 0; i < best.length; i++) best[i] = Math.max(MIN[i], Math.min(MAX[i], best[i]));
         double bestScore = score(fromVec(best, start), false, "");
         double step = 0.5;
         for (int it = 0; it < iters; it++) {
@@ -244,10 +276,10 @@ public class ShooterSim {
         System.out.printf(Locale.US,
                 "  shooter  kP=%.6g kI=%.6g kD=%.6g kF=%.6g%n" +
                 "  supply   kP=%.6g kI=%.6g kD=%.6g kF=%.6g  minPower=%.2f%n" +
-                "  feedRpm=%.0f  gateHi=%.4f  gateLo=%.4f  boost=%.4f%n",
+                "  feedRpm=%.0f  boost=%.4f%n",
                 g.shooterKP, g.shooterKI, g.shooterKD, g.shooterKF,
                 g.supplyKP, g.supplyKI, g.supplyKD, g.supplyKF, g.supplyMinPower,
-                g.feedRpm, g.gateHi, g.gateLo, g.boost);
+                g.feedRpm, g.boost);
     }
 
     public static void main(String[] args) {
@@ -255,6 +287,7 @@ public class ShooterSim {
         File robotFile = new File("tools/shooter-sim/robot.properties");
         for (int i = 0; i < args.length; i++) {
             if (args[i].equals("--robot")) robotFile = new File(args[++i]);
+            else if (args[i].equals("--feed")) { MIN[7] = MAX[7] = Double.parseDouble(args[++i]); }
             else iters = Integer.parseInt(args[i]);
         }
         if (robotFile.isFile()) {
@@ -272,21 +305,21 @@ public class ShooterSim {
             System.out.println("No " + robotFile + ": using estimated robot numbers (run SysIdFit to measure them)");
         }
 
-        // 1) What the robot does today: your tuned shooter gains, supply at full power, no pacing.
+        // 1) Your original hand-tuned shooter gains, supply at full power.
         Gains today = new Gains();
         today.shooterKP = 0.032526; today.shooterKI = 0.000586; today.shooterKD = 0.002647; today.shooterKF = 0.007401;
         today.supplyKP = 0; today.supplyKI = 0; today.supplyKD = 0; today.supplyKF = 1.0; // = full power
         today.supplyMinPower = 0; today.feedRpm = 1; today.collectRpm = 1;
-        today.gateHi = 10; today.gateLo = 11; today.boost = 0;
-        score(today, true, "TODAY: your gains, supply full power, no pacing");
+        today.boost = 0;
+        score(today, true, "ORIGINAL: your hand-tuned shooter gains, supply full power");
 
         // 2) Starting point for the search.
         Gains start = new Gains();
         start.shooterKP = 0.032526; start.shooterKI = 0.000586; start.shooterKD = 0.002647; start.shooterKF = 1.0 / 6000;
         start.supplyKP = 0.002; start.supplyKI = 0.002; start.supplyKD = 0; start.supplyKF = 1.0 / 1150;
-        start.supplyMinPower = 0.0; start.feedRpm = 300; start.collectRpm = 1000;
-        start.gateHi = 0.02; start.gateLo = 0.06; start.boost = 0.05;
-        double startScore = score(start, true, "START: your P/I/D with F=1/6000, supply PIDF 300 RPM, pacing");
+        start.supplyMinPower = 0.0; start.feedRpm = 600; start.collectRpm = 1000;
+        start.boost = 0.05;
+        double startScore = score(start, true, "START: your P/I/D with F=1/6000, supply PIDF 600 RPM");
 
         // The gains on the robot right now; search from whichever start is better.
         Gains current = Gains.tuned();

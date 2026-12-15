@@ -27,15 +27,16 @@ import org.firstinspires.ftc.teamcode.subsystems.MecanumDrive;
  *   "flower1"         - left flower servo (pollen); goes to 0 at START, moves to 0.58
  *   "flower2"         - right flower servo, mirrored to flower1; goes to 1 at START, moves to 0.42
  *
- * Shooter and supply work together (control/ShooterFeedController): while shooting, the
- * supply only feeds as fast as the flywheel can recover, so holding RT gives evenly spaced,
- * equally fast shots. The gains were tuned in the simulator (tools/shooter-sim).
+ * Shooter and supply are both PIDF speed loops (control/ShooterFeedController). Holding RT
+ * runs the supply at one constant speed, so the balls go out as a steady stream with no
+ * pauses, while the shooter PIDF (plus a feedforward boost for the ball load) holds the
+ * flywheel speed. The gains were tuned in the simulator (tools/shooter-sim).
  *
  * Controls (gamepad1):
  *   Left stick       - drive forward/back (Y) and strafe left/right (X)
  *   Right stick X    - turn
- *   Right trigger    - hold: feed (intake + supply). Shooter on: paced to the flywheel.
- *                      Shooter off: collect at full speed.
+ *   Right trigger    - hold: feed (intake + supply) at a constant speed, no pauses.
+ *                      Shooter off: collect speed.
  *   Left trigger     - hold: reverse intake + supply at full power (clear a jam)
  *   B                - shooter on/off
  *   Dpad up/down     - shooter target speed +/- 250 RPM
@@ -272,14 +273,6 @@ public class ShooterBot33541 extends LinearOpMode {
                     ctrl.shooterPid.getI(), ctrl.shooterPid.getD());
             telemetry.addData("Supply", "target %.0f RPM | actual %.0f RPM | power %.2f",
                     ctrl.supplyTargetRpm, supplyRpm, ctrl.supplyPower);
-            telemetry.addData("Feed pace", "%.0f%%%s", ctrl.feedFactor * 100,
-                    feedWaiting(ctrl, gamepad1.right_trigger > TRIGGER_DEADZONE, shooterOn)
-                            ? " (waiting for shooter)" : "");
-            if (ctrl.maxedOut && shooterOn && !eStop) {
-                // Full power and not getting faster: feeding is paced to this speed instead.
-                telemetry.addData("!! Shooter maxed out", "%.0f RPM - lower the target or charge the battery",
-                        ctrl.reachableRpm);
-            }
             telemetry.addData("Tune (gp2)", "%s = %.6f", TUNE_NAMES[selected], getTune(ctrl, selected));
             telemetry.addData("Shooter current", "%.2f A", shooter.getCurrent(CurrentUnit.AMPS));
             telemetry.addData("Battery / loop", "%.2f V | %.0f Hz", voltage, dt > 0 ? 1.0 / dt : 0);
@@ -297,10 +290,6 @@ public class ShooterBot33541 extends LinearOpMode {
         shooter.setPower(0);
         intake.setPower(0);
         supply.setPower(0);
-    }
-
-    private static boolean feedWaiting(ShooterFeedController ctrl, boolean feedHeld, boolean shooterOn) {
-        return feedHeld && shooterOn && ctrl.feedFactor < 1;
     }
 
     private static double deadzone(double value) {
