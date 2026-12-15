@@ -22,8 +22,12 @@
 
 package org.firstinspires.ftc.teamcode;
 
+import static org.firstinspires.ftc.robotcore.external.BlocksOpModeCompanion.gamepad1;
+
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.qualcomm.robotcore.util.ElapsedTime;
+
+import org.firstinspires.ftc.robotcore.external.BlocksOpModeCompanion;
 
 @TeleOp(name = "Mec BioBuzz StarterBot Teleop", group = "StarterBot")
 //@Disabled
@@ -133,7 +137,7 @@ public class BioBuzzStarterbotTeleopMecanum extends BioBuzzRobotBase {
         prevTriangle = gamepad1.triangle;
         prevCross = gamepad1.cross;
         // Any shoot button starts a shot, and any of them cancels one in progress.
-        boolean shootPressed = squarePressed || circlePressed || trianglePressed || crossPressed;
+        boolean shootPressed = circlePressed || trianglePressed || crossPressed || r2Pressed;
 
         switch (shootState) {
             case IDLE:
@@ -258,3 +262,4 @@ public class BioBuzzStarterbotTeleopMecanum extends BioBuzzRobotBase {
         if (limelight != null) limelight.stop();
     }
 }
+if (gamepad1.square)
