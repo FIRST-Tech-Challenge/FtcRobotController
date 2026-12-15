@@ -1,6 +1,7 @@
 import org.firstinspires.ftc.teamcode.control.ShooterFeedController;
 import org.firstinspires.ftc.teamcode.control.ShooterFeedController.Gains;
 
+import java.io.File;
 import java.util.Locale;
 import java.util.Random;
 
@@ -12,8 +13,12 @@ import java.util.Random;
  * give the most consistent 4-ball burst.
  *
  * Build and run from the repo root (any JDK 8+):
- *   javac -d build/sim TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/*.java tools/shooter-sim/ShooterSim.java
- *   java -cp build/sim ShooterSim
+ *   javac -d build/sim TeamCode/src/main/java/org/firstinspires/ftc/teamcode/control/*.java tools/shooter-sim/*.java
+ *   java -cp build/sim ShooterSim [iterations] [--robot tools/shooter-sim/robot.properties]
+ *
+ * The physics is in ShooterPlant. If tools/shooter-sim/robot.properties exists (written by
+ * SysIdFit from logs recorded on the robot), its fitted numbers replace the estimates below,
+ * so the tuning is done against the real robot. See README.md.
  *
  * Geometry and parts come from the team CAD (Car Copy 1.step):
  *   shooter: goBILDA 5203 1:1 (6000 RPM), 10T:10T chain, 60 mm steel flywheel (551 g*cm^2)
@@ -22,36 +27,6 @@ import java.util.Random;
  * Numbers marked ASSUMED are not in the CAD; change them if you measure better ones.
  */
 public class ShooterSim {
-
-    // ======================= Physical model =======================
-    static class Robot {
-        // Shooter (5203 1:1): goBILDA spec at 12 V
-        double shooterStallTorque = 0.1442;                 // N*m
-        double shooterFree = 6000 * 2 * Math.PI / 60;       // rad/s
-        double shooterJ = 7.5e-5;   // kg*m^2: flywheel 5.51e-5 + rotor, sprockets, chain (ASSUMED extra)
-        double flywheelR = 0.030;
-        double shooterTicksPerRev = 28;
-        // Supply (5203 5.2:1)
-        double supplyStallTorque = 0.775;
-        double supplyFree = 1150 * 2 * Math.PI / 60;
-        double supplyJ = 1.5e-4;    // Gecko wheels + shaft + reflected rotor (ASSUMED)
-        double supplyR = 0.024;     // 48 mm Gecko wheel
-        double supplyTicksPerRev = 145.1;
-        double stallCurrent = 9.2, freeCurrent = 0.25;
-        // Ball
-        double ballR = 2.8 * 0.0254 / 2;
-        double ballMass = 0.045;    // kg (ASSUMED; swept 25-65 g)
-        double compression = 0.1 * 0.0254;
-        double stiffness = 6000;    // N/m -> 15 N at 0.1 in (ASSUMED)
-        double muFly = 0.6, muSupply = 0.9, muHood = 0.35; // (ASSUMED)
-        double overlap = 0.020;     // m travelled while touching supply AND flywheel (ASSUMED)
-        double path = 0.066;        // m travelled in contact with flywheel, ~60 deg wrap (ASSUMED)
-        double slipV = 0.05;        // m/s, friction smoothing
-        // Battery and robot
-        double vBatt = 12.6, rBatt = 0.12, otherAmps = 2.0, intakeAmps = 3.0;
-        double controlPeriod = 0.012;   // s, robot loop time
-        double velWindow = 0.025;       // s, hub velocity measurement window
-    }
 
     static class Result {
         double[] exitV = new double[4];
@@ -62,38 +37,34 @@ public class ShooterSim {
 
     static final double FIRE_TIME = 1.8, END_TIME = 5.0;
 
-    static Result run(Robot r, Gains g, double target, long seed) {
+    /** The robot numbers: robot.properties (fitted by SysIdFit) if present, else defaults. */
+    static ShooterPlant.Params robot = new ShooterPlant.Params();
+
+    static Result run(ShooterPlant.Params r, Gains g, double target, long seed) {
         Random rnd = new Random(seed);
         ShooterFeedController ctrl = new ShooterFeedController(g.copy());
+        ShooterPlant plant = new ShooterPlant(r);
         Result res = new Result();
         res.minRpm = 1e9;
 
-        double ws = 0, wp = 0, posS = 0, posP = 0, t = 0, vb = r.vBatt, vMeas = r.vBatt;
+        double vMeas = r.vBatt;
         int logN = (int) (END_TIME * 1000) + 10;
         double[] logS = new double[logN], logP = new double[logN];
         int logged = 0;
         double nextControl = 0, nextLog = 0, lastControl = 0;
 
-        // Balls: 0 queued, 1 in contact, 2 done
         int n = 4;
-        int[] state = new int[n];
-        double[] s = new double[n], v = new double[n], wb = new double[n];
-        double front = -0.003;  // front queued ball's distance to the flywheel contact point
-        int nextBall = 0;
         double firstContact = -1, lastExit = -1;
-        double ballI = (2.0 / 3.0) * r.ballMass * r.ballR * r.ballR;   // hollow ball (ASSUMED)
-        double normal = r.stiffness * r.compression;
         boolean reachedReady = false;
 
-        while (t < END_TIME) {
-            boolean contact = false;
-            for (int i = 0; i < n; i++) if (state[i] == 1) contact = true;
-            double dt = contact ? 2e-5 : 2e-4;
+        while (plant.t < END_TIME) {
+            double t = plant.t;
+            double dt = plant.anyContact() ? 2e-5 : 2e-4;
 
             // ---- encoder log (1 kHz) ----
             if (t >= nextLog && logged < logN) {
-                logS[logged] = Math.floor(posS / (2 * Math.PI) * r.shooterTicksPerRev);
-                logP[logged] = Math.floor(posP / (2 * Math.PI) * r.supplyTicksPerRev);
+                logS[logged] = plant.shooterTicks();
+                logP[logged] = plant.supplyTicks();
                 logged++;
                 nextLog += 0.001;
             }
@@ -105,7 +76,7 @@ public class ShooterSim {
                 double win = Math.max(0.001, (now - past) * 0.001);
                 double rpmS = (logS[now] - logS[past]) / win * 60 / r.shooterTicksPerRev;
                 double rpmP = (logP[now] - logP[past]) / win * 60 / r.supplyTicksPerRev;
-                vMeas = 0.9 * vMeas + 0.1 * (vb + rnd.nextGaussian() * 0.02);
+                vMeas = 0.9 * vMeas + 0.1 * (plant.vb + rnd.nextGaussian() * 0.02);
                 double cdt = t - lastControl;
                 lastControl = t;
                 ctrl.update(cdt > 0 ? cdt : r.controlPeriod, true, target, t >= FIRE_TIME, false,
@@ -113,69 +84,23 @@ public class ShooterSim {
                 nextControl += r.controlPeriod * (0.9 + 0.2 * rnd.nextDouble());
             }
 
-            // ---- motors ----
-            double dS = ctrl.shooterPower, dP = ctrl.supplyPower;
-            double kS = dS * vb / 12 - ws / r.shooterFree;
-            double kP = dP * vb / 12 - wp / r.supplyFree;
-            double fricS = r.shooterStallTorque * r.freeCurrent / r.stallCurrent * Math.signum(ws);
-            double fricP = r.supplyStallTorque * r.freeCurrent / r.stallCurrent * Math.signum(wp);
-            double torqueS = r.shooterStallTorque * kS - fricS;
-            double torqueP = r.supplyStallTorque * kP - fricP;
-            double amps = r.stallCurrent * (kS * dS + kP * dP) + r.otherAmps
-                    + r.intakeAmps * Math.abs(ctrl.intakePower);
-            vb = r.vBatt - r.rBatt * amps;
-
-            // ---- balls ----
-            double vf = ws * r.flywheelR, vp = wp * r.supplyR;
-            for (int i = 0; i < n; i++) {
-                if (state[i] != 1) continue;
-                double uf = vf - (v[i] + wb[i] * r.ballR);
-                double ff = r.muFly * normal * Math.tanh(uf / r.slipV);
-                double fp = 0, fh = 0;
-                if (s[i] < r.overlap) {
-                    double up = vp - (v[i] - wb[i] * r.ballR);
-                    fp = r.muSupply * normal * Math.tanh(up / r.slipV);
-                } else {
-                    double uh = -(v[i] - wb[i] * r.ballR);
-                    fh = r.muHood * normal * Math.tanh(uh / r.slipV);
-                }
-                v[i] += (ff + fp + fh) / r.ballMass * dt;
-                wb[i] += r.ballR * (ff - fp - fh) / ballI * dt;
-                torqueS -= ff * r.flywheelR;
-                torqueP -= fp * r.supplyR;
-                s[i] += Math.max(v[i], 0) * dt;
-                if (s[i] >= r.path) {
-                    state[i] = 2;
-                    res.exitV[res.shots++] = v[i];
-                    lastExit = t;
-                }
+            int shotsBefore = plant.shots;
+            plant.forces(dt, ctrl.shooterPower, ctrl.supplyPower, ctrl.intakePower, Double.NaN);
+            for (int i = shotsBefore; i < plant.shots && res.shots < n; i++) {
+                res.exitV[res.shots++] = plant.exitV[i];
+                lastExit = t;
             }
 
             // ---- queue pushed by the supply ----
-            if (nextBall < n && t >= FIRE_TIME && vp > 0) {
-                double limit = 0;   // can't pass the ball ahead of it
-                if (nextBall > 0 && state[nextBall - 1] == 1) limit = s[nextBall - 1] - 2 * r.ballR;
-                front = Math.min(front + vp * dt, limit);
-                torqueP -= 0.01;    // rolling resistance of the queue
-                if (front >= 0 && (nextBall == 0 || state[nextBall - 1] != 1 || s[nextBall - 1] >= 2 * r.ballR)) {
-                    state[nextBall] = 1;
-                    s[nextBall] = 0;
-                    v[nextBall] = vp;
-                    wb[nextBall] = 0;
-                    if (firstContact < 0) firstContact = t;
-                    nextBall++;
-                    front -= 2 * r.ballR;
-                }
+            if (t >= FIRE_TIME) {
+                plant.feedQueue(dt, n);
+                if (firstContact < 0 && plant.injected > 0) firstContact = t;
             }
 
-            // ---- integrate ----
-            ws += torqueS / r.shooterJ * dt;
-            wp += torqueP / r.supplyJ * dt;
-            posS += ws * dt;
-            posP += wp * dt;
-            t += dt;
+            plant.integrate(dt);
 
-            double rpm = ws * 60 / (2 * Math.PI);
+            double rpm = plant.shooterRpm();
+            t = plant.t;
             if (t < FIRE_TIME) {
                 if (!reachedReady && Math.abs(rpm - target) < 0.02 * target) {
                     reachedReady = true;
@@ -213,7 +138,8 @@ public class ShooterSim {
 
     // ======================= Scenarios =======================
     static final double[] TARGETS = {3000, 4500};
-    static final double[] MASSES = {0.025, 0.045, 0.065};
+    /** Ball weights to test: 25-65 g if unknown, +/-15% around the weighed ball otherwise. */
+    static double[] MASSES = {0.025, 0.045, 0.065};
 
     static double score(Gains g, boolean print, String label) {
         double sum = 0, worst = 0;
@@ -221,7 +147,7 @@ public class ShooterSim {
         if (print) System.out.println("---- " + label);
         for (double target : TARGETS) {
             for (double m : MASSES) {
-                Robot r = new Robot();
+                ShooterPlant.Params r = robot.copy();
                 r.ballMass = m;
                 Result res = run(r, g, target, 1234 + k++);
                 sum += res.cost;
@@ -307,7 +233,26 @@ public class ShooterSim {
     }
 
     public static void main(String[] args) {
-        int iters = args.length > 0 ? Integer.parseInt(args[0]) : 1500;
+        int iters = 1500;
+        File robotFile = new File("tools/shooter-sim/robot.properties");
+        for (int i = 0; i < args.length; i++) {
+            if (args[i].equals("--robot")) robotFile = new File(args[++i]);
+            else iters = Integer.parseInt(args[i]);
+        }
+        if (robotFile.isFile()) {
+            try {
+                robot = ShooterPlant.Params.load(robotFile);
+            } catch (java.io.IOException e) {
+                throw new RuntimeException(e);
+            }
+            System.out.println("Using fitted robot numbers from " + robotFile + " (" + robot.loaded.size() + " values)");
+            if (robot.loaded.contains("ballMass")) {
+                double m = robot.ballMass;
+                MASSES = new double[]{0.85 * m, m, 1.15 * m};
+            }
+        } else {
+            System.out.println("No " + robotFile + ": using estimated robot numbers (run SysIdFit to measure them)");
+        }
 
         // 1) What the robot does today: your tuned shooter gains, supply at full power, no pacing.
         Gains today = new Gains();
@@ -323,32 +268,38 @@ public class ShooterSim {
         start.supplyKP = 0.002; start.supplyKI = 0.002; start.supplyKD = 0; start.supplyKF = 1.0 / 1150;
         start.supplyMinPower = 0.0; start.feedRpm = 300; start.collectRpm = 1000;
         start.gateHi = 0.02; start.gateLo = 0.06; start.boost = 0.05;
-        score(start, true, "START: your P/I/D with F=1/6000, supply PIDF 300 RPM, pacing");
+        double startScore = score(start, true, "START: your P/I/D with F=1/6000, supply PIDF 300 RPM, pacing");
+
+        // The gains on the robot right now; search from whichever start is better.
+        Gains current = Gains.tuned();
+        double currentScore = score(current, true, "CURRENT: gains in ShooterFeedController.Gains.tuned()");
+        if (currentScore < startScore) start = current;
 
         // 3) Search, once letting the supply brake and once not, keep the better one.
         System.out.println("Tuning (supply may not brake)...");
         Gains a = tune(start, iters, 1);
         Gains startBrake = start.copy();
-        startBrake.supplyMinPower = -1.0;
+        startBrake.supplyMinPower = start.supplyMinPower < 0 ? 0.0 : -1.0;
         System.out.println("Tuning (supply may brake)...");
         Gains b = tune(startBrake, iters, 2);
         double sa = score(a, false, ""), sb = score(b, false, "");
         Gains best = sa <= sb ? a : b;
-        System.out.printf(Locale.US, "no-brake score %.2f, brake score %.2f%n", sa, sb);
+        System.out.printf(Locale.US, "first search %.2f, second search (supply braking %s) %.2f%n",
+                sa, startBrake.supplyMinPower < 0 ? "allowed" : "off", sb);
 
         score(best, true, "TUNED");
         System.out.println("TUNED GAINS:");
         printGains(best);
 
         // 4) Robustness: heavier flywheel load / weaker battery / different friction.
-        Robot[] variants = new Robot[4];
-        for (int i = 0; i < 4; i++) variants[i] = new Robot();
+        ShooterPlant.Params[] variants = new ShooterPlant.Params[4];
+        for (int i = 0; i < 4; i++) variants[i] = robot.copy();
         variants[0].vBatt = 12.0;
         variants[1].shooterJ *= 1.3;
         variants[2].muFly = 0.45; variants[2].stiffness = 9000;
         variants[3].overlap = 0.035;
         String[] vn = {"battery 12.0 V", "flywheel inertia +30%", "less grip, stiffer ball", "longer supply overlap"};
-        System.out.println("---- ROBUSTNESS (tuned gains, 4500 RPM, 45 g ball)");
+        System.out.printf(Locale.US, "---- ROBUSTNESS (tuned gains, 4500 RPM, %.0f g ball)%n", robot.ballMass * 1000);
         for (int i = 0; i < 4; i++) {
             Result res = run(variants[i], best, 4500, 99);
             StringBuilder sbx = new StringBuilder();

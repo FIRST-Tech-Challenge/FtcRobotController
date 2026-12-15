@@ -37,6 +37,33 @@ public class ShooterFeedController {
         /** Shooter counts as READY within this fraction of the target. */
         public double readyTolerance = 0.05;
 
+        /**
+         * The gains the robot uses (ShooterBot33541, ShooterSysId33541), tuned in the
+         * simulator (tools/shooter-sim). Paste new tuned values here.
+         */
+        public static Gains tuned() {
+            Gains g = new Gains();
+            // Shooter PIDF: RPM error -> power at 12 V.
+            g.shooterKP = 0.046939;
+            g.shooterKI = 0.000351;
+            g.shooterKD = 0.0013222;
+            g.shooterKF = 0.0000821;
+            // Supply PIDF: supply output-shaft RPM error -> power at 12 V.
+            g.supplyKP = 0.002378;
+            g.supplyKI = 0.000870;
+            g.supplyKD = 0.0;
+            g.supplyKF = 0.0005714;
+            // Supply never brakes while feeding, so it doesn't drag on a ball the flywheel has.
+            g.supplyMinPower = 0.0;
+            g.feedRpm = 719;      // supply RPM while shooting, before pacing
+            g.collectRpm = 1000;  // supply RPM while collecting with the shooter off
+            // Pacing: full feed when the shooter is within gateHi of target, stopped at gateLo below.
+            g.gateHi = -0.004;
+            g.gateLo = 0.066;
+            g.boost = 0.041;      // extra shooter power while feeding at full pace
+            return g;
+        }
+
         public Gains copy() {
             Gains g = new Gains();
             g.shooterKP = shooterKP; g.shooterKI = shooterKI; g.shooterKD = shooterKD; g.shooterKF = shooterKF;

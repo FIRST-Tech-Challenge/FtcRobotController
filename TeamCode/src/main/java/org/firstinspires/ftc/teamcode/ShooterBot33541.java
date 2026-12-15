@@ -43,7 +43,8 @@ import org.firstinspires.ftc.teamcode.subsystems.MecanumDrive;
  *   X                - flowers: toggle between start and 0.58 of travel
  *   A                - EMERGENCY STOP: hold to stop every motor; release to carry on
  *
- * Live tuning (gamepad2; values reset when the OpMode restarts, so copy good ones below):
+ * Live tuning (gamepad2; values reset when the OpMode restarts, so copy good ones into
+ * ShooterFeedController.Gains.tuned()):
  *   Dpad left/right  - pick: shooter P, I, D, F, supply P, I, F, feed RPM
  *   Dpad up/down     - selected value x1.25 / /1.25 (up from 0 restores its default)
  *   X                - set the selected value to 0
@@ -72,28 +73,7 @@ public class ShooterBot33541 extends LinearOpMode {
     /** 5203 5.2:1 (1150 RPM): 145.1 encoder ticks per output revolution. */
     private static final double SUPPLY_TICKS_PER_REV = 145.1;
 
-    // ---------------- Tuned gains (simulator, tools/shooter-sim) ----------------
-    // Shooter PIDF: RPM error -> power at 12 V.
-    private static final double SHOOTER_KP = 0.046939;
-    private static final double SHOOTER_KI = 0.000351;
-    private static final double SHOOTER_KD = 0.0013222;
-    private static final double SHOOTER_KF = 0.0000821;
-    // Supply PIDF: supply output RPM error -> power at 12 V.
-    private static final double SUPPLY_KP = 0.002378;
-    private static final double SUPPLY_KI = 0.000870;
-    private static final double SUPPLY_KD = 0.0;
-    private static final double SUPPLY_KF = 0.0005714;
-    /** Supply never brakes while feeding, so it doesn't drag on a ball the flywheel has grabbed. */
-    private static final double SUPPLY_MIN_POWER = 0.0;
-    /** Supply RPM while shooting, before pacing. */
-    private static final double FEED_RPM = 719;
-    /** Supply RPM while collecting with the shooter off. */
-    private static final double COLLECT_RPM = 1000;
-    /** Pacing: full feed when shooter is within GATE_HI of target, stopped at GATE_LO below. */
-    private static final double GATE_HI = -0.004;
-    private static final double GATE_LO = 0.066;
-    /** Extra shooter power while feeding at full pace. */
-    private static final double FEED_BOOST = 0.041;
+    // Shooter + supply gains: ShooterFeedController.Gains.tuned() (tuned in tools/shooter-sim).
     private static final double GAIN_STEP = 1.25;
 
     // ---------------- Ball blocker servo ----------------
@@ -148,15 +128,10 @@ public class ShooterBot33541 extends LinearOpMode {
             m.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
         }
 
-        ShooterFeedController.Gains g = new ShooterFeedController.Gains();
-        g.shooterKP = SHOOTER_KP; g.shooterKI = SHOOTER_KI; g.shooterKD = SHOOTER_KD; g.shooterKF = SHOOTER_KF;
-        g.supplyKP = SUPPLY_KP; g.supplyKI = SUPPLY_KI; g.supplyKD = SUPPLY_KD; g.supplyKF = SUPPLY_KF;
-        g.supplyMinPower = SUPPLY_MIN_POWER;
-        g.feedRpm = FEED_RPM; g.collectRpm = COLLECT_RPM;
-        g.gateHi = GATE_HI; g.gateLo = GATE_LO; g.boost = FEED_BOOST;
+        ShooterFeedController.Gains g = ShooterFeedController.Gains.tuned();
         ShooterFeedController ctrl = new ShooterFeedController(g);
-        final double[] tuneDefaults = {SHOOTER_KP, SHOOTER_KI, SHOOTER_KD, SHOOTER_KF,
-                SUPPLY_KP, SUPPLY_KI, SUPPLY_KF, FEED_RPM};
+        final double[] tuneDefaults = {g.shooterKP, g.shooterKI, g.shooterKD, g.shooterKF,
+                g.supplyKP, g.supplyKI, g.supplyKF, g.feedRpm};
         int selected = 0;
 
         // Setting a direction doesn't move a servo, so nothing moves during INIT.
