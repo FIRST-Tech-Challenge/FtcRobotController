@@ -34,26 +34,27 @@ public class ShooterFeedController {
         /**
          * The gains the robot uses (ShooterBot33541, ShooterSysId33541), tuned in the
          * simulator (tools/shooter-sim) against the robot fitted from its SysId logs
-         * (2026-12-15: 2 shooter, 1 supply, 1 burst at 3000 RPM, 25 g balls), for continuous
-         * feeding at full supply speed (no waiting for the shooter). Paste new tuned values here.
+         * (2026-12-15, two flywheels on the shooter motor: 3 shooter, 2 supply, 6 bursts at
+         * 3000-6000 RPM, 25 g balls), for continuous feeding at full supply speed (no waiting
+         * for the shooter). Paste new tuned values here.
          */
         public static Gains tuned() {
             Gains g = new Gains();
             // Shooter PIDF: RPM error -> power at 12 V.
-            g.shooterKP = 0.000958551;
-            g.shooterKI = 0.00731616;
-            g.shooterKD = 0.0000109838;
-            g.shooterKF = 0.000179814;
+            g.shooterKP = 0.000717891;
+            g.shooterKI = 0.00206935;
+            g.shooterKD = 0.00000646235;
+            g.shooterKF = 0.000205945;
             // Supply PIDF: supply output-shaft RPM error -> power at 12 V.
-            g.supplyKP = 0.00628696;
-            g.supplyKI = 0.00477044;
+            g.supplyKP = 0.00368989;
+            g.supplyKI = 0.00506872;
             g.supplyKD = 0.0;
-            g.supplyKF = 0.00172478;
+            g.supplyKF = 0.000602084;
             // The supply may brake (negative power) to hold its speed.
             g.supplyMinPower = -1.0;
             g.feedRpm = 1150;     // supply RPM while shooting
             g.collectRpm = 1000;  // supply RPM while collecting with the shooter off
-            g.boost = 0.1594;     // extra shooter power while feeding
+            g.boost = 0.1859;     // extra shooter power while feeding
             return g;
         }
 
