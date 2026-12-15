@@ -19,8 +19,8 @@ import java.util.Set;
  *   k       = power * volts / 12 - speed / freeSpeed
  *   torque  = stallTorque * k - coulomb * sign(speed) - viscous * speed
  *   current = stallCurrent * k
- * With FLOAT and power 0 the motor is disconnected: only friction acts (coast).
- * With BRAKE and power 0 the motor brakes (k = -speed / freeSpeed).
+ * With FLOAT the motor can't brake: at power 0, or whenever it spins faster than the power
+ * asks for, it coasts (only friction acts). With BRAKE it brakes (k < 0).
  */
 public class ShooterPlant {
 
@@ -229,8 +229,8 @@ public class ShooterPlant {
         double freeS = p.shooterFreeRpm * 2 * Math.PI / 60;
         double freeP = p.supplyFreeRpm * 2 * Math.PI / 60;
 
-        double kS = (p.shooterFloat > 0.5 && dS == 0) ? 0 : dS * volts / 12 - ws / freeS;
-        double kP = (p.supplyFloat > 0.5 && dP == 0) ? 0 : dP * volts / 12 - wp / freeP;
+        double kS = drive(dS, volts, ws / freeS, p.shooterFloat > 0.5);
+        double kP = drive(dP, volts, wp / freeP, p.supplyFloat > 0.5);
         torqueS = p.shooterStallTorque * kS - p.shooterCoulomb * Math.signum(ws) - p.shooterViscous * ws;
         torqueP = p.supplyStallTorque * kP - p.supplyCoulomb * Math.signum(wp) - p.supplyViscous * wp;
         shooterCurrent = p.shooterStallCurrent * kS;
@@ -263,6 +263,17 @@ public class ShooterPlant {
                 shots++;
             }
         }
+    }
+
+    /**
+     * Fraction of stall the motor drives with. In FLOAT the hub can't push current backwards
+     * through the motor, so when the motor turns faster than the power asks for (or the power
+     * is 0) it coasts instead of braking. In BRAKE it brakes.
+     */
+    static double drive(double power, double volts, double speedFraction, boolean floatMode) {
+        double k = power * volts / 12 - speedFraction;
+        if (floatMode && (power == 0 || k * power < 0)) return 0;
+        return k;
     }
 
     /** Second half of a step: spin the wheels and advance time. */

@@ -275,6 +275,11 @@ public class ShooterBot33541 extends LinearOpMode {
             telemetry.addData("Feed pace", "%.0f%%%s", ctrl.feedFactor * 100,
                     feedWaiting(ctrl, gamepad1.right_trigger > TRIGGER_DEADZONE, shooterOn)
                             ? " (waiting for shooter)" : "");
+            if (ctrl.maxedOut && shooterOn && !eStop) {
+                // Full power and not getting faster: feeding is paced to this speed instead.
+                telemetry.addData("!! Shooter maxed out", "%.0f RPM - lower the target or charge the battery",
+                        ctrl.reachableRpm);
+            }
             telemetry.addData("Tune (gp2)", "%s = %.6f", TUNE_NAMES[selected], getTune(ctrl, selected));
             telemetry.addData("Shooter current", "%.2f A", shooter.getCurrent(CurrentUnit.AMPS));
             telemetry.addData("Battery / loop", "%.2f V | %.0f Hz", voltage, dt > 0 ? 1.0 / dt : 0);

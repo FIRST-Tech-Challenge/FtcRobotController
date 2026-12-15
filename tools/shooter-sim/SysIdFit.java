@@ -285,7 +285,7 @@ public class SysIdFit {
         ShooterPlant.Params p = base.copy();
         p.muFly = Math.exp(clamp(x[0], Math.log(0.02), Math.log(3.0)));
         p.muHood = Math.exp(clamp(x[1], Math.log(0.005), Math.log(2.0)));
-        p.queueSlip = clamp(x[2], 0.3, 1.0);
+        p.queueSlip = Math.exp(clamp(x[2], Math.log(0.02), 0));
         return p;
     }
 
@@ -515,6 +515,11 @@ public class SysIdFit {
                 System.out.println("skip (aborted or empty): " + L.name);
                 continue;
             }
+            String dead = deadEncoder(L);
+            if (dead != null) {
+                System.out.println("skip (" + dead + " was powered but its encoder never moved - unplugged?): " + L.name);
+                continue;
+            }
             all.add(L);
             if (L.test.equals("shooter_step")) shooterLogs.add(L);
             else if (L.test.equals("supply_step")) supplyLogs.add(L);
@@ -549,7 +554,7 @@ public class SysIdFit {
             Fn fn = new Fn() { public double f(double[] x) { return motorCost(logs, applyMotor(base, spec, "shooter", x), true); } };
             double[] x0 = motorStart(p, spec, "shooter");
             double c0 = fn.f(x0);
-            double[] x = multiStart(fn, x0, new double[]{0.5, 0.7, 2, 0.1, 0.2}, 4, 400);
+            double[] x = motorSearch(fn, x0);
             p = applyMotor(p, spec, "shooter", x);
             System.out.printf(Locale.US, "  error %.2f -> %.2f%n", c0, fn.f(x));
             fitted.addAll(prefixed("shooter"));
@@ -563,7 +568,7 @@ public class SysIdFit {
             Fn fn = new Fn() { public double f(double[] x) { return motorCost(logs, applyMotor(base, spec, "supply", x), false); } };
             double[] x0 = motorStart(p, spec, "supply");
             double c0 = fn.f(x0);
-            double[] x = multiStart(fn, x0, new double[]{0.5, 0.7, 2, 0.1, 0.2}, 4, 400);
+            double[] x = motorSearch(fn, x0);
             p = applyMotor(p, spec, "supply", x);
             System.out.printf(Locale.US, "  error %.2f -> %.2f%n", c0, fn.f(x));
             fitted.addAll(prefixed("supply"));
@@ -595,8 +600,8 @@ public class SysIdFit {
                 // shared ball numbers.
                 double[] x = null;
                 double bestCost = Double.MAX_VALUE;
-                for (double slip : new double[]{1.0, 0.85, 0.7, 0.55, 0.4}) {
-                    double[] xs = {Math.log(p.muFly), Math.log(p.muHood), slip};
+                for (double slip : new double[]{1.0, 0.6, 0.3, 0.15, 0.07, 0.03}) {
+                    double[] xs = {Math.log(p.muFly), Math.log(p.muHood), Math.log(slip)};
                     double[] fs = guess.clone();
                     double cost = Double.MAX_VALUE;
                     for (int round = 0; round < 3; round++) {
@@ -660,6 +665,44 @@ public class SysIdFit {
         System.out.println();
         System.out.println("Saved " + outFile + ". Measured vs simulated speeds are in " + plotDir + " (open in Excel).");
         System.out.println("Next: java -cp build/sim ShooterSim   (tunes the gains for these numbers)");
+    }
+
+    /** "shooter" or "supply" if that motor ran at power >= 0.3 for 0.5 s but its encoder never changed. */
+    static String deadEncoder(Log L) {
+        String[] names = {"shooter", "supply"};
+        double[][] power = {L.dS, L.dP}, pos = {L.posS, L.posP};
+        for (int m = 0; m < 2; m++) {
+            double powered = 0;
+            boolean moved = false;
+            for (int k = 1; k < L.n; k++) {
+                if (Math.abs(nz(power[m][k])) >= 0.3) powered += L.t[k] - L.t[k - 1];
+                if (pos[m][k] != pos[m][0]) moved = true;
+            }
+            if (powered >= 0.5 && !moved) return names[m];
+        }
+        return null;
+    }
+
+    /**
+     * Motor fit from several starting mixes of constant friction (coulomb) and friction that
+     * grows with speed (viscous): which one dominates differs a lot between mechanisms, and the
+     * search can't get from one to the other on its own.
+     */
+    static double[] motorSearch(Fn fn, double[] x0) {
+        double[] best = null;
+        double bestF = Double.MAX_VALUE;
+        for (double viscous : new double[]{1e-7, 3e-6, 3e-5, 1e-4}) {
+            for (double coulombScale : new double[]{1.0, 0.2}) {
+                double[] x = x0.clone();
+                x[1] = x0[1] + Math.log(coulombScale);
+                x[2] = Math.log(viscous + 1e-7);
+                x = minimize(fn, x, 0.3, 500);
+                x = minimize(fn, x, 0.05, 250);
+                double f = fn.f(x);
+                if (f < bestF) { bestF = f; best = x; }
+            }
+        }
+        return best;
     }
 
     static List<String> prefixed(String m) {

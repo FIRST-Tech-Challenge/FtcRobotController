@@ -141,24 +141,42 @@ public class ShooterSim {
     /** Ball weights to test: 25-65 g if unknown, +/-15% around the weighed ball otherwise. */
     static double[] MASSES = {0.025, 0.045, 0.065};
 
+    /**
+     * Runs per scenario. The robot loop timing and the shooter's on/off switching make every
+     * run a little different, so each scenario is averaged over several, otherwise the search
+     * rewards gains that were only lucky.
+     */
+    static final int SEEDS = 3;
+
     static double score(Gains g, boolean print, String label) {
         double sum = 0, worst = 0;
-        int k = 0;
+        int k = 0, scenario = 0;
         if (print) System.out.println("---- " + label);
         for (double target : TARGETS) {
             for (double m : MASSES) {
-                ShooterPlant.Params r = robot.copy();
-                r.ballMass = m;
-                Result res = run(r, g, target, 1234 + k++);
-                sum += res.cost;
-                worst = Math.max(worst, res.cost);
+                double scenarioCost = 0, spreadSum = 0, burstSum = 0, minRpm = 1e9;
+                Result worstRun = null;
+                for (int s = 0; s < SEEDS; s++) {
+                    ShooterPlant.Params r = robot.copy();
+                    r.ballMass = m;
+                    Result res = run(r, g, target, 1234 + 97 * scenario + s);
+                    scenarioCost += res.cost / SEEDS;
+                    spreadSum += spread(res);
+                    burstSum += res.burstTime;
+                    minRpm = Math.min(minRpm, res.minRpm);
+                    if (worstRun == null || spread(res) > spread(worstRun)) worstRun = res;
+                    k++;
+                }
+                scenario++;
+                sum += scenarioCost * SEEDS;
+                worst = Math.max(worst, scenarioCost);
                 if (print) {
                     StringBuilder sb = new StringBuilder();
-                    for (int i = 0; i < res.shots; i++) sb.append(String.format(Locale.US, "%5.2f ", res.exitV[i]));
+                    for (int i = 0; i < worstRun.shots; i++) sb.append(String.format(Locale.US, "%5.2f ", worstRun.exitV[i]));
                     System.out.printf(Locale.US,
-                            "  target %4.0f, ball %2.0f g | exit m/s: %s| spread %4.1f%% | burst %.2f s | min %4.0f RPM | spin-up %.2f s | overshoot %4.1f%%%n",
-                            target, m * 1000, sb, spread(res) * 100, res.burstTime, res.minRpm,
-                            res.spinupTime, Math.max(0, res.overshoot) * 100);
+                            "  target %4.0f, ball %2.0f g | spread avg %4.1f%% worst %5.1f%% (exit m/s %s) | burst %.2f s | min %4.0f RPM | spin-up %.2f s | overshoot %4.1f%%%n",
+                            target, m * 1000, spreadSum / SEEDS * 100, spread(worstRun) * 100, sb.toString().trim(),
+                            burstSum / SEEDS, minRpm, worstRun.spinupTime, Math.max(0, worstRun.overshoot) * 100);
                 }
             }
         }
@@ -224,9 +242,9 @@ public class ShooterSim {
 
     static void printGains(Gains g) {
         System.out.printf(Locale.US,
-                "  shooter  kP=%.6f kI=%.6f kD=%.7f kF=%.7f%n" +
-                "  supply   kP=%.6f kI=%.6f kD=%.6f kF=%.7f  minPower=%.2f%n" +
-                "  feedRpm=%.0f  gateHi=%.3f  gateLo=%.3f  boost=%.3f%n",
+                "  shooter  kP=%.6g kI=%.6g kD=%.6g kF=%.6g%n" +
+                "  supply   kP=%.6g kI=%.6g kD=%.6g kF=%.6g  minPower=%.2f%n" +
+                "  feedRpm=%.0f  gateHi=%.4f  gateLo=%.4f  boost=%.4f%n",
                 g.shooterKP, g.shooterKI, g.shooterKD, g.shooterKF,
                 g.supplyKP, g.supplyKI, g.supplyKD, g.supplyKF, g.supplyMinPower,
                 g.feedRpm, g.gateHi, g.gateLo, g.boost);
