@@ -6,6 +6,8 @@ import com.qualcomm.robotcore.hardware.CRServo;
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorSimple;
 import com.qualcomm.robotcore.hardware.Servo;
+import com.acmerobotics.roadrunner.Pose2d;
+import org.firstinspires.ftc.teamcode.RoadRunner.MecanumDrive;
 
 @TeleOp(name="PodborPushkaMoveTeleOp", group = "TeleOp")
 public class PodborPushkaMoveTeleOp extends OpMode {
@@ -41,6 +43,10 @@ public class PodborPushkaMoveTeleOp extends OpMode {
     private int motortunnelDirection = 1;
     private int servoTunnelDirection = 1;
 
+    // Одометрия
+
+    private MecanumDrive drive;
+
 
     public void init() {
 
@@ -73,7 +79,13 @@ public class PodborPushkaMoveTeleOp extends OpMode {
         servoTunnel.setDirection(CRServo.Direction.FORWARD);
         servoTunnel.setPower(0);
 
+        // Одометрия
+        double startX = 0;                          // X в дюймах
+        double startY = 0;                          // Y в дюймах
+        double startHeadingRad = Math.toRadians(0); // Угол в радианах
 
+        Pose2d initialPose = new Pose2d(startX, startY, startHeadingRad);
+        drive = new MecanumDrive(hardwareMap, initialPose);
     }
     @Override
     public void loop() {
@@ -94,7 +106,7 @@ public class PodborPushkaMoveTeleOp extends OpMode {
         }
         bWasPressed = gamepad1.b;
         if (motorPushkaIsOn) {
-            motorPushka.setPower(1.0);
+            motorPushka.setPower(motorPushkaPower);
         } else {
             motorPushka.setPower(0.0);
         }
@@ -153,7 +165,15 @@ public class PodborPushkaMoveTeleOp extends OpMode {
             servoTunnel.setPower(0.0);
         }
 
+        // Одометрия
+        drive.updatePoseEstimate();
+        Pose2d currentPose = drive.localizer.getPose();
+
         // Вывод данных
+        telemetry.addData("X (сантиметры)", "%.2f", currentPose.position.x * 2,54);
+        telemetry.addData("Y (сантиметры)", "%.2f", currentPose.position.y * 2,54);
+        telemetry.addData("Угол (градусы)", "%.1f°", Math.toDegrees(currentPose.heading.toDouble()));
+        telemetry.addData("", "");
         telemetry.addData("Поворот сервы пушки", servoPushkaPosition * 0.25);
         telemetry.addData("Мощность мотора пушки", motorPushkaPower);
         telemetry.update();
