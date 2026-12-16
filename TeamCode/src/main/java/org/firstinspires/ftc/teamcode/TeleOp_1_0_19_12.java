@@ -96,7 +96,7 @@ public class TeleOp_1_0_19_12 extends OpMode {
 
         // AprilTags
 
-        FieldState fieldState = new FieldState("Автоопределение высоты");
+        fieldState = new FieldState("Автоопределение высоты");
 
         // Пример: тег 11 имеет разные координаты в низком и высоком положении
         // Формат: addTag(id, lowX, lowY, highX, highY, heading)
@@ -108,17 +108,9 @@ public class TeleOp_1_0_19_12 extends OpMode {
         fieldState.addTag(16, 61.0, 0.0, 61.0, 0.0, Math.toRadians(90));
 
         // Установить порог высоты (дюймы) — ниже этого значения считается "низким"
-        fieldState.setHeightThreshold(18.0);
-
-        // === ПАРАМЕТРЫ КАМЕРЫ ===
-        double camOffsetX = 0.0;
-        double camOffsetY = 5.0;
-        double camHeight = 10.0;
-        double camPitch = 15.0;
-
-        // Инициализация AprilTag локатора
+        fieldState.setHeightThreshold(HEIGHT_THRESHOLD);
         tagLocator = new AprilTagLocator(hardwareMap, telemetry, fieldState,
-                camOffsetX, camOffsetY, camHeight, camPitch);
+                CAM_OFFSET_X, CAM_OFFSET_Y, CAM_HEIGHT, CAM_PITCH);
 
         Pose2d initialPose = tagLocator.findInitialPose();
 
@@ -259,5 +251,11 @@ public class TeleOp_1_0_19_12 extends OpMode {
         telemetry.addData("Поворот сервы пушки", servoPushkaPosition * 0.25);
         telemetry.addData("Мощность мотора пушки", motorPushkaPower);
         telemetry.update();
+    }
+    @Override
+    public void stop() {
+        if (tagLocator != null) {
+            tagLocator.close();
+        }
     }
 }
