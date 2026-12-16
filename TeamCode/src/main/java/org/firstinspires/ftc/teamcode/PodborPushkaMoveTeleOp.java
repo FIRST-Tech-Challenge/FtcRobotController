@@ -156,6 +156,6 @@ public class PodborPushkaMoveTeleOp extends OpMode {
         // Вывод данных
         telemetry.addData("Поворот сервы пушки", servoPushkaPosition * 0.25);
         telemetry.addData("Мощность мотора пушки", motorPushkaPower);
-        telemetry.update(); 
+        telemetry.update();
     }
 }
