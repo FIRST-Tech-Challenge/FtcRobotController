@@ -13,13 +13,12 @@ import java.util.List;
 
 public class AprilTagLocator {
 
-    private HardwareMap hardwareMap;
-    private Telemetry telemetry;
+    private final HardwareMap hardwareMap;
+    private final Telemetry telemetry;
     private AprilTagProcessor aprilTagProcessor;
     private VisionPortal visionPortal;
-
-    private String cameraName = "Webcam 1";
-    private FieldState fieldState;
+    private static final String CAMERA_NAME = "Webcam 1";
+    private final FieldState fieldState;
 
     // Параметры камеры
     private final double camOffsetX;
@@ -42,7 +41,7 @@ public class AprilTagLocator {
     public void initCamera() {
         aprilTagProcessor = new AprilTagProcessor.Builder().build();
         visionPortal = new VisionPortal.Builder()
-                .setCamera(hardwareMap.get(WebcamName.class, cameraName))
+                .setCamera(hardwareMap.get(WebcamName.class, CAMERA_NAME))
                 .addProcessor(aprilTagProcessor)
                 .build();
     }
@@ -50,6 +49,7 @@ public class AprilTagLocator {
     /**
      * Найти начальную позу по первому попавшемуся тегу
      */
+    @SuppressWarnings("BusyWait")
     public Pose2d findInitialPose() {
         if (visionPortal == null) initCamera();
 
@@ -171,13 +171,9 @@ public class AprilTagLocator {
      * Вычислить высоту тега над полом по данным камеры
      */
     private double calculateTagHeight(AprilTagSingleDetection detection) {
-        // ftcPose.y — вертикальное смещение тега относительно камеры (дюймы)
-        // Если камера смотрит вверх под углом camPitch, то:
-        // tagHeight = camHeight + ftcPose.y * cos(pitch) + ftcPose.z * sin(pitch)
         double pitchRad = Math.toRadians(camPitch);
-        double tagHeight = camHeight + detection.ftcPose.y * Math.cos(pitchRad)
+        return camHeight + detection.ftcPose.y * Math.cos(pitchRad)
                 + detection.ftcPose.z * Math.sin(pitchRad);
-        return tagHeight;
     }
 
     private double normalizeAngle(double angle) {
