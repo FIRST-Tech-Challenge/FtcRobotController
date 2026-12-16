@@ -9,7 +9,7 @@ import com.acmerobotics.roadrunner.Pose2d;
 
 import org.firstinspires.ftc.teamcode.RoadRunner.MecanumDrive;
 
-@TeleOp(name="PodborPushkaMoveTeleOp", group = "TeleOp")
+@TeleOp(name="TeleOp_1_0_19_12", group = "TeleOp")
 public class TeleOp_1_0_19_12 extends OpMode {
 
     // Моторы колёс
