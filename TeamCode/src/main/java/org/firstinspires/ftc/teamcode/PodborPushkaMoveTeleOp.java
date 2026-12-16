@@ -5,6 +5,7 @@ import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.qualcomm.robotcore.hardware.CRServo;
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorSimple;
+import com.qualcomm.robotcore.hardware.Servo;
 
 @TeleOp(name="PodborPushkaMoveTeleOp", group = "TeleOp")
 public class PodborPushkaMoveTeleOp extends OpMode {
@@ -19,8 +20,14 @@ public class PodborPushkaMoveTeleOp extends OpMode {
     private DcMotor motorPushka = null;
     boolean bWasPressed = false;
     private boolean motorPushkaIsOn = false;
+    private double motorPushkaPower = 1.0;
+    private boolean dpadRightWasPressed = false;
+    private boolean dpadLeftWasPressed = false;
 
-    private CRServo servoPushka = null;
+    private Servo servoPushka = null;
+    private int servoPushkaPosition = 0;
+    private boolean rightBumperWasPressed = false;
+    private boolean leftBumperWasPressed = false;
 
     // Мотор и серва туннеля
     private DcMotor motorTunnel = null;
@@ -50,11 +57,12 @@ public class PodborPushkaMoveTeleOp extends OpMode {
 
         //  Мотор и серва пушки
         motorPushka = hardwareMap.get(DcMotor.class, "motorPushka");
-        motorPushka.setDirection(DcMotor.Direction.REVERSE);
+        motorPushka.setDirection(DcMotor.Direction.FORWARD);
         motorPushka.setPower(0);
 
-        servoPushka = hardwareMap.get(CRServo.class, "servoPushka");
-        servoPushka.setDirection(CRServo.Direction.REVERSE);
+        servoPushka = hardwareMap.get(Servo.class, "servoPushka");
+        servoPushka.setDirection(Servo.Direction.REVERSE);
+        servoPushka.setPosition(0.0);
 
         // Мотор и серва туннеля
         motorTunnel = hardwareMap.get(DcMotor.class, "motorTunnel");
@@ -91,11 +99,27 @@ public class PodborPushkaMoveTeleOp extends OpMode {
             motorPushka.setPower(0.0);
         }
 
-        if (!(gamepad1.right_bumper && gamepad1.left_bumper)) {
-            if (gamepad1.right_bumper){servoPushka.setPower(1.0);}
-            if (gamepad1.left_bumper){servoPushka.setPower(0.0);}
-
+        if (gamepad1.dpad_right && !dpadRightWasPressed) {
+            motorPushkaPower = Math.min(1.0, motorPushkaPower + 0.1);
         }
+        dpadRightWasPressed = gamepad1.dpad_right;
+
+        if (gamepad1.dpad_left && !dpadLeftWasPressed) {
+            motorPushkaPower = Math.max(0.0, motorPushkaPower - 0.1);
+        }
+        dpadLeftWasPressed = gamepad1.dpad_left;
+
+
+        if (gamepad1.right_bumper && !rightBumperWasPressed) {
+            servoPushkaPosition = Math.min(4, servoPushkaPosition + 1);
+        }
+        rightBumperWasPressed = gamepad1.right_bumper;
+
+        if (gamepad1.left_bumper && !leftBumperWasPressed) {
+            servoPushkaPosition = Math.max(0, servoPushkaPosition - 1);
+        }
+        leftBumperWasPressed = gamepad1.left_bumper;
+        servoPushka.setPosition(servoPushkaPosition * 0.25);
 
         // Мотор и серва туннеля
         if (gamepad1.dpad_up) {
@@ -128,5 +152,10 @@ public class PodborPushkaMoveTeleOp extends OpMode {
         } else {
             servoTunnel.setPower(0.0);
         }
+
+        // Вывод данных
+        telemetry.addData("Поворот сервы пушки", servoPushkaPosition * 0.25);
+        telemetry.addData("Мощность мотора пушки", motorPushkaPower);
+        telemetry.update(); 
     }
 }
