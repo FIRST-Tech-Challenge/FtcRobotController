@@ -3,7 +3,6 @@ package org.firstinspires.ftc.teamcode;
 import static com.qualcomm.robotcore.hardware.DcMotor.ZeroPowerBehavior.BRAKE;
 
 import com.qualcomm.hardware.gobilda.GoBildaPinpointDriver;
-import com.qualcomm.robotcore.eventloop.opmode.Autonomous;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.hardware.CRServo;
 import com.qualcomm.robotcore.hardware.DcMotor;
@@ -22,7 +21,10 @@ import org.firstinspires.ftc.robotcore.external.navigation.Pose2D;
  * Setup on the field:
  *   - Intake end against the end wall, launcher pointing straight at our hive's UP cell.
  *   - 4 pollen loaded. Keep the robot still after pressing INIT (the gyro calibrates).
- *   - During INIT, the Driver Hub asks which way to turn: gamepad 1 D-pad LEFT or RIGHT.
+ *   - Pick the OpMode for the direction to turn after shooting (2026-12-16: no D-pad needed):
+ *       "Auto LEFT: Shoot + Park"  (AutoShootParkLeft.java)
+ *       "Auto RIGHT: Shoot + Park" (AutoShootParkRight.java)
+ *     Both share all the code and settings in this file.
  *
  * What it does:
  *   1. Drives DRIVE_INCHES away from the wall, toward the hive (this earns LEAVE).
@@ -36,9 +38,9 @@ import org.firstinspires.ftc.robotcore.external.navigation.Pose2D;
  * Distances and the turn are measured with the Pinpoint odometry computer ("pinpoint").
  * If it isn't found, the robot uses timers instead (less accurate) and says so on the Driver Hub.
  */
-@Autonomous(name = "Auto: Shoot + Turn to Loading Zone", group = "StarterBot",
-        preselectTeleOp = "Mec BioBuzz StarterBot Teleop")
-public class AutoShootAndPark extends LinearOpMode {
+// No @Autonomous here: this shared class does not appear on the Driver Hub.
+// The LEFT and RIGHT OpModes extend it and only choose the turn direction.
+public abstract class AutoShootAndPark extends LinearOpMode {
 
     // ======================= SETTINGS TO TUNE =======================
     static final int    LAUNCHER_VELOCITY = 350;   // ticks/s (team's tuned value)
@@ -62,7 +64,8 @@ public class AutoShootAndPark extends LinearOpMode {
     // 2026-12-14: set to -1. With the launcher facing the hive, +1 drove the robot into the wall.
     static final int    TOWARD_HIVE = -1;
 
-    static final double TURN_DEGREES = -90;    // how far to turn toward the loading zone
+    static final double TURN_DEGREES = 90;     // how far to turn toward the loading zone (always positive;
+                                               // the LEFT/RIGHT OpMode picks the direction)
     static final double TURN_POWER = 0.30;
     static final double TURN_TOLERANCE_DEG  = 3;
 
@@ -84,7 +87,10 @@ public class AutoShootAndPark extends LinearOpMode {
     private GoBildaPinpointDriver pinpoint;
     private final ElapsedTime timer = new ElapsedTime();
 
-    private boolean turnLeft = true;   // chosen during INIT with the D-pad
+    private boolean turnLeft = true;   // set from turnsLeft() by the LEFT/RIGHT OpMode
+
+    /** LEFT OpMode returns true, RIGHT OpMode returns false. */
+    protected abstract boolean turnsLeft();
 
     @Override
     public void runOpMode() {
@@ -132,10 +138,8 @@ public class AutoShootAndPark extends LinearOpMode {
 
         // ---------- INIT: choose turn direction, wait for START ----------
         while (!isStarted() && !isStopRequested()) {
-            if (gamepad1.dpad_left)  turnLeft = true;
-            if (gamepad1.dpad_right) turnLeft = false;
-            telemetry.addLine("Code version: 2026-12-14 v5 (drive 7.5, shoot 8 s, drive 10)");
-            telemetry.addLine("Gamepad 1 D-pad LEFT/RIGHT = which way to turn after shooting");
+            turnLeft = turnsLeft();
+            telemetry.addLine("Code version: 2026-12-16 v6 (separate LEFT and RIGHT OpModes)");
             telemetry.addData("Turn toward loading zone", turnLeft ? "LEFT" : "RIGHT");
             telemetry.addData("Odometry", pinpoint != null ? "found" : "NOT FOUND - using timers");
             telemetry.addData("Launcher velocity setting", LAUNCHER_VELOCITY);
