@@ -142,11 +142,11 @@ public class BioBuzzStarterbotTeleopMecanum extends BioBuzzRobotBase {
                         shotTarget = LAUNCHER_TARGET_VELOCITY;
                         shotMin = LAUNCHER_MIN_VELOCITY;
                     } else {
-                        // Cross picks its speed from the distance to the AprilTag (the lowest
-                        // speed that still scores from there), or its fixed speed with no tag.
-                        shotTarget = circlePressed ? LAUNCHER_CIRCLE_VELOCITY
+                        // Circle picks its speed from the Limelight distance to the AprilTag (the
+                        // lowest speed that still scores from there), or its fixed speed with no tag.
+                        shotTarget = circlePressed ? distanceShotVelocity(LAUNCHER_CIRCLE_VELOCITY)
                                 : trianglePressed ? LAUNCHER_TRIANGLE_VELOCITY
-                                : distanceShotVelocity(LAUNCHER_CROSS_VELOCITY);
+                                : LAUNCHER_CROSS_VELOCITY;
                         shotMin = shotTarget - LAUNCHER_READY_MARGIN;
                     }
                     shootState = ShootState.SPINNING_UP;
