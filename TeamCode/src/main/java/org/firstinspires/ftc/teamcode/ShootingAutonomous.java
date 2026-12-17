@@ -7,7 +7,7 @@ import com.qualcomm.robotcore.util.ElapsedTime;
  * Shooting autonomous for the BioBuzz StarterBot. Hardware setup and drive math come from
  * BioBuzzRobotBase, so there is nothing to redeclare here.
  *
- * Routine: turn in place to face the AprilTag seen by the Limelight, measure the distance to
+ * Routine: turn in place so the shooter (not the camera) faces the AprilTag seen by the Limelight, measure the distance to
  * it and pick the launcher speed from the shot map in BioBuzzRobotBase, run the same shoot
  * sequence as the teleop (spin up the launcher, feed, tilt the transfer and fire), reset the
  * windmill and transfer, then drive: forward 0.2 s, strafe 0.3 s, forward 5 s, strafe 0.5 s.
@@ -74,16 +74,17 @@ public class ShootingAutonomous extends BioBuzzRobotBase {
 
         switch (state) {
             case TURNING:
-                if (tagVisible && Math.abs(tagTx) <= TURN_TOLERANCE_DEG) {
+                if (tagVisible && Math.abs(tagAimDeg) <= TURN_TOLERANCE_DEG) {
                     mecanumDrive(0, 0, 0);
                     beginShot();
                 } else if (stateTimer.seconds() >= TURN_TIMEOUT) {
                     mecanumDrive(0, 0, 0);
                     beginShot();
                 } else if (tagVisible) {
-                    // Positive tx means the tag is to the right, and positive rotate turns right.
-                    double turn = Math.max(TURN_MIN_POWER, Math.min(TURN_MAX_POWER, Math.abs(tagTx) * TURN_GAIN));
-                    mecanumDrive(0, 0, Math.copySign(turn, tagTx));
+                    // tagAimDeg is the angle from the SHOOTER (not the camera) to the tag.
+                    // Positive means the tag is to the right, and positive rotate turns right.
+                    double turn = Math.max(TURN_MIN_POWER, Math.min(TURN_MAX_POWER, Math.abs(tagAimDeg) * TURN_GAIN));
+                    mecanumDrive(0, 0, Math.copySign(turn, tagAimDeg));
                 } else {
                     // Don't spin blindly when no tag is in view.
                     mecanumDrive(0, 0, 0);
