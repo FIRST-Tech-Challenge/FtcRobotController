@@ -13,6 +13,10 @@ import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.PIDFCoefficients;
 import com.qualcomm.robotcore.hardware.Servo;
 import com.qualcomm.robotcore.util.ElapsedTime;
+import android.media.AudioAttributes;
+import android.media.SoundPool;
+import com.qualcomm.robotcore.hardware.VoltageSensor;
+import org.firstinspires.ftc.teamcode.R;
 
 import org.firstinspires.ftc.robotcore.external.Telemetry;
 import org.firstinspires.ftc.robotcore.external.navigation.CurrentUnit;
@@ -134,6 +138,15 @@ public class OdomTeleOp extends LinearOpMode {
     private final OdomLib.Follower follower = new OdomLib.Follower();
     private OdomLib.LimelightTilt tilt;
     private final OdomLib.LLData ll = new OdomLib.LLData();
+
+    private VoltageSensor batterySensor;
+
+    private SoundPool soundPool;
+    private int lowBatterySound;
+
+    private boolean lowBatteryAlertPlayed = false;
+
+    public static double LOW_BATTERY_VOLTAGE = 10.0;
 
     // ---- state ----
     private int alliance = ALLIANCE_RED;
@@ -279,6 +292,24 @@ public class OdomTeleOp extends LinearOpMode {
         limelightServo.setPosition(0.15);
 
         feeder.setPosition(0.04);
+
+        batterySensor = hardwareMap.voltageSensor.iterator().next();
+
+        AudioAttributes audioAttributes = new AudioAttributes.Builder()
+                .setUsage(AudioAttributes.USAGE_GAME)
+                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                .build();
+
+        soundPool = new SoundPool.Builder()
+                .setMaxStreams(1)
+                .setAudioAttributes(audioAttributes)
+                .build();
+
+// Put your sound file in TeamCode/src/main/res/raw/low_battery.wav
+        lowBatterySound = soundPool.load(
+                hardwareMap.appContext,R.raw.low_battery,
+                1
+        );
 
         limelight.pipelineSwitch(pythonPipeline);
         limelight.start();
@@ -957,4 +988,26 @@ public class OdomTeleOp extends LinearOpMode {
             }
         }
     }
+    private void checkBatteryVoltage() {
+
+        double voltage = batterySensor.getVoltage();
+
+        if (voltage < LOW_BATTERY_VOLTAGE
+                && !lowBatteryAlertPlayed) {
+
+            lowBatteryAlertPlayed = true;
+
+            soundPool.play(
+                    lowBatterySound,
+                    1.0f,
+                    1.0f,
+                    1,
+                    0,
+                    1.0f
+            );
+        }
+
+        telemetry.addData("BATTERY", "%.2f V", voltage);
+    }
+
 }

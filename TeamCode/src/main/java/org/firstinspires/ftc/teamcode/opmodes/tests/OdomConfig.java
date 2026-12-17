@@ -126,7 +126,7 @@ public class OdomConfig {
     public static double FLOWER_ALONG_IN = 24.0;
     public static double FLOWER_DOCK_DIST_IN = 17.8;     // wall -> robot centre when docked   (tuner page 5)
     public static double FLOWER_APPROACH_DIST_IN = 30.0; // wall -> robot centre for the lead-in point
-    public static double FLOWER_TANGENT_OFFSET_IN = 0; // slide along the wall to line the mechanism up (page 5)
+    public static double FLOWER_TANGENT_OFFSET_IN = 8; // slide along the wall to line the mechanism up (page 5)
     public static double FLOWER_SIDE_OFFSET_DEG = 0.0;   // which side of the robot the flower mechanism is on:
     // 0 front, 90 left, 180 back, -90 right   (page 5)
     public static double FLOWER_COLLECT_S = 1.5;
