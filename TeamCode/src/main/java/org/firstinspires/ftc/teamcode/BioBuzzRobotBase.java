@@ -97,20 +97,37 @@ public abstract class BioBuzzRobotBase extends OpMode {
 
     /*
      * ---- Distance to the AprilTag (Limelight) ----
-     * Distance is worked out from the tag's vertical angle (ty), the standard Limelight method:
+     * The Limelight now sits on the FRONT of the robot, above the intake roller, on a vertical
+     * bracket bolted to the front cross channel. It faces forward and looks about level. The
+     * shooter (flywheels + green ramp) is at the BACK end, so the camera is in front of the
+     * shooter and a little to its left. The code below turns the camera's view of the tag into
+     * a distance and an aim angle measured from the SHOOTER, not the camera.
+     *
+     * Camera-to-tag distance comes from the tag's vertical angle (ty), the standard Limelight method:
      *     distance = (TAG_HEIGHT - CAMERA_HEIGHT) / tan(CAMERA_MOUNT_ANGLE + ty)
-     * so the three numbers below must be measured on the real robot (inches and degrees).
      * If that formula can't give an answer (for example the camera angle is wrong and the tag
      * appears below the horizon), it falls back to the tag's 3D pose from the Limelight, which
-     * needs the tag size set to 3.25 in (82.55 mm) in the Limelight AprilTag pipeline.
-     * Telemetry shows both numbers so you can check them against a tape measure.
+     * needs the tag size set to 3.25 in (82.55 mm) in the Limelight AprilTag pipeline. The pose
+     * number doesn't depend on the mount angle, so if "trig" and "pose" disagree on telemetry,
+     * CAMERA_MOUNT_ANGLE_DEG is the number to fix.
+     *
+     * The numbers below were estimated from photos of the new mount (Dec 17), using the 48 mm
+     * goBILDA channel for scale. Check each with a tape measure / angle finder.
+     *
+     * Note: with the camera level and the tags ~20 in above the lens, the tag is only in view
+     * from roughly 4 ft away and farther (the Limelight 3A sees about 21 deg above center).
+     * For closer shots, tilt the camera up (15-20 deg) and set CAMERA_MOUNT_ANGLE_DEG to match.
      */
-    public static final double CAMERA_HEIGHT_IN = 10.0;        // TODO measure: lens center above the tiles
-    public static final double CAMERA_MOUNT_ANGLE_DEG = 25.0;  // TODO measure: degrees the camera tilts up from level
+    public static final double CAMERA_HEIGHT_IN = 10.5;        // TODO measure: lens center above the tiles (photo estimate)
+    public static final double CAMERA_MOUNT_ANGLE_DEG = 0.0;   // TODO measure: degrees the camera tilts up from level (looks level in photos)
     public static final double TAG_HEIGHT_IN = 30.6;           // TODO check: tag center above the tiles (HIVE bottom is 30.6 in)
-    // How far the shooter's exit is in front of the camera (+) or behind it (-), so the
-    // distance is measured from the shooter, not the camera.
-    public static final double SHOOTER_OFFSET_FROM_CAMERA_IN = 0.0; // TODO measure
+    // How far the shooter is in front of the camera (+) or behind it (-), so the distance is
+    // measured from the shooter, not the camera. The flywheels/green ramp are ~10 in behind
+    // the lens (camera at the front edge, shooter near the back).
+    public static final double SHOOTER_OFFSET_FROM_CAMERA_IN = -10.0; // TODO measure: lens to flywheel axle, front-to-back
+    // How far the camera is to the LEFT (+) or right (-) of the shooter's center line, seen
+    // from behind the robot. The Limelight is mounted ~2.3 in left of center.
+    public static final double CAMERA_LEFT_OF_SHOOTER_IN = 2.3;      // TODO measure: lens to middle of the two flywheels, side-to-side
     // Smoothing for the distance reading (0-1). Lower = steadier but slower to react.
     public static final double DISTANCE_SMOOTHING = 0.3;
     // Keep the last distance this long after the tag drops out of view (a blink, a bump).
@@ -137,7 +154,8 @@ public abstract class BioBuzzRobotBase extends OpMode {
     // Latest AprilTag reading, filled in by readTag(). tagDistanceIn is NaN when no tag is known.
     protected boolean tagVisible = false;
     protected int tagId = -1;
-    protected double tagTx = 0;
+    protected double tagTx = 0;          // camera's horizontal angle to the tag
+    protected double tagAimDeg = 0;      // shooter's horizontal angle to the tag (+ = turn right); use this to aim
     protected double tagDistanceIn = Double.NaN;      // smoothed, from the shooter
     protected double tagDistanceTrigIn = Double.NaN;  // raw, from ty (for telemetry/tuning)
     protected double tagDistancePoseIn = Double.NaN;  // raw, from the 3D pose (for telemetry/tuning)
@@ -270,6 +288,7 @@ public abstract class BioBuzzRobotBase extends OpMode {
                 tagVisible = true;
                 tagId = tag.getFiducialId();
                 tagTx = tag.getTargetXDegrees(); // negative = tag is left, positive = right
+                tagAimDeg = tagTx;               // replaced by the shooter-corrected angle when the distance is known
                 updateDistance(tag);
             }
         }
@@ -302,11 +321,26 @@ public abstract class BioBuzzRobotBase extends OpMode {
             }
         }
 
-        double cameraDistance = !Double.isNaN(tagDistanceTrigIn) && tagDistanceTrigIn > 0
-                ? tagDistanceTrigIn : tagDistancePoseIn;
-        if (Double.isNaN(cameraDistance) || cameraDistance <= 0) return;
+        // Where the tag is from the camera, split into forward and sideways (right = +).
+        double txRad = Math.toRadians(tagTx);
+        double camForward, camRight;
+        if (!Double.isNaN(tagDistanceTrigIn) && tagDistanceTrigIn > 0) {
+            camForward = tagDistanceTrigIn;              // ty gives the forward distance
+            camRight = camForward * Math.tan(txRad);
+        } else if (!Double.isNaN(tagDistancePoseIn) && tagDistancePoseIn > 0) {
+            camForward = tagDistancePoseIn * Math.cos(txRad); // pose gives the flat straight-line distance
+            camRight = tagDistancePoseIn * Math.sin(txRad);
+        } else {
+            return;
+        }
 
-        double shooterDistance = Math.max(0, cameraDistance - SHOOTER_OFFSET_FROM_CAMERA_IN);
+        // Move the origin from the camera to the shooter.
+        double shooterForward = camForward - SHOOTER_OFFSET_FROM_CAMERA_IN;
+        double shooterRight = camRight - CAMERA_LEFT_OF_SHOOTER_IN;
+        if (shooterForward <= 0) return;
+
+        tagAimDeg = Math.toDegrees(Math.atan2(shooterRight, shooterForward));
+        double shooterDistance = Math.hypot(shooterForward, shooterRight);
         tagDistanceIn = Double.isNaN(tagDistanceIn)
                 ? shooterDistance
                 : tagDistanceIn + DISTANCE_SMOOTHING * (shooterDistance - tagDistanceIn);
@@ -377,7 +411,7 @@ public abstract class BioBuzzRobotBase extends OpMode {
             telemetry.addData("Tag", "NO LIMELIGHT");
             return;
         }
-        telemetry.addData("Tag", tagVisible ? String.format("id=%d tx=%.1f", tagId, tagTx) : "none");
+        telemetry.addData("Tag", tagVisible ? String.format("id=%d tx=%.1f aim=%.1f", tagId, tagTx, tagAimDeg) : "none");
         if (hasTagDistance()) {
             telemetry.addData("Tag distance", "%.1f in -> %d ticks/s (trig %.1f, pose %.1f)",
                     tagDistanceIn, velocityForDistance(tagDistanceIn), tagDistanceTrigIn, tagDistancePoseIn);
