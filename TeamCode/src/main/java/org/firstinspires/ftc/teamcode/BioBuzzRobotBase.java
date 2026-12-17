@@ -154,6 +154,9 @@ public abstract class BioBuzzRobotBase extends OpMode {
     // Latest AprilTag reading, filled in by readTag(). tagDistanceIn is NaN when no tag is known.
     protected boolean tagVisible = false;
     protected int tagId = -1;
+    // readTag() ignores tags outside this ID range. The default accepts every tag.
+    protected int minTagId = 0;
+    protected int maxTagId = Integer.MAX_VALUE;
     protected double tagTx = 0;          // camera's horizontal angle to the tag
     protected double tagAimDeg = 0;      // shooter's horizontal angle to the tag (+ = turn right); use this to aim
     protected double tagDistanceIn = Double.NaN;      // smoothed, from the shooter
@@ -284,12 +287,16 @@ public abstract class BioBuzzRobotBase extends OpMode {
         if (result != null && result.isValid()) {
             List<LLResultTypes.FiducialResult> tags = result.getFiducialResults();
             if (tags != null && !tags.isEmpty()) {
-                LLResultTypes.FiducialResult tag = tags.get(0);
-                tagVisible = true;
-                tagId = tag.getFiducialId();
-                tagTx = tag.getTargetXDegrees(); // negative = tag is left, positive = right
-                tagAimDeg = tagTx;               // replaced by the shooter-corrected angle when the distance is known
-                updateDistance(tag);
+                // Use the first tag in the allowed ID range, so autonomous can ignore the other alliance's HIVE.
+                for (LLResultTypes.FiducialResult tag : tags) {
+                    if (tag.getFiducialId() < minTagId || tag.getFiducialId() > maxTagId) continue;
+                    tagVisible = true;
+                    tagId = tag.getFiducialId();
+                    tagTx = tag.getTargetXDegrees(); // negative = tag is left, positive = right
+                    tagAimDeg = tagTx;               // replaced by the shooter-corrected angle when the distance is known
+                    updateDistance(tag);
+                    break;
+                }
             }
         }
 
