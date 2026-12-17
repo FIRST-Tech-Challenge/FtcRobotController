@@ -1,861 +1,771 @@
 package org.firstinspires.ftc.teamcode.opmodes.tests;
 
+import com.acmerobotics.dashboard.FtcDashboard;
 import com.acmerobotics.dashboard.canvas.Canvas;
+import com.acmerobotics.dashboard.config.Config;
+import com.acmerobotics.dashboard.telemetry.TelemetryPacket;
 import com.qualcomm.hardware.gobilda.GoBildaPinpointDriver;
-import com.qualcomm.hardware.limelightvision.LLResult;
 import com.qualcomm.hardware.limelightvision.Limelight3A;
+import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
+import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
+import com.qualcomm.robotcore.hardware.DcMotor;
+import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.Servo;
+import com.qualcomm.robotcore.util.ElapsedTime;
 
-import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
-import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
-import org.firstinspires.ftc.robotcore.external.navigation.Pose2D;
-import org.firstinspires.ftc.robotcore.external.navigation.UnnormalizedAngleUnit;
+import org.firstinspires.ftc.robotcore.external.Telemetry;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
 /**
- * Shared odometry toolkit for OdomTeleOp and OdomTuner.
- * See OdomConfig for the field coordinate frame.
+ * ODOM TUNER - measures the values OdomConfig needs for the Odom TeleOp.
+ *
+ * Controls (gamepad1, every page)
+ *   DPAD LEFT / RIGHT .. previous / next page
+ *   DPAD UP ............ APPLY this page's results to the live OdomConfig values (lost on app restart:
+ *                        copy the printed numbers into OdomConfig.java)
+ *   BACK (hold 0.5 s) .. corner reset (robot flush in a corner)
+ *   INIT: B = red, X = blue (only picks the corner-reset heading)
+ *
+ * Pages
+ *   0 ODOMETRY CHECK ...... drive around, corner reset, measure a distance against tape
+ *   1 POD OFFSETS (SPIN) .. A = arm, hold LEFT/RIGHT BUMPER to spin N whole turns -> pod offsets
+ *   2 SPEED / BRAKING ..... hold Y/A/X/B/LB/RB -> speed per power for each axis + stopping deceleration
+ *   3 DRIVE ASSIST ........ A = measure idle noise, X = assist on/off, tune comp gains on the dashboard
+ *   4 LIMELIGHT + TILT .... tilt servo, ty slope calibration (X), capture a shooting spot (A)
+ *   5 FLOWER DOCK ......... park at a flower by hand, A = capture dock distance / offsets, X/Y run flower motor
+ *   6 NAV TEST ............ X/Y pick target, hold RIGHT BUMPER to drive there with the real follower
  */
-public final class OdomLib {
+@Config
+@TeleOp(name = "Odom Tuner", group = "Odom")
+public class OdomTuner extends LinearOpMode {
 
-    private OdomLib() { }
+    public static double TEST_POWER = 0.6;
+    public static double TEST_YAW_POWER = 0.4;
+    public static double TEST_SETTLE_S = 0.7;
+    public static double TEST_RUN_S = 1.6;
+    public static double SPIN_POWER = 0.3;
+    public static double SPIN_TURNS = 5;
+    public static double NOISE_S = 3.0;
+    public static double LL_CAL_STEP = 0.05;
 
-    // =========================================================
-    // SMALL HELPERS
-    // =========================================================
+    private static final String[] PAGES = {
+            "0 ODOMETRY CHECK", "1 POD OFFSETS (SPIN TEST)", "2 SPEED / BRAKING", "3 DRIVE ASSIST / DRIFT",
+            "4 LIMELIGHT + TILT + SHOOT SPOT", "5 FLOWER DOCK", "6 NAV TEST"
+    };
+    private static final String[] TARGET_NAMES = {
+            "Flower 0 approach", "Flower 1 approach", "Flower 2 approach", "Flower 3 approach",
+            "Flower 0 dock", "Flower 1 dock", "Flower 2 dock", "Flower 3 dock",
+            "Shoot Red Scoring", "Shoot Red Audience", "Shoot Blue Scoring", "Shoot Blue Audience"
+    };
 
-    public static double wrap(double a) {
-        while (a > Math.PI) a -= 2 * Math.PI;
-        while (a <= -Math.PI) a += 2 * Math.PI;
-        return a;
-    }
+    // hardware
+    private DcMotor FL, BL, FR, BR;
+    private DcMotorEx flower;
+    private Servo limelightServo, lightRight, lightLeft;
+    private Limelight3A limelight;
+    private GoBildaPinpointDriver pinpoint;
+    private FtcDashboard dashboard;
 
-    public static double clamp(double v, double lo, double hi) {
-        return Math.max(lo, Math.min(hi, v));
-    }
+    private OdomLib.Tracker tracker;
+    private OdomLib.LimelightTilt tilt;
+    private final OdomLib.Assist assist = new OdomLib.Assist();
+    private final OdomLib.Follower follower = new OdomLib.Follower();
+    private final OdomLib.LLData ll = new OdomLib.LLData();
 
-    private static double nz(double v, double fallback) {
-        return Math.abs(v) < 1e-6 ? fallback : v;
-    }
+    private final ElapsedTime runtime = new ElapsedTime();
+    private final ElapsedTime loopTimer = new ElapsedTime();
+    private double dt = 0.02, now = 0, lastPacket = 0;
 
-    /** Mecanum mix. Same signs as FlightPathTesting. Returns {FL, FR, BL, BR}. */
-    public static double[] mix(double ax, double lat, double yaw, boolean normalize) {
-        double fl = ax + lat + yaw;
-        double fr = ax - lat - yaw;
-        double bl = ax - lat + yaw;
-        double br = ax + lat - yaw;
-        if (normalize) {
-            double m = Math.max(1.0, Math.max(Math.max(Math.abs(fl), Math.abs(fr)),
-                    Math.max(Math.abs(bl), Math.abs(br))));
-            fl /= m; fr /= m; bl /= m; br /= m;
+    private int alliance = OdomTeleOp.ALLIANCE_RED;
+    private int page = 0;
+    private final List<String> lines = new ArrayList<>();
+    private double cAx, cLat, cYaw, flowerPwr;
+    private boolean useAssist = false;
+    private boolean applyReq = false;
+    private double backHold = 0, flashUntil = 0;
+    private boolean resetLatched = false;
+
+    private final OdomLib.Btn bL = new OdomLib.Btn(), bR = new OdomLib.Btn(), bUp = new OdomLib.Btn(),
+            bA = new OdomLib.Btn(), bX = new OdomLib.Btn(), bY = new OdomLib.Btn(), bB = new OdomLib.Btn(),
+            bLB = new OdomLib.Btn(), bRB = new OdomLib.Btn();
+
+    // page 0
+    private boolean hasMark = false;
+    private double markX, markY, markH;
+
+    // page 1 (spin)
+    private boolean spinArmed = false;
+    private double spinPrevH = 0, spinTotal = 0;
+    private int spinBaseX, spinBaseY;
+
+    // page 2 (speed)
+    private int runDir = -1;
+    private double runT, sumSpeed;
+    private int nSamples;
+    private final double[] spp = new double[6];
+    private boolean stopping;
+    private double stopT, stopV0, stopX, stopY;
+    private double decelAny = 0;
+
+    // page 3 (assist)
+    private boolean noiseRun = false, noiseDone = false;
+    private double noiseT, maxF, maxL, maxW;
+
+    // page 4 (limelight)
+    private boolean tiltTrack = false;
+    private double servoPos = OdomConfig.LL_SERVO_HOME;
+    private int calState = 0;
+    private double calT, calTy1, calP1, calSum;
+    private int calN;
+    private double calSlope = Double.NaN;
+    private boolean haveShot = false;
+    private int shotCluster;
+    private double shotX, shotY, shotH, shotRange, shotTx, shotTy, shotServo;
+
+    // page 5 (flower)
+    private boolean haveFlower = false;
+    private double fDist, fTang, fSideDeg;
+
+    // page 6 (nav test)
+    private int navIdx = 0;
+    private boolean navRunning = false;
+    private double navT;
+    private String navResult = "";
+
+    @Override
+    public void runOpMode() {
+        dashboard = FtcDashboard.getInstance();
+        telemetry.setDisplayFormat(Telemetry.DisplayFormat.HTML);
+
+        FL = hardwareMap.get(DcMotor.class, "FL");
+        BL = hardwareMap.get(DcMotor.class, "BL");
+        FR = hardwareMap.get(DcMotor.class, "FR");
+        BR = hardwareMap.get(DcMotor.class, "BR");
+        FL.setDirection(DcMotor.Direction.REVERSE);
+        BL.setDirection(DcMotor.Direction.REVERSE);
+        FR.setDirection(DcMotor.Direction.FORWARD);
+        BR.setDirection(DcMotor.Direction.FORWARD);
+        FL.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
+        BL.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
+        FR.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
+        BR.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
+
+        flower = hardwareMap.get(DcMotorEx.class, "flower");
+        flower.setDirection(DcMotor.Direction.REVERSE);
+        flower.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
+        limelightServo = hardwareMap.get(Servo.class, "limelightservo");
+        lightLeft = hardwareMap.get(Servo.class, "lightLeft");
+        lightRight = hardwareMap.get(Servo.class, "lightRight");
+        limelight = hardwareMap.get(Limelight3A.class, "limelight");
+        pinpoint = hardwareMap.get(GoBildaPinpointDriver.class, "pinpoint");
+
+        tracker = new OdomLib.Tracker(pinpoint);
+        tracker.configure();
+        tilt = new OdomLib.LimelightTilt(limelightServo);
+        limelightServo.setPosition(OdomConfig.LL_SERVO_HOME);
+        limelight.pipelineSwitch(OdomTeleOp.pythonPipeline);
+        limelight.start();
+        dashboard.startCameraStream(limelight, 10);
+
+        while (!isStarted() && !isStopRequested()) {
+            if (gamepad1.b) alliance = OdomTeleOp.ALLIANCE_RED;
+            if (gamepad1.x) alliance = OdomTeleOp.ALLIANCE_BLUE;
+            tracker.update(0.02);
+            telemetry.addLine("<b>ODOM TUNER</b>  alliance: " + (alliance == OdomTeleOp.ALLIANCE_RED ? "RED" : "BLUE")
+                    + " (B = red, X = blue)");
+            telemetry.addLine("Pinpoint: " + tracker.faultText);
+            telemetry.update();
+            sleep(20);
         }
-        return new double[]{fl, fr, bl, br};
-    }
+        if (isStopRequested()) return;
 
-    /** Distance from the tracking point to the robot edge that points along world direction (dx, dy). */
-    public static double extentToward(double dx, double dy, double h) {
-        double dotF = dx * Math.cos(h) + dy * Math.sin(h);
-        double dotL = dx * -Math.sin(h) + dy * Math.cos(h);
-        if (Math.abs(dotF) >= Math.abs(dotL)) {
-            return dotF >= 0 ? OdomConfig.ROBOT_FRONT_IN : OdomConfig.ROBOT_BACK_IN;
-        }
-        return dotL >= 0 ? OdomConfig.ROBOT_LEFT_IN : OdomConfig.ROBOT_RIGHT_IN;
-    }
+        runtime.reset();
+        loopTimer.reset();
+        spinPrevH = tracker.h;
 
-    public static double robotRadius() {
-        return Math.hypot(Math.max(OdomConfig.ROBOT_FRONT_IN, OdomConfig.ROBOT_BACK_IN),
-                Math.max(OdomConfig.ROBOT_LEFT_IN, OdomConfig.ROBOT_RIGHT_IN));
-    }
+        while (opModeIsActive()) {
+            dt = OdomLib.clamp(loopTimer.seconds(), 0.001, 0.1);
+            loopTimer.reset();
+            now = runtime.seconds();
 
-    /** Rising-edge detector (does not rely on the SDK's *WasPressed buffers). */
-    public static final class Btn {
-        private boolean prev;
+            tracker.update(dt);
+            OdomLib.readLL(limelight, ll, OdomTeleOp.maxStalenessMs);
 
-        public boolean hit(boolean cur) {
-            boolean r = cur && !prev;
-            prev = cur;
-            return r;
-        }
+            cAx = cLat = cYaw = 0;
+            flowerPwr = 0;
+            lines.clear();
+            useAssist = false;
+            applyReq = bUp.hit(gamepad1.dpad_up);
 
-        public void prime(boolean cur) {
-            prev = cur;
-        }
-    }
+            if (bL.hit(gamepad1.dpad_left)) changePage(-1);
+            if (bR.hit(gamepad1.dpad_right)) changePage(1);
+            cornerReset();
 
-    public static final class Pose {
-        public double x, y, h;
+            // keep per-loop edge detectors fresh for every page
+            boolean hA = bA.hit(gamepad1.a), hX = bX.hit(gamepad1.x), hY = bY.hit(gamepad1.y);
+            boolean hLB = bLB.hit(gamepad1.left_bumper), hRB = bRB.hit(gamepad1.right_bumper);
+            bB.hit(gamepad1.b);
 
-        public Pose(double x, double y, double h) {
-            this.x = x;
-            this.y = y;
-            this.h = h;
-        }
-    }
-
-    // =========================================================
-    // FIELD GEOMETRY  (from the BIOBUZZ ARENA spec, section 9)
-    // =========================================================
-
-    public static final class Field {
-        public static final double HALF = 72.0;
-        // Hive frame: 49.46 in. wide (X), hive length 42.91 in. (Y)
-        public static final double HIVE_HALF_X = 24.75;
-        public static final double HIVE_HALF_Y = 21.5;
-        // HIVE centre-to-centre is 25.5 in.; cells are 12.04 in. long with 18.84 in. between them
-        public static final double HIVE_CENTER_X = 12.75;
-        public static final double CELL_CENTER_Y = 15.44;
-
-        public static final String[] CLUSTER_NAMES = {"Red Scoring", "Red Audience", "Blue Scoring", "Blue Audience"};
-
-        /** cluster index matches limelight.py: 0 red scoring, 1 red audience, 2 blue scoring, 3 blue audience. */
-        public static double[] cellCenter(int cluster) {
-            double x = cluster <= 1 ? -HIVE_CENTER_X : HIVE_CENTER_X;
-            double y = (cluster % 2 == 0) ? CELL_CENTER_Y : -CELL_CENTER_Y;
-            return new double[]{x, y};
-        }
-
-        public static double[] flowerPos(int i, double along) {
-            switch (i) {
-                case 0: return new double[]{-along, HALF};
-                case 1: return new double[]{HALF, along};
-                case 2: return new double[]{-HALF, -along};
-                default: return new double[]{along, -HALF};
+            switch (page) {
+                case 0: page0(hA); break;
+                case 1: page1(hA); break;
+                case 2: page2(); break;
+                case 3: page3(hA, hX); break;
+                case 4: page4(hA, hX, hY, hLB, hRB); break;
+                case 5: page5(hA); break;
+                default: page6(hX, hY); break;
             }
-        }
 
-        /** Unit vector pointing from the wall into the field. */
-        public static double[] flowerNormal(int i) {
-            switch (i) {
-                case 0: return new double[]{0, -1};
-                case 1: return new double[]{-1, 0};
-                case 2: return new double[]{1, 0};
-                default: return new double[]{0, 1};
-            }
+            applyDrive();
+            if (page != 4) tilt.update(false, 0, false, now);
+            flower.setPower(flowerPwr);
+            lightRight.setPosition(ledColor());
+            lightLeft.setPosition(0.0);
+            show();
         }
+        stopMotors();
+        limelight.stop();
+        dashboard.stopCameraStream();
     }
 
-    // =========================================================
-    // TARGET POSES
-    // =========================================================
-
-    public static final class Targets {
-
-        public static Pose shoot(int cluster) {
-            double sx, sy;
-            switch (cluster) {
-                case 0: sx = OdomConfig.SHOOT_RED_SCORING_X; sy = OdomConfig.SHOOT_RED_SCORING_Y; break;
-                case 1: sx = OdomConfig.SHOOT_RED_AUDIENCE_X; sy = OdomConfig.SHOOT_RED_AUDIENCE_Y; break;
-                case 2: sx = OdomConfig.SHOOT_BLUE_SCORING_X; sy = OdomConfig.SHOOT_BLUE_SCORING_Y; break;
-                default: sx = OdomConfig.SHOOT_BLUE_AUDIENCE_X; sy = OdomConfig.SHOOT_BLUE_AUDIENCE_Y; break;
-            }
-            double[] cell = Field.cellCenter(cluster);
-            double h = Math.atan2(cell[1] - sy, cell[0] - sx) + Math.toRadians(OdomConfig.SHOOT_HEADING_OFFSET_DEG);
-            return new Pose(sx, sy, wrap(h));
-        }
-
-        /** Robot pose with the flower mechanism facing flower i, {@code dist} inches from the wall. */
-        public static Pose flower(int i, double dist) {
-            double[] fp = Field.flowerPos(i, OdomConfig.FLOWER_ALONG_IN);
-            double[] n = Field.flowerNormal(i);
-            double tx = -n[1], ty = n[0]; // along-wall direction
-            double facing = Math.atan2(-n[1], -n[0]); // direction pointing at the wall
-            double h = wrap(facing - Math.toRadians(OdomConfig.FLOWER_SIDE_OFFSET_DEG));
-            return new Pose(
-                    fp[0] + n[0] * dist + tx * OdomConfig.FLOWER_TANGENT_OFFSET_IN,
-                    fp[1] + n[1] * dist + ty * OdomConfig.FLOWER_TANGENT_OFFSET_IN,
-                    h);
-        }
-
-        /** Nearest enabled flower, preferring the half of the field (far / audience) the robot is in. */
-        public static int chooseFlower(double x, double y, boolean farHalf) {
-            for (int pass = 0; pass < 2; pass++) {
-                int best = -1;
-                double bestD = 1e9;
-                for (int i = 0; i < 4; i++) {
-                    if (!OdomConfig.flowerEnabled(i)) continue;
-                    double[] fp = Field.flowerPos(i, OdomConfig.FLOWER_ALONG_IN);
-                    if (pass == 0 && (fp[1] > 0) != farHalf) continue;
-                    double d = Math.hypot(fp[0] - x, fp[1] - y);
-                    if (d < bestD) {
-                        bestD = d;
-                        best = i;
-                    }
-                }
-                if (best >= 0) return best;
-            }
-            return -1;
-        }
-
-        /** Nearest flower of all four (used by the tuner). */
-        public static int nearestFlower(double x, double y) {
-            int best = 0;
-            double bestD = 1e9;
-            for (int i = 0; i < 4; i++) {
-                double[] fp = Field.flowerPos(i, OdomConfig.FLOWER_ALONG_IN);
-                double d = Math.hypot(fp[0] - x, fp[1] - y);
-                if (d < bestD) {
-                    bestD = d;
-                    best = i;
-                }
-            }
-            return best;
-        }
+    // ---------------------------------------------------------
+    private void L(String s) {
+        lines.add(s);
     }
 
-    // =========================================================
-    // PATH PLANNER  (go around the hive structure)
-    // =========================================================
+    private static String f(String fmt, Object... a) {
+        return String.format(Locale.US, fmt, a);
+    }
 
-    public static final class Planner {
+    private void stopMotors() {
+        FL.setPower(0);
+        FR.setPower(0);
+        BL.setPower(0);
+        BR.setPower(0);
+    }
 
-        /** true if the segment passes through the INTERIOR of the box |x|<hx, |y|<hy. */
-        static boolean hitsBox(double x0, double y0, double x1, double y1, double hx, double hy) {
-            double dx = x1 - x0, dy = y1 - y0;
-            double t0 = 0, t1 = 1;
-            double[] p = {-dx, dx, -dy, dy};
-            double[] q = {x0 + hx, hx - x0, y0 + hy, hy - y0};
-            for (int i = 0; i < 4; i++) {
-                if (Math.abs(p[i]) < 1e-12) {
-                    if (q[i] <= 1e-9) return false;
+    private void changePage(int d) {
+        page = (page + d + PAGES.length) % PAGES.length;
+        runDir = -1;
+        stopping = false;
+        spinArmed = false;
+        noiseRun = false;
+        calState = 0;
+        navRunning = false;
+        follower.clear();
+        stopMotors();
+    }
+
+    private void manualDrive() {
+        cAx = -gamepad1.left_stick_y;
+        cLat = gamepad1.left_stick_x;
+        cYaw = OdomTeleOp.turnspeed * gamepad1.right_stick_x;
+    }
+
+    private void applyDrive() {
+        double ax = cAx, lat = cLat, yaw = cYaw;
+        if (useAssist) {
+            assist.apply(tracker, cAx, cLat, cYaw, true, dt);
+            ax = assist.out[0];
+            lat = assist.out[1];
+            yaw = assist.out[2];
+        }
+        double[] p = OdomLib.mix(ax, lat, yaw, OdomConfig.NORMALIZE_DRIVE_POWERS);
+        FL.setPower(p[0]);
+        FR.setPower(p[1]);
+        BL.setPower(p[2]);
+        BR.setPower(p[3]);
+    }
+
+    private void cornerReset() {
+        if (gamepad1.back) {
+            backHold += dt;
+            if (backHold >= OdomConfig.CORNER_RESET_HOLD_S && !resetLatched) {
+                double hDeg = OdomConfig.CORNER_SNAP_HEADING
+                        ? Math.round(Math.toDegrees(tracker.h) / 90.0) * 90.0
+                        : (alliance == OdomTeleOp.ALLIANCE_RED ? OdomConfig.CORNER_HEADING_RED_DEG : OdomConfig.CORNER_HEADING_BLUE_DEG);
+                int sx, sy;
+                if (tracker.referenced && !tracker.fault) {
+                    sx = tracker.x >= 0 ? 1 : -1;
+                    sy = tracker.y >= 0 ? 1 : -1;
+                } else if (alliance == OdomTeleOp.ALLIANCE_RED) {
+                    sx = OdomConfig.CORNER_DEFAULT_RED_SX;
+                    sy = OdomConfig.CORNER_DEFAULT_RED_SY;
                 } else {
-                    double r = q[i] / p[i];
-                    if (p[i] < 0) {
-                        if (r > t1) return false;
-                        if (r > t0) t0 = r;
-                    } else {
-                        if (r < t0) return false;
-                        if (r < t1) t1 = r;
-                    }
+                    sx = OdomConfig.CORNER_DEFAULT_BLUE_SX;
+                    sy = OdomConfig.CORNER_DEFAULT_BLUE_SY;
                 }
+                tracker.resetToCorner(sx, sy, Math.toRadians(hDeg));
+                resetLatched = true;
+                flashUntil = now + 0.7;
             }
-            return t1 - t0 > 1e-9;
+        } else {
+            backHold = 0;
+            resetLatched = false;
+        }
+    }
+
+    private double ledColor() {
+        boolean on = (((int) (now * OdomConfig.LED_BLINK_HZ * 2)) % 2) == 0;
+        if (now < flashUntil) return 1.0;
+        if (backHold > 0.05) return 0.722;
+        if (tracker.fault) return 0.28;
+        if (!tracker.referenced) return on ? 0.32 : 0.0;
+        return 0.5;
+    }
+
+    // =========================================================
+    // PAGE 0  ODOMETRY CHECK
+    // =========================================================
+    private void page0(boolean hitA) {
+        manualDrive();
+        if (hitA) {
+            markX = tracker.x;
+            markY = tracker.y;
+            markH = tracker.h;
+            hasMark = true;
+        }
+        L("Drive freely. Push the robot FLUSH into a corner and hold <b>BACK</b> to set the pose.");
+        L("Then push it to the other corners: x/y should read about +/-(72 - half the robot).");
+        L("<b>A</b> = set a mark. Push the robot a measured distance (e.g. 48 in. on tile seams) and compare.");
+        if (hasMark) {
+            L(f("since mark: <b>%.2f in</b>   heading change %.1f&deg;", Math.hypot(tracker.x - markX, tracker.y - markY),
+                    Math.toDegrees(OdomLib.wrap(tracker.h - markH))));
+        }
+        L("If distance reads wrong by a constant ratio, POD_TICKS_PER_MM or the pod model is wrong.");
+    }
+
+    // =========================================================
+    // PAGE 1  POD OFFSETS (spin test)
+    // =========================================================
+    private void page1(boolean hitA) {
+        double dH = OdomLib.wrap(tracker.h - spinPrevH);
+        spinPrevH = tracker.h;
+        if (spinArmed) spinTotal += dH;
+
+        if (hitA) {
+            spinArmed = true;
+            spinTotal = 0;
+            spinBaseX = pinpoint.getEncoderX();
+            spinBaseY = pinpoint.getEncoderY();
+        }
+        double target = 2 * Math.PI * SPIN_TURNS;
+        if (spinArmed && Math.abs(spinTotal) < target) {
+            if (gamepad1.left_bumper) cYaw = -SPIN_POWER;       // counter-clockwise
+            else if (gamepad1.right_bumper) cYaw = SPIN_POWER;  // clockwise
         }
 
-        private static boolean inside(double x, double y, double hx, double hy) {
-            return Math.abs(x) < hx && Math.abs(y) < hy;
+        L("1. Set the robot down, press <b>A</b> to arm.  2. Hold <b>LB</b> (CCW) or <b>RB</b> (CW): it spins " + (int) SPIN_TURNS
+                + " whole turns and stops.");
+        L("Spin on a smooth floor; wheel slip does not matter, only the pods do.");
+        if (spinArmed) {
+            double turns = spinTotal / (2 * Math.PI);
+            double dxMm = (pinpoint.getEncoderX() - spinBaseX) / OdomConfig.POD_TICKS_PER_MM;
+            double dyMm = (pinpoint.getEncoderY() - spinBaseY) / OdomConfig.POD_TICKS_PER_MM;
+            L(f("turns: <b>%.2f</b>   X pod moved %.1f mm   Y pod moved %.1f mm", turns, dxMm, dyMm));
+            if (Math.abs(spinTotal) > 2 * Math.PI) {
+                // X pod reads  -(its sideways offset) * dTheta ;  Y pod reads  +(its forward offset) * dTheta
+                double sugX = -dxMm / spinTotal;
+                double sugY = dyMm / spinTotal;
+                double frac = Math.abs(turns - Math.rint(turns));
+                L(f("suggested <b>POD_X_OFFSET_MM = %.1f</b>   <b>POD_Y_OFFSET_MM = %.1f</b>", sugX, sugY));
+                L(f("current: %.1f / %.1f", OdomConfig.POD_X_OFFSET_MM, OdomConfig.POD_Y_OFFSET_MM));
+                if (frac > 0.1) L("<font color='#FFA040'>not a whole number of turns: result is less accurate</font>");
+                L("Verify: after applying, repeat. Pods should now read the same offsets back, and pose x/y should barely move.");
+                if (applyReq) {
+                    OdomConfig.POD_X_OFFSET_MM = sugX;
+                    OdomConfig.POD_Y_OFFSET_MM = sugY;
+                    OdomConfig.APPLY_POD_OFFSETS = true;
+                    tracker.configure();
+                    L("<font color='#40E040'>APPLIED</font>");
+                }
+            }
+        }
+        L(f("pose x %.1f  y %.1f", tracker.x, tracker.y));
+    }
+
+    // =========================================================
+    // PAGE 2  SPEED / BRAKING
+    // =========================================================
+    private int heldDir() {
+        if (gamepad1.y) return 0;
+        if (gamepad1.a) return 1;
+        if (gamepad1.x) return 2;
+        if (gamepad1.b) return 3;
+        if (gamepad1.left_bumper) return 4;
+        if (gamepad1.right_bumper) return 5;
+        return -1;
+    }
+
+    private void page2() {
+        int want = heldDir();
+        if (runDir < 0 && !stopping && want >= 0 && tracker.speed() < 2.0 && Math.abs(tracker.omega) < 0.2) {
+            runDir = want;
+            runT = 0;
+            sumSpeed = 0;
+            nSamples = 0;
+        }
+        if (runDir >= 0) {
+            runT += dt;
+            if (want != runDir || runT > TEST_RUN_S) {
+                if (nSamples > 3) {
+                    double pw = runDir < 4 ? TEST_POWER : TEST_YAW_POWER;
+                    spp[runDir] = (sumSpeed / nSamples) / pw;
+                }
+                if (runDir < 4) {
+                    stopping = true;
+                    stopT = 0;
+                    stopV0 = tracker.speed();
+                    stopX = tracker.x;
+                    stopY = tracker.y;
+                }
+                runDir = -1;
+            } else {
+                switch (runDir) {
+                    case 0: cAx = TEST_POWER; break;
+                    case 1: cAx = -TEST_POWER; break;
+                    case 2: cLat = -TEST_POWER; break;
+                    case 3: cLat = TEST_POWER; break;
+                    case 4: cYaw = -TEST_YAW_POWER; break;
+                    default: cYaw = TEST_YAW_POWER; break;
+                }
+                if (runT > TEST_SETTLE_S) {
+                    sumSpeed += runDir < 2 ? Math.abs(tracker.fwdVel) : runDir < 4 ? Math.abs(tracker.leftVel) : Math.abs(tracker.omega);
+                    nSamples++;
+                }
+            }
+        }
+        if (stopping) {
+            stopT += dt;
+            if (tracker.speed() < 2.0 || stopT > 1.5) {
+                double d = Math.hypot(tracker.x - stopX, tracker.y - stopY);
+                if (d > 1.0 && stopV0 > 10) decelAny = stopV0 * stopV0 / (2 * d);
+                stopping = false;
+            }
         }
 
-        private static double[] exitPoint(double x, double y, double hx, double hy) {
-            double px = hx - Math.abs(x), py = hy - Math.abs(y);
-            if (px < py) return new double[]{(x >= 0 ? 1 : -1) * (hx + 1.0), y};
-            return new double[]{x, (y >= 0 ? 1 : -1) * (hy + 1.0)};
+        double a = avg(spp[0], spp[1]), l = avg(spp[2], spp[3]), w = avg(spp[4], spp[5]);
+        L("Hold <b>Y</b> fwd, <b>A</b> back, <b>X</b> strafe L, <b>B</b> strafe R, <b>LB</b> spin CCW, <b>RB</b> spin CW.");
+        L(f("Each run is %.1f s at %.1f power (needs ~6 ft of clear floor). Release = stop. Do each direction once or twice.", TEST_RUN_S, TEST_POWER));
+        L(f("fwd %.1f  back %.1f  | left %.1f  right %.1f  (in/s per 1.0 power)", spp[0], spp[1], spp[2], spp[3]));
+        L(f("ccw %.2f  cw %.2f  (rad/s per 1.0 yaw power)", spp[4], spp[5]));
+        L(f("<b>AXIAL_SPEED_PER_POWER = %.1f</b>   <b>LATERAL = %.1f</b>   <b>ANGULAR = %.2f</b>", a, l, w));
+        L(f("braking decel measured %.0f in/s&sup2;  ->  suggested <b>NAV_DECEL_INPS2 = %.0f</b>", decelAny, decelAny * 0.7));
+        L(f("current: %.1f / %.1f / %.2f", OdomConfig.AXIAL_SPEED_PER_POWER, OdomConfig.LATERAL_SPEED_PER_POWER, OdomConfig.ANGULAR_SPEED_PER_POWER));
+        L(runDir >= 0 ? "<font color='#FFE040'>RUNNING</font>" : stopping ? "measuring stop..." : "idle");
+        if (applyReq) {
+            if (a > 0) OdomConfig.AXIAL_SPEED_PER_POWER = a;
+            if (l > 0) OdomConfig.LATERAL_SPEED_PER_POWER = l;
+            if (w > 0) OdomConfig.ANGULAR_SPEED_PER_POWER = w;
+            if (decelAny > 0) OdomConfig.NAV_DECEL_INPS2 = decelAny * 0.7;
+            L("<font color='#40E040'>APPLIED</font>");
         }
+    }
 
-        /**
-         * Shortest path from (sx,sy) to (gx,gy) that stays outside the box |x|<hx, |y|<hy
-         * (visibility graph over the four box corners). Returns waypoints AFTER the start, ending with the goal.
-         */
-        public static List<double[]> plan(double sx, double sy, double gx, double gy, double hx, double hy) {
-            List<double[]> out = new ArrayList<>();
-            double cx = sx, cy = sy;
-            if (inside(sx, sy, hx, hy)) {
-                double[] e = exitPoint(sx, sy, hx, hy);
-                out.add(e);
-                cx = e[0];
-                cy = e[1];
-            }
-            double tx = gx, ty = gy;
-            double[] goalExit = null;
-            if (inside(gx, gy, hx, hy)) {
-                goalExit = exitPoint(gx, gy, hx, hy);
-                tx = goalExit[0];
-                ty = goalExit[1];
-            }
+    private static double avg(double a, double b) {
+        if (a > 0 && b > 0) return (a + b) / 2;
+        return Math.max(a, b);
+    }
 
-            double ex = hx + 1.0, ey = hy + 1.0;
-            double[][] n = {{cx, cy}, {-ex, -ey}, {ex, -ey}, {ex, ey}, {-ex, ey}, {tx, ty}};
-            int N = n.length;
-            double[] dist = new double[N];
-            int[] prev = new int[N];
-            boolean[] done = new boolean[N];
-            for (int i = 0; i < N; i++) {
-                dist[i] = 1e18;
-                prev[i] = -1;
+    // =========================================================
+    // PAGE 3  DRIVE ASSIST / DRIFT
+    // =========================================================
+    private void page3(boolean hitA, boolean hitX) {
+        if (hitX) {
+            if (assist.fallback) {
+                assist.clearFallback();
+                assist.enabled = true;
+            } else {
+                assist.enabled = !assist.enabled;
             }
-            dist[0] = 0;
-            for (int iter = 0; iter < N; iter++) {
-                int u = -1;
-                for (int i = 0; i < N; i++) {
-                    if (!done[i] && (u < 0 || dist[i] < dist[u])) u = i;
-                }
-                if (u < 0 || dist[u] >= 1e17) break;
-                done[u] = true;
-                for (int v = 0; v < N; v++) {
-                    if (done[v]) continue;
-                    if (hitsBox(n[u][0], n[u][1], n[v][0], n[v][1], hx, hy)) continue;
-                    double d = dist[u] + Math.hypot(n[u][0] - n[v][0], n[u][1] - n[v][1]);
-                    if (d < dist[v]) {
-                        dist[v] = d;
-                        prev[v] = u;
-                    }
-                }
+        }
+        if (hitA && !noiseRun) {
+            noiseRun = true;
+            noiseT = 0;
+            maxF = maxL = maxW = 0;
+            noiseDone = false;
+        }
+        if (noiseRun) {
+            noiseT += dt;
+            maxF = Math.max(maxF, Math.abs(tracker.fwdVel));
+            maxL = Math.max(maxL, Math.abs(tracker.leftVel));
+            maxW = Math.max(maxW, Math.abs(tracker.omega));
+            if (noiseT > NOISE_S) {
+                noiseRun = false;
+                noiseDone = true;
             }
-
-            List<double[]> mid = new ArrayList<>();
-            if (prev[N - 1] >= 0) {
-                for (int v = prev[N - 1]; v > 0; v = prev[v]) {
-                    mid.add(0, n[v]);
-                }
+            L("<font color='#FFE040'>MEASURING NOISE - DON'T TOUCH THE ROBOT</font> " + f("%.1f s", NOISE_S - noiseT));
+        } else {
+            manualDrive();
+            useAssist = true;
+        }
+        double noise = Math.max(maxF, maxL);
+        L("Drive normally. With the sticks released, push/nudge the robot by hand: compensation should oppose it, never run away.");
+        L("<b>A</b> = measure idle noise (robot completely still).  <b>X</b> = assist on/off / clear fallback. Tune COMP_* in OdomConfig live.");
+        L(f("assist: %s%s   drift timer %.1f s %s", assist.fallback ? "FALLBACK (" + assist.fallbackText + ")" : assist.enabled ? "ON" : "OFF",
+                assist.driftConfirmed ? " DRIFT" : "", assist.driftTimer, assist.driftAxis));
+        L(f("axial   meas %.2f  comp %.2f", assist.measAx, assist.compAx));
+        L(f("strafe  meas %.2f  comp %.2f", assist.measLat, assist.compLat));
+        L(f("yaw     meas %.2f  comp %.2f", assist.measYaw, assist.compYaw));
+        L(f("speed fwd %.1f  left %.1f in/s   omega %.2f rad/s", tracker.fwdVel, tracker.leftVel, tracker.omega));
+        if (noiseDone) {
+            double vdb = Math.max(0.5, 1.5 * noise), dth = Math.max(2.0, 3.0 * noise);
+            double adb = Math.max(0.02, 1.5 * maxW), ath = Math.max(0.08, 3.0 * maxW);
+            L(f("idle noise max %.2f in/s, %.3f rad/s", noise, maxW));
+            L(f("suggested VEL_DEADBAND_INPS %.1f  DRIFT_SPEED_THRESH_INPS %.1f  ANG_DEADBAND %.3f  DRIFT_ANG_THRESH %.3f", vdb, dth, adb, ath));
+            if (applyReq) {
+                OdomConfig.VEL_DEADBAND_INPS = vdb;
+                OdomConfig.DRIFT_SPEED_THRESH_INPS = dth;
+                OdomConfig.ANG_DEADBAND_RADPS = adb;
+                OdomConfig.DRIFT_ANG_THRESH_RADPS = ath;
+                L("<font color='#40E040'>APPLIED</font>");
             }
-            out.addAll(mid);
-            if (goalExit != null) out.add(goalExit);
-            out.add(new double[]{gx, gy});
-            return out;
         }
     }
 
     // =========================================================
-    // TRACKER  (Pinpoint wrapper: field pose, robot-frame speed, health)
+    // PAGE 4  LIMELIGHT + TILT + SHOOT SPOT
     // =========================================================
-
-    public static final class Tracker {
-        private final GoBildaPinpointDriver pp;
-
-        public double x, y, h;          // field pose (in, rad)
-        public double vx, vy, w;        // raw field-frame velocity (in/s, rad/s)
-        public double fwdVel, leftVel;  // filtered ROBOT-frame velocity (in/s): forward +, left +
-        public double omega;            // filtered rad/s, CCW +
-        public boolean referenced;      // pose is known to be in the field frame
-        public boolean fault;
-        public String faultText = "NOT READY";
-        public String refText = "NEEDS CORNER RESET";
-        public double freqHz;
-
-        private double clock, jumpUntil;
-        private boolean havePrev;
-        private double px, py;
-
-        public Tracker(GoBildaPinpointDriver pp) {
-            this.pp = pp;
-            this.referenced = OdomConfig.ASSUME_REFERENCED_AT_START;
+    private void page4(boolean hitA, boolean hitX, boolean hitY, boolean hitLB, boolean hitRB) {
+        manualDrive();
+        if (hitY) {
+            tiltTrack = !tiltTrack;
+            if (!tiltTrack) servoPos = tilt.pos;
         }
 
-        public void configure() {
-            pp.setEncoderResolution(GoBildaPinpointDriver.GoBildaOdometryPods.goBILDA_4_BAR_POD);
-            pp.setEncoderDirections(
-                    OdomConfig.X_POD_REVERSED ? GoBildaPinpointDriver.EncoderDirection.REVERSED
-                            : GoBildaPinpointDriver.EncoderDirection.FORWARD,
-                    OdomConfig.Y_POD_REVERSED ? GoBildaPinpointDriver.EncoderDirection.REVERSED
-                            : GoBildaPinpointDriver.EncoderDirection.FORWARD);
-            if (OdomConfig.APPLY_POD_OFFSETS) {
-                pp.setOffsets(OdomConfig.POD_X_OFFSET_MM, OdomConfig.POD_Y_OFFSET_MM, DistanceUnit.MM);
-            }
-            pp.update();
-        }
-
-        public boolean ok() {
-            return referenced && !fault;
-        }
-
-        public Pose pose() {
-            return new Pose(x, y, h);
-        }
-
-        public double speed() {
-            return Math.hypot(vx, vy);
-        }
-
-        public void update(double dt) {
-            clock += dt;
-            pp.update();
-
-            double nx = pp.getPosX(DistanceUnit.INCH);
-            double ny = pp.getPosY(DistanceUnit.INCH);
-            double nh = wrap(pp.getHeading(AngleUnit.RADIANS));
-            double nvx = pp.getVelX(DistanceUnit.INCH);
-            double nvy = pp.getVelY(DistanceUnit.INCH);
-            double nw = pp.getHeadingVelocity(UnnormalizedAngleUnit.RADIANS);
-            freqHz = pp.getFrequency();
-
-            boolean nan = Double.isNaN(nx) || Double.isNaN(ny) || Double.isNaN(nh)
-                    || Double.isNaN(nvx) || Double.isNaN(nvy) || Double.isNaN(nw);
-
-            if (!nan) {
-                if (havePrev && dt > 1e-4) {
-                    double d = Math.hypot(nx - px, ny - py);
-                    if (d > 6.0 && d / dt > OdomConfig.MAX_PLAUSIBLE_SPEED_INPS) {
-                        jumpUntil = clock + 0.5;
-                        referenced = false;
-                        refText = "POSE JUMP";
-                    }
+        if (calState > 0) {
+            calT += dt;
+            if (!ll.valid) {
+                calState = 0;
+                calSlope = Double.NaN;
+                L("<font color='#FF4040'>calibration aborted: target lost</font>");
+            } else if (calState == 1 && calT > 0.8) {
+                calState = 2; calT = 0; calSum = 0; calN = 0;
+            } else if (calState == 2) {
+                calSum += ll.ty; calN++;
+                if (calT > 0.4) {
+                    calTy1 = calSum / Math.max(1, calN);
+                    calP1 = tilt.pos;
+                    double p2 = calP1 + LL_CAL_STEP > 0.98 ? calP1 - LL_CAL_STEP : calP1 + LL_CAL_STEP;
+                    tilt.hold(p2);
+                    calState = 3; calT = 0;
                 }
-                x = nx;
-                y = ny;
-                h = nh;
-                vx = nvx;
-                vy = nvy;
-                w = nw;
-                px = nx;
-                py = ny;
-                havePrev = true;
-            }
-
-            GoBildaPinpointDriver.DeviceStatus st = pp.getDeviceStatus();
-            if (st != GoBildaPinpointDriver.DeviceStatus.READY) {
-                fault = true;
-                faultText = String.valueOf(st);
-            } else if (nan) {
-                fault = true;
-                faultText = "NaN POSE";
-            } else if (clock < jumpUntil) {
-                fault = true;
-                faultText = "POSE JUMP";
-            } else {
-                fault = false;
-                faultText = "OK";
-            }
-
-            double tol = Field.HALF + OdomConfig.OUT_OF_FIELD_TOL_IN;
-            if (referenced && (Math.abs(x) > tol || Math.abs(y) > tol)) {
-                referenced = false;
-                refText = "OUT OF FIELD";
-            }
-
-            double c = Math.cos(h), s = Math.sin(h);
-            double rf = vx * c + vy * s;
-            double rl = -vx * s + vy * c;
-            double a = OdomConfig.VEL_FILTER_ALPHA;
-            fwdVel += a * (rf - fwdVel);
-            leftVel += a * (rl - leftVel);
-            omega += a * (w - omega);
-        }
-
-        public void setPose(double nx, double ny, double nh) {
-            pp.setPosition(new Pose2D(DistanceUnit.INCH, nx, ny, AngleUnit.RADIANS, nh));
-            x = nx;
-            y = ny;
-            h = wrap(nh);
-            px = x;
-            py = y;
-            havePrev = false;
-        }
-
-        /** Robot is pushed flush into the corner (sx, sy = +/-1). Heading must be the true field heading. */
-        public void resetToCorner(int sx, int sy, double heading) {
-            double nx = sx * (Field.HALF - extentToward(sx, 0, heading));
-            double ny = sy * (Field.HALF - extentToward(0, sy, heading));
-            setPose(nx, ny, heading);
-            referenced = true;
-            refText = "";
-        }
-    }
-
-    // =========================================================
-    // DRIVE ASSIST  (compensation + drift watchdog)
-    // =========================================================
-    // Everything is done in "power units": measured speed / (speed per power), so a gain of 1.0 means
-    // "undo the unwanted motion with exactly the power that would have made it".
-    //   axial   + forward        lateral + right        yaw + clockwise  (same as the stick sense in the teleop)
-    // =========================================================
-
-    public static final class Assist {
-        public boolean enabled = OdomConfig.ASSIST_DEFAULT_ON;
-        public boolean fallback;            // latched: compensation could not stop a constant drift
-        public String fallbackText = "";
-        public boolean driftConfirmed;      // drifting for > DRIFT_CONFIRM_S
-        public boolean compActive;
-        public double driftTimer;
-        public String driftAxis = "";
-        public double measAx, measLat, measYaw;
-        public double compAx, compLat, compYaw;
-        public final double[] out = new double[3];
-
-        public boolean active() {
-            return enabled && !fallback;
-        }
-
-        public void clearFallback() {
-            fallback = false;
-            fallbackText = "";
-            driftTimer = 0;
-            driftConfirmed = false;
-        }
-
-        /** Use a command as-is (limelight aiming keeps its own tuned loop). */
-        public void passthrough(double ax, double lat, double yaw, double dt) {
-            compAx = compLat = compYaw = 0;
-            compActive = false;
-            driftTimer = Math.max(0, driftTimer - 2 * dt);
-            driftConfirmed = driftTimer > OdomConfig.DRIFT_CONFIRM_S;
-            out[0] = clamp(ax, -1, 1);
-            out[1] = clamp(lat, -1, 1);
-            out[2] = clamp(yaw, -1, 1);
-        }
-
-        private static double axisComp(double cmd, double meas, double speedAbs, double deadband, boolean gate) {
-            if (Math.abs(cmd) < OdomConfig.CMD_DEADBAND) {
-                if (gate || speedAbs < deadband) return 0;
-                return clamp(-OdomConfig.COMP_KP_IDLE * meas, -OdomConfig.COMP_MAX_IDLE, OdomConfig.COMP_MAX_IDLE);
-            }
-            return clamp(OdomConfig.COMP_KP_DRIVE * (cmd - meas), -OdomConfig.COMP_MAX_DRIVE, OdomConfig.COMP_MAX_DRIVE);
-        }
-
-        public void apply(Tracker t, double cAx, double cLat, double cYaw, boolean watchDrift, double dt) {
-            double spA = nz(OdomConfig.AXIAL_SPEED_PER_POWER, 50.0);
-            double spL = nz(OdomConfig.LATERAL_SPEED_PER_POWER, 40.0);
-            double spW = nz(OdomConfig.ANGULAR_SPEED_PER_POWER, 4.5);
-
-            measAx = t.fwdVel / spA;
-            measLat = -t.leftVel / spL;
-            measYaw = -t.omega / spW;
-
-            double rot = Math.abs(t.omega);
-            boolean gate = rot > OdomConfig.COMP_ROTATION_GATE_RADPS;
-            boolean idleAx = Math.abs(cAx) < OdomConfig.CMD_DEADBAND;
-            boolean idleLat = Math.abs(cLat) < OdomConfig.CMD_DEADBAND;
-            boolean idleYaw = Math.abs(cYaw) < OdomConfig.CMD_DEADBAND;
-
-            if (active()) {
-                compAx = axisComp(cAx, measAx, Math.abs(t.fwdVel), OdomConfig.VEL_DEADBAND_INPS, false);
-                compLat = axisComp(cLat, measLat, Math.abs(t.leftVel), OdomConfig.VEL_DEADBAND_INPS, gate);
-                compYaw = axisComp(cYaw, measYaw, rot, OdomConfig.ANG_DEADBAND_RADPS, false);
-            } else {
-                compAx = compLat = compYaw = 0;
-            }
-            compActive = Math.abs(compAx) > 0.01 || Math.abs(compLat) > 0.01 || Math.abs(compYaw) > 0.01;
-
-            // Drift watchdog: motion on an axis the driver is NOT commanding.
-            boolean unexpected = false;
-            String axis = "";
-            if (idleAx && Math.abs(t.fwdVel) > OdomConfig.DRIFT_SPEED_THRESH_INPS) {
-                unexpected = true;
-                axis = "FWD";
-            } else if (idleLat && !gate && Math.abs(t.leftVel) > OdomConfig.DRIFT_SPEED_THRESH_INPS) {
-                unexpected = true;
-                axis = "STRAFE";
-            } else if (idleYaw && rot > OdomConfig.DRIFT_ANG_THRESH_RADPS) {
-                unexpected = true;
-                axis = "YAW";
-            }
-
-            if (watchDrift && active()) {
-                if (unexpected) {
-                    driftTimer += dt;
-                    driftAxis = axis;
-                } else {
-                    driftTimer = Math.max(0, driftTimer - 2 * dt);
+            } else if (calState == 3 && calT > 0.8) {
+                calState = 4; calT = 0; calSum = 0; calN = 0;
+            } else if (calState == 4) {
+                calSum += ll.ty; calN++;
+                if (calT > 0.4) {
+                    double ty2 = calSum / Math.max(1, calN);
+                    calSlope = (ty2 - calTy1) / (tilt.pos - calP1);
+                    tilt.hold(calP1);
+                    servoPos = calP1;
+                    calState = 0;
                 }
+            }
+        } else if (hitX && ll.valid) {
+            calState = 1;
+            calT = 0;
+            tilt.hold(tilt.pos);
+        }
+
+        if (calState == 0) {
+            if (tiltTrack) {
+                tilt.update(ll.valid, ll.ty, false, now);
             } else {
-                driftTimer = Math.max(0, driftTimer - 2 * dt);
-            }
-            driftConfirmed = driftTimer > OdomConfig.DRIFT_CONFIRM_S;
-
-            if (active() && driftTimer > OdomConfig.DRIFT_FAIL_S) {
-                fallback = true;
-                fallbackText = "constant " + driftAxis + " drift, compensation can't stop it";
-                driftTimer = 0;
-                driftConfirmed = false;
-                compAx = compLat = compYaw = 0;
-                compActive = false;
-            }
-
-            out[0] = clamp(cAx + compAx, -1, 1);
-            out[1] = clamp(cLat + compLat, -1, 1);
-            out[2] = clamp(cYaw + compYaw, -1, 1);
-        }
-    }
-
-    // =========================================================
-    // FOLLOWER  (odometry go-to with path around the hive)
-    // =========================================================
-    // Output is in the same power units as the sticks. Desired speeds (in/s, rad/s) are divided by the
-    // calibrated speed-per-power, then the Assist closes the loop around the result.
-    // =========================================================
-
-    public static final class Follower {
-        public final List<double[]> wps = new ArrayList<>();
-        public int idx;
-        public double goalH;
-        public double speedCap;           // 0 = NAV_MAX_SPEED_INPS
-        public double cmdAx, cmdLat, cmdYaw;
-        public double distToGoal, headErrDeg;
-        public boolean done;
-
-        public void clear() {
-            wps.clear();
-            idx = 0;
-            done = false;
-            cmdAx = cmdLat = cmdYaw = 0;
-        }
-
-        public void start(Pose from, double gx, double gy, double gh, boolean avoidHive, double cap) {
-            clear();
-            goalH = gh;
-            speedCap = cap;
-            if (avoidHive) {
-                double r = robotRadius() + OdomConfig.PATH_CLEARANCE_IN;
-                wps.addAll(Planner.plan(from.x, from.y, gx, gy, Field.HIVE_HALF_X + r, Field.HIVE_HALF_Y + r));
-            } else {
-                wps.add(new double[]{gx, gy});
+                servoPos = OdomLib.clamp(servoPos + (gamepad1.right_trigger - gamepad1.left_trigger) * 0.25 * dt, 0, 1);
+                tilt.hold(servoPos);
             }
         }
+        if (hitLB) {
+            OdomConfig.LL_SERVO_MIN = tilt.pos;
+            L("LL_SERVO_MIN set live");
+        }
+        if (hitRB) {
+            OdomConfig.LL_SERVO_MAX = tilt.pos;
+            L("LL_SERVO_MAX set live");
+        }
 
-        public boolean update(Tracker t) {
-            if (wps.isEmpty()) {
-                cmdAx = cmdLat = cmdYaw = 0;
-                done = true;
-                return true;
-            }
-            double[] wp;
-            boolean last;
-            double dx, dy, dist;
-            while (true) {
-                wp = wps.get(idx);
-                last = idx == wps.size() - 1;
-                dx = wp[0] - t.x;
-                dy = wp[1] - t.y;
-                dist = Math.hypot(dx, dy);
-                if (!last && dist < OdomConfig.WAYPOINT_TOL_IN) idx++;
-                else break;
-            }
-            double[] goal = wps.get(wps.size() - 1);
-            distToGoal = Math.hypot(goal[0] - t.x, goal[1] - t.y);
+        if (hitA && ll.valid && ll.cluster >= 0 && ll.cluster < 4) {
+            haveShot = true;
+            shotCluster = ll.cluster;
+            shotX = tracker.x; shotY = tracker.y; shotH = tracker.h;
+            shotRange = ll.rangeIn; shotTx = ll.tx; shotTy = ll.ty; shotServo = tilt.pos;
+        }
 
-            double cap = speedCap > 0 ? speedCap : OdomConfig.NAV_MAX_SPEED_INPS;
-            double v;
-            if (last) {
-                if (dist < OdomConfig.POS_TOL_IN) {
-                    v = 0;
-                } else {
-                    v = clamp(Math.sqrt(2.0 * OdomConfig.NAV_DECEL_INPS2 * dist),
-                            Math.min(OdomConfig.NAV_MIN_SPEED_INPS, cap), cap);
+        L("<b>Right/left trigger</b> = servo up/down.  <b>Y</b> = tilt tracking " + (tiltTrack ? "<font color='#40E040'>ON</font>" : "off")
+                + ".  <b>LB / RB</b> = save current servo as MIN / MAX (move it to each mechanical limit first).");
+        L("<b>X</b> = measure ty-per-servo slope (target must be visible, robot still).  <b>A</b> = capture shooting spot.");
+        L(ll.valid ? f("limelight: cluster <b>%s</b>  tx %.1f  ty %.1f  range %.1f in  (%.0f ms old)",
+                ll.cluster >= 0 && ll.cluster < 4 ? OdomLib.Field.CLUSTER_NAMES[ll.cluster] : "?", ll.tx, ll.ty, ll.rangeIn, ll.stalenessMs)
+                : "limelight: " + ll.note);
+        L(f("servo %.3f  mode %s   MIN %.3f  MAX %.3f", tilt.pos, tilt.mode, OdomConfig.LL_SERVO_MIN, OdomConfig.LL_SERVO_MAX));
+        if (calState > 0) L("<font color='#FFE040'>calibrating slope...</font>");
+        if (!Double.isNaN(calSlope)) {
+            L(f("slope: <b>LL_TY_DEG_PER_SERVO_UNIT = %.0f</b> (current %.0f)", calSlope, OdomConfig.LL_TY_DEG_PER_SERVO_UNIT));
+            if (applyReq) {
+                OdomConfig.LL_TY_DEG_PER_SERVO_UNIT = calSlope;
+                L("<font color='#40E040'>slope APPLIED</font>");
+            }
+        }
+        if (haveShot) {
+            double[] cell = OdomLib.Field.cellCenter(shotCluster);
+            double bearing = Math.atan2(cell[1] - shotY, cell[0] - shotX);
+            double offDeg = Math.toDegrees(OdomLib.wrap(shotH - bearing));
+            String n = OdomLib.Field.CLUSTER_NAMES[shotCluster].toUpperCase().replace(' ', '_');
+            L(f("captured <b>%s</b> from (%.1f, %.1f)  range %.1f  tx %.1f  ty %.1f  servo %.3f", OdomLib.Field.CLUSTER_NAMES[shotCluster], shotX, shotY, shotRange, shotTx, shotTy, shotServo));
+            L(f("SHOOT_%s_X = %.1f   SHOOT_%s_Y = %.1f   SHOOT_HEADING_OFFSET_DEG = %.0f   LL_SERVO_HOME = %.3f   LL_TY_TARGET_DEG = %.2f",
+                    n, shotX, n, shotY, offDeg, shotServo, shotTy));
+            L("(heading offset = how your robot faces relative to the cell when the shot is good; same for all four spots.)");
+            if (applyReq) {
+                switch (shotCluster) {
+                    case 0: OdomConfig.SHOOT_RED_SCORING_X = shotX; OdomConfig.SHOOT_RED_SCORING_Y = shotY; break;
+                    case 1: OdomConfig.SHOOT_RED_AUDIENCE_X = shotX; OdomConfig.SHOOT_RED_AUDIENCE_Y = shotY; break;
+                    case 2: OdomConfig.SHOOT_BLUE_SCORING_X = shotX; OdomConfig.SHOOT_BLUE_SCORING_Y = shotY; break;
+                    default: OdomConfig.SHOOT_BLUE_AUDIENCE_X = shotX; OdomConfig.SHOOT_BLUE_AUDIENCE_Y = shotY; break;
                 }
-            } else {
-                v = cap;
+                OdomConfig.SHOOT_HEADING_OFFSET_DEG = offDeg;
+                OdomConfig.LL_SERVO_HOME = shotServo;
+                OdomConfig.LL_TY_TARGET_DEG = shotTy;
+                L("<font color='#40E040'>APPLIED</font>");
             }
-            double ux = dist > 1e-6 ? dx / dist : 0;
-            double uy = dist > 1e-6 ? dy / dist : 0;
-            double vxF = ux * v, vyF = uy * v;
-
-            double err = wrap(goalH - t.h);
-            headErrDeg = Math.toDegrees(err);
-            double wDes;
-            if (Math.abs(err) < Math.toRadians(OdomConfig.HEADING_TOL_DEG)) {
-                wDes = 0;
-            } else {
-                wDes = clamp(OdomConfig.NAV_HEADING_KP * err, -OdomConfig.NAV_MAX_ANG_RADPS, OdomConfig.NAV_MAX_ANG_RADPS);
-                if (Math.abs(wDes) < OdomConfig.NAV_MIN_ANG_RADPS) wDes = Math.signum(err) * OdomConfig.NAV_MIN_ANG_RADPS;
-            }
-
-            double c = Math.cos(t.h), s = Math.sin(t.h);
-            double vf = vxF * c + vyF * s;
-            double vl = -vxF * s + vyF * c;
-
-            double ax = vf / nz(OdomConfig.AXIAL_SPEED_PER_POWER, 50.0);
-            double lat = -vl / nz(OdomConfig.LATERAL_SPEED_PER_POWER, 40.0);
-            double yaw = -wDes / nz(OdomConfig.ANGULAR_SPEED_PER_POWER, 4.5);
-
-            double m = Math.max(Math.abs(ax), Math.max(Math.abs(lat), Math.abs(yaw))) / OdomConfig.NAV_OUTPUT_MAX;
-            if (m > 1.0) {
-                ax /= m;
-                lat /= m;
-                yaw /= m;
-            }
-            cmdAx = ax;
-            cmdLat = lat;
-            cmdYaw = yaw;
-
-            done = last && dist < OdomConfig.POS_TOL_IN
-                    && Math.abs(err) < Math.toRadians(OdomConfig.HEADING_TOL_DEG);
-            return done;
         }
+        if (!tracker.referenced) L("<font color='#FFA040'>pose not referenced: do a corner reset before capturing a spot</font>");
     }
 
     // =========================================================
-    // LIMELIGHT READ  (python output from limelight.py)
+    // PAGE 5  FLOWER DOCK
     // =========================================================
+    private void page5(boolean hitA) {
+        manualDrive();
+        if (gamepad1.x) flowerPwr = OdomConfig.FLOWER_COLLECT_POWER;
+        else if (gamepad1.y) flowerPwr = -OdomConfig.FLOWER_COLLECT_POWER;
 
-    public static final class LLData {
-        public boolean valid;
-        public int cluster = -1;
-        public double tx, ty, rangeIn, tags, stalenessMs;
-        public String note = "";
+        int fi = OdomLib.Targets.nearestFlower(tracker.x, tracker.y);
+        double[] fp = OdomLib.Field.flowerPos(fi, OdomConfig.FLOWER_ALONG_IN);
+        double[] n = OdomLib.Field.flowerNormal(fi);
+        double rx = tracker.x - fp[0], ry = tracker.y - fp[1];
+        double dist = rx * n[0] + ry * n[1];
+        double tang = rx * (-n[1]) + ry * n[0];
+        double facing = Math.atan2(-n[1], -n[0]);
+        double sideDeg = Math.toDegrees(OdomLib.wrap(facing - tracker.h));
+
+        if (hitA) {
+            haveFlower = true;
+            fDist = dist;
+            fTang = tang;
+            fSideDeg = sideDeg;
+        }
+        L("Do a corner reset, then park the robot BY HAND exactly where it should be to collect from a flower.");
+        L("<b>A</b> = capture.  Hold <b>X</b> / <b>Y</b> = run the flower motor forward / reverse (time how long collecting needs).");
+        L(f("nearest flower <b>%d</b>:  wall distance %.1f in   along-wall offset %.1f in   mechanism side %.0f&deg; from front", fi, dist, tang, sideDeg));
+        if (haveFlower) {
+            L(f("captured: <b>FLOWER_DOCK_DIST_IN = %.1f</b>   <b>FLOWER_TANGENT_OFFSET_IN = %.1f</b>   <b>FLOWER_SIDE_OFFSET_DEG = %.0f</b> (raw %.1f)",
+                    fDist, fTang, Math.rint(fSideDeg / 90.0) * 90.0, fSideDeg));
+            L("Pick a larger FLOWER_APPROACH_DIST_IN yourself (about dock + 17 in. keeps the lead-in clear of the wall).");
+            if (applyReq) {
+                OdomConfig.FLOWER_DOCK_DIST_IN = fDist;
+                OdomConfig.FLOWER_TANGENT_OFFSET_IN = fTang;
+                OdomConfig.FLOWER_SIDE_OFFSET_DEG = Math.rint(fSideDeg / 90.0) * 90.0;
+                L("<font color='#40E040'>APPLIED</font>");
+            }
+        }
+        if (!tracker.referenced) L("<font color='#FFA040'>pose not referenced: do a corner reset first</font>");
     }
 
-    public static void readLL(Limelight3A ll, LLData out, double maxStaleMs) {
-        out.valid = false;
-        out.cluster = -1;
-        out.tx = out.ty = out.rangeIn = out.tags = 0;
-        out.note = "no result";
-        LLResult r = ll.getLatestResult();
-        if (r == null) return;
-        out.stalenessMs = r.getStaleness();
-        if (r.getStaleness() >= maxStaleMs) {
-            out.note = "stale";
-            return;
-        }
-        double[] py = r.getPythonOutput();
-        if (py == null || py.length < 7) {
-            out.note = "no python output";
-            return;
-        }
-        if (py[0] < 0.5) {
-            out.note = "no tags";
-            return;
-        }
-        out.valid = true;
-        out.cluster = (int) Math.round(py[3]);
-        out.tx = py[1];
-        out.ty = py[2];
-        out.tags = py[4];
-        out.rangeIn = py[5] * 39.37;
-        out.note = "ok";
+    // =========================================================
+    // PAGE 6  NAV TEST
+    // =========================================================
+    private OdomLib.Pose targetPose(int i) {
+        if (i < 4) return OdomLib.Targets.flower(i, OdomConfig.FLOWER_APPROACH_DIST_IN);
+        if (i < 8) return OdomLib.Targets.flower(i - 4, OdomConfig.FLOWER_DOCK_DIST_IN);
+        return OdomLib.Targets.shoot(i - 8);
     }
 
-    // =========================================================
-    // LIMELIGHT TILT SERVO  (moves the camera so ty sits where we want it)
-    // =========================================================
+    private void page6(boolean hitX, boolean hitY) {
+        if (hitY) navIdx = (navIdx + 1) % TARGET_NAMES.length;
+        if (hitX) navIdx = (navIdx + TARGET_NAMES.length - 1) % TARGET_NAMES.length;
 
-    public static final class LimelightTilt {
-        private final Servo servo;
-        public double pos = OdomConfig.LL_SERVO_HOME;
-        public String mode = "HOME";
+        boolean go = gamepad1.right_bumper && tracker.ok();
+        boolean stick = Math.hypot(gamepad1.left_stick_x, gamepad1.left_stick_y) > OdomConfig.NAV_STICK_OVERRIDE
+                || Math.abs(gamepad1.right_stick_x) > OdomConfig.NAV_STICK_OVERRIDE;
+        OdomLib.Pose tp = targetPose(navIdx);
 
-        public LimelightTilt(Servo servo) {
-            this.servo = servo;
-        }
-
-        /** Direct control (tuner). Ignores MIN/MAX so you can find them. */
-        public void hold(double p) {
-            pos = clamp(p, 0, 1);
-            servo.setPosition(pos);
-            mode = "MANUAL";
-        }
-
-        public void update(boolean haveTarget, double ty, boolean allowSearch, double timeS) {
-            double desired;
-            if (!OdomConfig.LL_SERVO_TRACK) {
-                desired = OdomConfig.LL_SERVO_HOME;
-                mode = "HOME";
-            } else if (haveTarget) {
-                double err = OdomConfig.LL_TY_TARGET_DEG - ty; // how far ty must move
-                desired = pos;
-                if (Math.abs(err) > OdomConfig.LL_TY_DEADBAND_DEG) {
-                    desired = pos + OdomConfig.LL_SERVO_GAIN * err / nz(OdomConfig.LL_TY_DEG_PER_SERVO_UNIT, -250.0);
+        if (go && !stick) {
+            if (!navRunning) {
+                boolean dock = navIdx >= 4 && navIdx < 8;
+                follower.start(tracker.pose(), tp.x, tp.y, tp.h, !dock, dock ? OdomConfig.DOCK_SPEED_INPS : 0);
+                navRunning = true;
+                navT = 0;
+                navResult = "";
+            }
+            navT += dt;
+            boolean done = follower.update(tracker);
+            assist.apply(tracker, follower.cmdAx, follower.cmdLat, follower.cmdYaw, false, dt);
+            cAx = assist.out[0];
+            cLat = assist.out[1];
+            cYaw = assist.out[2];
+            if (done || navT > OdomConfig.NAV_LEG_TIMEOUT_S) {
+                navResult = f("%s in %.1f s: position error %.2f in, heading error %.1f&deg;",
+                        done ? "ARRIVED" : "TIMED OUT", navT, Math.hypot(tp.x - tracker.x, tp.y - tracker.y), Math.toDegrees(OdomLib.wrap(tp.h - tracker.h)));
+                navRunning = false;
+                follower.clear();
+                // wait for release before another run
+                while (opModeIsActive() && gamepad1.right_bumper) {
+                    stopMotors();
+                    sleep(10);
                 }
-                mode = "TRACK";
-            } else if (allowSearch && OdomConfig.LL_SEARCH_ENABLED) {
-                double per = Math.max(0.5, OdomConfig.LL_SEARCH_PERIOD_S);
-                double ph = (timeS % per) / per;
-                double tri = ph < 0.5 ? ph * 2 : 2 - ph * 2;
-                desired = OdomConfig.LL_SERVO_MIN + (OdomConfig.LL_SERVO_MAX - OdomConfig.LL_SERVO_MIN) * tri;
-                mode = "SEARCH";
-            } else {
-                desired = OdomConfig.LL_SERVO_HOME;
-                mode = "HOME";
             }
-            double step = clamp(desired - pos, -OdomConfig.LL_SERVO_MAX_STEP, OdomConfig.LL_SERVO_MAX_STEP);
-            pos = clamp(pos + step, OdomConfig.LL_SERVO_MIN, OdomConfig.LL_SERVO_MAX);
-            servo.setPosition(pos);
+        } else if (navRunning) {
+            navRunning = false;
+            follower.clear();
+            navResult = "stopped after " + f("%.1f s", navT);
         }
+
+        L("<b>X / Y</b> = previous / next target.  Hold <b>RIGHT BUMPER</b> = drive there. Release or push a stick = stop.");
+        L(f("target: <b>%s</b>  (%.1f, %.1f, %.0f&deg;)", TARGET_NAMES[navIdx], tp.x, tp.y, Math.toDegrees(tp.h)));
+        L(tracker.ok() ? f("distance %.1f in   heading error %.1f&deg;", Math.hypot(tp.x - tracker.x, tp.y - tracker.y), Math.toDegrees(OdomLib.wrap(tp.h - tracker.h)))
+                : "<font color='#FFA040'>odometry not ready: corner reset first</font>");
+        if (!navResult.isEmpty()) L("last run: <b>" + navResult + "</b>");
+        L("Tune NAV_MAX_SPEED_INPS, NAV_DECEL_INPS2, NAV_HEADING_KP, POS_TOL_IN in OdomConfig and re-run; watch the green path on the dashboard.");
     }
 
     // =========================================================
-    // FTC DASHBOARD FIELD OVERLAY
-    // (x right, y up, audience at the bottom; same frame as the pose)
+    // OUTPUT
     // =========================================================
+    private void show() {
+        telemetry.addLine("<b>ODOM TUNER</b>  page " + PAGES[page] + "  <small>(dpad L/R)</small>");
+        for (String s : lines) telemetry.addLine(s);
+        telemetry.addLine("<small>" + (tracker.fault ? "<font color='#FF4040'>PINPOINT " + tracker.faultText + "</font>"
+                : tracker.referenced ? "odom OK" : "<font color='#FFA040'>unreferenced</font>")
+                + f("  x %.1f y %.1f h %.0f&deg;  %.0f in/s  %.0f Hz  | UP = apply, BACK = corner reset</small>",
+                tracker.x, tracker.y, Math.toDegrees(tracker.h), tracker.speed(), 1.0 / dt));
+        telemetry.update();
 
-    public static final class Overlay {
-
-        private static void rect(Canvas c, double x0, double y0, double x1, double y1) {
-            c.strokePolygon(new double[]{x0, x1, x1, x0}, new double[]{y0, y0, y1, y1});
+        if (now - lastPacket < 0.05) return;
+        lastPacket = now;
+        TelemetryPacket packet = new TelemetryPacket();
+        packet.put("page", PAGES[page]);
+        packet.put("x", tracker.x);
+        packet.put("y", tracker.y);
+        packet.put("heading deg", Math.toDegrees(tracker.h));
+        packet.put("fwd vel", tracker.fwdVel);
+        packet.put("left vel", tracker.leftVel);
+        packet.put("omega", tracker.omega);
+        packet.put("odom", tracker.faultText + (tracker.referenced ? "" : " / unreferenced"));
+        packet.put("pinpoint Hz", tracker.freqHz);
+        Canvas c = packet.fieldOverlay();
+        OdomLib.Overlay.field(c);
+        OdomLib.Overlay.targets(c);
+        if (page == 6 && navRunning) OdomLib.Overlay.path(c, tracker.pose(), follower.wps, follower.idx);
+        if (page == 6) {
+            OdomLib.Pose tp = targetPose(navIdx);
+            c.setStroke("#FF9800");
+            c.strokeCircle(tp.x, tp.y, 4);
         }
-
-        /** Static field: walls, tile seams, hive, cells, flowers, loading zones, gardens. */
-        public static void field(Canvas c) {
-            c.setStrokeWidth(1);
-            c.setStroke("#9E9E9E");
-            rect(c, -Field.HALF, -Field.HALF, Field.HALF, Field.HALF);
-
-            c.setStroke("#CFCFCF");
-            for (int k = -48; k <= 48; k += 24) {
-                c.strokeLine(k, -Field.HALF, k, Field.HALF);
-                c.strokeLine(-Field.HALF, k, Field.HALF, k);
-            }
-
-            c.setStroke("#607D8B");
-            rect(c, -Field.HIVE_HALF_X, -Field.HIVE_HALF_Y, Field.HIVE_HALF_X, Field.HIVE_HALF_Y);
-
-            double hl = 6.02, hw = 10.0, cy = Field.CELL_CENTER_Y, cx = Field.HIVE_CENTER_X;
-            c.setStroke("#E53935");
-            rect(c, -cx - hw, cy - hl, -cx + hw, cy + hl);
-            rect(c, -cx - hw, -cy - hl, -cx + hw, -cy + hl);
-            c.setStroke("#1E88E5");
-            rect(c, cx - hw, cy - hl, cx + hw, cy + hl);
-            rect(c, cx - hw, -cy - hl, cx + hw, -cy + hl);
-
-            c.setFill("#FFA000");
-            for (int i = 0; i < 4; i++) {
-                double[] fp = Field.flowerPos(i, OdomConfig.FLOWER_ALONG_IN);
-                double[] n = Field.flowerNormal(i);
-                c.fillCircle(fp[0] + n[0] * 2.0, fp[1] + n[1] * 2.0, 2.0);
-            }
-
-            c.setStroke("#E53935");
-            rect(c, -72, 24, -61, 48);   // red loading zone
-            rect(c, -72, -72, -49, -70); // red garden
-            c.setStroke("#1E88E5");
-            rect(c, 61, -48, 72, -24);   // blue loading zone
-            rect(c, 49, 70, 72, 72);     // blue garden
-        }
-
-        /** Shooting spots and flower approach / dock points. */
-        public static void targets(Canvas c) {
-            for (int k = 0; k < 4; k++) {
-                Pose s = Targets.shoot(k);
-                c.setStroke(k <= 1 ? "#EF9A9A" : "#90CAF9");
-                c.strokeCircle(s.x, s.y, 2.5);
-                c.strokeLine(s.x, s.y, s.x + 6 * Math.cos(s.h), s.y + 6 * Math.sin(s.h));
-            }
-            c.setStroke("#FFCC80");
-            for (int i = 0; i < 4; i++) {
-                Pose a = Targets.flower(i, OdomConfig.FLOWER_APPROACH_DIST_IN);
-                Pose d = Targets.flower(i, OdomConfig.FLOWER_DOCK_DIST_IN);
-                c.strokeCircle(a.x, a.y, 1.5);
-                c.strokeLine(a.x, a.y, d.x, d.y);
-                c.strokeCircle(d.x, d.y, 2.0);
-            }
-        }
-
-        public static void path(Canvas c, Pose robot, List<double[]> wps, int fromIdx) {
-            if (wps == null || wps.isEmpty()) return;
-            int n = wps.size() - Math.min(fromIdx, wps.size() - 1);
-            double[] xs = new double[n + 1];
-            double[] ys = new double[n + 1];
-            xs[0] = robot.x;
-            ys[0] = robot.y;
-            for (int i = 0; i < n; i++) {
-                double[] w = wps.get(fromIdx + i);
-                xs[i + 1] = w[0];
-                ys[i + 1] = w[1];
-            }
-            c.setStroke("#4CAF50");
-            c.setStrokeWidth(2);
-            c.strokePolyline(xs, ys);
-            c.setStrokeWidth(1);
-            double[] g = wps.get(wps.size() - 1);
-            c.setFill("#4CAF50");
-            c.fillCircle(g[0], g[1], 1.5);
-        }
-
-        public static void robot(Canvas c, Pose p, String color) {
-            double f = OdomConfig.ROBOT_FRONT_IN, b = OdomConfig.ROBOT_BACK_IN;
-            double l = OdomConfig.ROBOT_LEFT_IN, r = OdomConfig.ROBOT_RIGHT_IN;
-            double[][] loc = {{f, l}, {f, -r}, {-b, -r}, {-b, l}};
-            double cs = Math.cos(p.h), sn = Math.sin(p.h);
-            double[] xs = new double[4];
-            double[] ys = new double[4];
-            for (int i = 0; i < 4; i++) {
-                xs[i] = p.x + loc[i][0] * cs - loc[i][1] * sn;
-                ys[i] = p.y + loc[i][0] * sn + loc[i][1] * cs;
-            }
-            c.setStroke(color);
-            c.setStrokeWidth(2);
-            c.strokePolygon(xs, ys);
-            c.strokeLine(p.x, p.y, p.x + (f + 3) * cs, p.y + (f + 3) * sn); // heading line
-            c.setStrokeWidth(1);
-        }
+        OdomLib.Overlay.robot(c, tracker.pose(), tracker.ok() ? "#3F51B5" : "#F44336");
+        dashboard.sendTelemetryPacket(packet);
     }
 }
