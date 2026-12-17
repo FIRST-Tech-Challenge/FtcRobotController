@@ -1,33 +1,24 @@
 package org.firstinspires.ftc.masters.components;
 
-import com.qualcomm.hardware.gobilda.GoBildaPinpointDriver;
+//import com.pedropathing.localization.GoBildaPinpointDriver;
 
-import com.acmerobotics.dashboard.config.Config;
-import com.qualcomm.hardware.rev.RevColorSensorV3;
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.DcMotorSimple;
 import com.qualcomm.robotcore.hardware.HardwareMap;
-import com.qualcomm.robotcore.hardware.PIDFCoefficients;
 import com.qualcomm.robotcore.hardware.Servo;
 
-@Config
 public class Init {
-
-    GoBildaPinpointDriver pinpoint = null;
-    DcMotorEx frontLeft, backLeft, frontRight, backRight;
-    DcMotorEx shooterLeft, shooterRight;
-    DcMotorEx intakeMotor;
-    DcMotor lift;
-    Servo outakeTrayLeft, outakeTrayRight, outakeTrayMiddle;
-    Servo leftLight, middleLight, rightLight;
-    Servo hoodLeftServo, hoodRightServo;
-    RevColorSensorV3 colorLeft, colorMiddle, colorRight;
+    DcMotorEx frontLeft;
+    DcMotorEx backLeft;
+    DcMotorEx frontRight;
+    DcMotorEx backRight;
+    DcMotor intakeMotor;
     DcMotor shootA;
     DcMotor shootB;
-
-    public static double p=240;
-    public static double f=13;
+    //Servos
+    Servo flowerLeftServo;
+    Servo flowerRightServo;
 
     public Init(HardwareMap hardwareMap) {
 
@@ -36,56 +27,36 @@ public class Init {
         backLeft = hardwareMap.get(DcMotorEx.class, "backLeft");
         backRight = hardwareMap.get(DcMotorEx.class, "backRight");
 
-        frontLeft.setDirection(DcMotor.Direction.REVERSE);
-        frontRight.setDirection(DcMotor.Direction.FORWARD);
-        backLeft.setDirection(DcMotor.Direction.REVERSE);
-        backRight.setDirection(DcMotor.Direction.FORWARD);
-
+        intakeMotor = hardwareMap.dcMotor.get("intakeMotor");
+        flowerLeftServo = hardwareMap.get(Servo.class, "flowerLeftServo");
+        flowerRightServo = hardwareMap.get(Servo.class, "flowerRightServo");
         shootA = hardwareMap.dcMotor.get("shoota");
         shootB = hardwareMap.dcMotor.get("shootb");
 
         shootA.setDirection(DcMotorSimple.Direction.REVERSE);
+        frontLeft.setDirection(DcMotorSimple.Direction.REVERSE);
+        backLeft.setDirection(DcMotorSimple.Direction.REVERSE);
+        intakeMotor.setDirection(DcMotorSimple.Direction.REVERSE);
+
+        frontLeft.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
+        frontRight.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
+        backLeft.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
+        backRight.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
+
+        intakeMotor.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
+//        shootA.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
+//        shootB.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
 
         shootA.setMode(DcMotor.RunMode.STOP_AND_RESET_ENCODER);
         shootB.setMode(DcMotor.RunMode.STOP_AND_RESET_ENCODER);
 
         shootA.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
         shootB.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
+    }
 
-        intakeMotor = hardwareMap.get(DcMotorEx.class, "intakeMotor");
 
-        lift = hardwareMap.dcMotor.get("lift");
-        lift.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
-        lift.setMode(DcMotor.RunMode.STOP_AND_RESET_ENCODER);
-        lift.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
-
-        outakeTrayLeft = hardwareMap.get(Servo.class, "trayLeftServo");
-        outakeTrayMiddle = hardwareMap.get(Servo.class, "trayMiddleServo");
-        outakeTrayRight = hardwareMap.get(Servo.class, "trayRightServo");
-
-        hoodLeftServo = hardwareMap.get(Servo.class, "leftServo");
-        hoodRightServo = hardwareMap.get(Servo.class, "rightServo");
-
-        leftLight = hardwareMap.get(Servo.class, "leftLed");
-        middleLight = hardwareMap.get(Servo.class, "middleLed");
-        rightLight = hardwareMap.get(Servo.class, "rightLed");
-
-        colorLeft = hardwareMap.get(RevColorSensorV3.class, "leftColor");
-        colorMiddle = hardwareMap.get(RevColorSensorV3.class, "middleColor");
-        colorRight = hardwareMap.get(RevColorSensorV3.class, "rightColor");
-
-        shooterLeft.setDirection(DcMotorSimple.Direction.REVERSE);
-        intakeMotor.setDirection(DcMotorSimple.Direction.REVERSE);
-
-        outakeTrayLeft.setPosition(Constant.leftTrayBottom);
-        outakeTrayMiddle.setPosition(Constant.middleTrayBottom);
-        outakeTrayRight.setPosition(Constant.rightTrayBottom);
-
-        shooterLeft.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
-        shooterRight.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
-
-        pinpoint = hardwareMap.get(GoBildaPinpointDriver.class,"pinpoint");
-
+    public DcMotor getIntakeMotor() {
+        return intakeMotor;
     }
 
     public DcMotorEx getFrontLeft() {
@@ -111,59 +82,11 @@ public class Init {
     public DcMotor getShootMotorB() {
         return shootB;
     }
-
-    public DcMotorEx getIntakeMotor() {
-        return intakeMotor;
+    public Servo getFlowerLeftServo() {
+        return flowerLeftServo;
     }
-
-    public DcMotor getLift() {
-        return lift;
+    public Servo getFlowerRightServo() {
+        return flowerRightServo;
     }
-
-    public Servo getOutakeTrayLeft() {
-        return outakeTrayLeft;
-    }
-
-    public Servo getOutakeTrayRight() {
-        return outakeTrayRight;
-    }
-
-    public Servo getOutakeTrayMiddle() {
-        return outakeTrayMiddle;
-    }
-
-    public Servo getLeftLight() {
-        return leftLight;
-    }
-
-    public Servo getMiddleLight() {
-        return middleLight;
-    }
-
-    public Servo getRightLight() {
-        return rightLight;
-    }
-
-    public Servo getHoodLeftServo() {
-        return hoodLeftServo;
-    }
-
-    public Servo getHoodRightServo() {
-        return hoodRightServo;
-    }
-
-    public RevColorSensorV3 getColorLeft() {
-        return colorLeft;
-    }
-
-    public RevColorSensorV3 getColorMiddle() {
-        return colorMiddle;
-    }
-
-    public RevColorSensorV3 getColorRight() {
-        return colorRight;
-    }
-
-    public GoBildaPinpointDriver getPinpoint() { return pinpoint; }
 
 }

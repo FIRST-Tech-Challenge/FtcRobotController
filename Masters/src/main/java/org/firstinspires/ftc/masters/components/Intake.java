@@ -16,11 +16,10 @@ public class Intake {
     boolean intakeReverse = false;
 
 
-    public Intake(Init init, Outake outake, Telemetry telemetry) {
+    public Intake(Init init, Outake outake) {
 
         this.init= init;
         this.outake = outake;
-        this.telemetry = telemetry;
     }
 
     public void intakeOn() {
@@ -41,7 +40,14 @@ public class Intake {
         intakeReverse = true;
 
     }
-
+    public void rampDown() {
+        init.getFlowerLeftServo().setPosition(162.0/270.0);
+        init.getFlowerRightServo().setPosition(94.5/270.0);
+    }
+    public void rampUp() {
+        init.getFlowerRightServo().setPosition(0.0);
+        init.getFlowerLeftServo().setPosition(256.5);
+    }
     public void reverseForBalls(){
         intakeReverse = true;
         intakeOn = false;

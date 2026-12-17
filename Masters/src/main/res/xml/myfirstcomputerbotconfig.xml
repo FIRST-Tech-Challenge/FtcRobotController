@@ -12,29 +12,21 @@
             <!--Motor Colors-->
 
             <!--light blue--><!--flourescent yellow-->
-            <goBILDA5202SeriesMotor name="launcherMotorLeft" port="3" />
+            <goBILDA5202SeriesMotor name="shoota" port="0" />
 
-            <goBILDA5202SeriesMotor name="intakeMotor" port="2" />
+            <goBILDA5202SeriesMotor name="intakeMotor" port="1" />
             <!--yellow-->
-            <goBILDA5202SeriesMotor name="frontLeft" port="0" />
+            <goBILDA5202SeriesMotor name="frontLeft" port="3" />
             <!--fuscia or Hot Pink either name works-->
-            <goBILDA5202SeriesMotor name="backLeft" port="1" />
+            <goBILDA5202SeriesMotor name="backRight" port="2" />
+            <!--orange-->
 
-
-
-            <!--Servo Colors-->
-
-            <!--purple-->
-            <Servo name="flowerLeftServo" port="0" />
-
-            <!--translucent-->
-            <Servo name="flowerRightServo" port="1" />
 
 
 
             <!--Other-->
             <LynxEmbeddedIMU name="imu" port="0" bus="0" />
-            <goBILDAPinpoint name="pinpoint" port="0" bus="3" />
+            <goBILDAPinpoint name="pinpoint" port="1" bus="3" />
         </LynxModule>
 
 
@@ -44,13 +36,19 @@
         <LynxModule name="Expansion Hub" port="2">
 
             <goBILDA5202SeriesMotor name="frontRight" port="1" />
-            <!--orange-->
-            <goBILDA5202SeriesMotor name="backRight" port="0" />
             <!--red-->
-
+            <goBILDA5202SeriesMotor name="backLeft" port="2" />
             <!--Motors-->
-            <goBILDA5202SeriesMotor name="launcherMotorRight" port="3" />
+            <goBILDA5202SeriesMotor name="shootb" port="3" />
+            <!--Servo Colors-->
 
+            <!--purple-->
+            <Servo name="flowerLeftServo" port="5" />
+
+            <!--translucent-->
+            <Servo name="flowerRightServo" port="0" />
+            <!--fuscia or Hot Pink either name works-->
+            <!--Hello I worked on the code because karine asked me to move over the motors to the right ports and potentially screwed everything up -Bennett-->
             <!--Servos-->
 
 

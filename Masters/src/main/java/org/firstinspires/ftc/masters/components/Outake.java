@@ -2,6 +2,7 @@ package org.firstinspires.ftc.masters.components;
 
 import com.acmerobotics.dashboard.config.Config;
 import com.arcrobotics.ftclib.controller.PIDController;
+import com.qualcomm.robotcore.util.ElapsedTime;
 
 import org.firstinspires.ftc.robotcore.external.Telemetry;
 
@@ -9,18 +10,13 @@ import org.firstinspires.ftc.robotcore.external.Telemetry;
 public class Outake {
 
     Init init;
-    String mode = "off";
-    private final PIDController controller;
+    private ElapsedTime catapultTimer = new ElapsedTime();
+    private boolean catapultActive = false;
 
-    public static double p = 0.05, i = 0, d = 0.0000001;
-    public static double f = 0.01;
-
-    public double target = 0;
-    public final double ticks_in_degree = 537.7 / 360;
+    double motorPower= 0;
 
     public Outake(Init init) {
         this.init= init;
-        controller = new PIDController (p, i, d);
     }
 
     public void outakeUp() {
@@ -43,65 +39,48 @@ public class Outake {
 //        init.getShootMotorB().setPower(-1);
 //    }
 
-    public boolean isInDownPos() {
-
-
-        return (init.getShootMotorA().getCurrentPosition() >= ITDCons.downAngle-5
-                && init.getShootMotorB().getCurrentPosition() >= ITDCons.downAngle - 5);
-
-    }
-    public boolean isInUpPos() {
-        return (init.getShootMotorA().getCurrentPosition() <=ITDCons.launchAngle + 5
-                && init.getShootMotorB().getCurrentPosition() <= ITDCons.launchAngle + 5);
-    }
-
-    public void launch() {
-
-        mode = "launch";
-        target = 0;
+    public void launch(int balls) {
+        catapultTimer.reset();
+        if (catapultTimer.milliseconds() < 250) {
+            if (balls == 1) {
+                init.getShootMotorA().setPower(-1.00);
+                init.getShootMotorB().setPower(-1.00);
+            } //else if (balls == 2) {
+//                init.getShootMotorA().setPower(-0.96);
+//                init.getShootMotorB().setPower(-0.96);
+//            } else if (balls == 3) {
+//                init.getShootMotorA().setPower(-0.89);
+//                init.getShootMotorB().setPower(-0.89);
+//            } else if (balls == 4) {
+//                init.getShootMotorA().setPower(-0.85);
+//                init.getShootMotorB().setPower(-0.85);
+//            }
+        } else {
+            init.getShootMotorA().setPower(0.0);
+            init.getShootMotorB().setPower(0.0);
+        }
     }
     public void down() {
-
-        mode = "down";
-        target = ITDCons.downAngle;
+        catapultTimer.reset();
+        if (catapultTimer.milliseconds() < 300) {
+            init.getShootMotorA().setPower(1.00);
+            init.getShootMotorB().setPower(1.00);
+        } else {
+            init.getShootMotorA().setPower(0.0);
+            init.getShootMotorB().setPower(0.0);
+        }
     }
-
-
-
-    public void updatePID(Telemetry telemetry) {
-        controller.setPID(p, i, d);
-        int slidePos = init.getShootMotorA().getCurrentPosition();
-        double pid = controller.calculate(slidePos, target);
-        double ff = Math.cos(Math.toRadians(target / ticks_in_degree)) * f;
-
-        double power = pid + ff;
-
-        init.getShootMotorA().setPower(power);
-        init.getShootMotorB().setPower(power);
-
-        telemetry.addData ("power", power);
+    public void hold() {
+        init.getShootMotorA().setPower(0.0);
+        init.getShootMotorB().setPower(0.0);
     }
-
 
     public void  update(Telemetry telemetry) {
 
 
         telemetry.addData(" motA pos: ", init.getShootMotorA().getCurrentPosition());
         telemetry.addData(" motB pos: ", init.getShootMotorB().getCurrentPosition());
-        telemetry.addData("target", target );
-        telemetry.addData("mode", mode);
         telemetry.update();
-
-
-        if (target == 0 && isInUpPos() ){
-            telemetry.addData ("power", 0);
-            outakeOff();
-//        } else if (target ==0){
-//            telemetry.addData ("power", 1);
-//            outakeUp();
-        } else {
-            updatePID(telemetry);
-        }
 
 
 
