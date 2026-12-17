@@ -34,21 +34,32 @@ public class OdomConfig {
     // =========================================================
     // Set false if you already configure offsets somewhere else.
     public static boolean APPLY_POD_OFFSETS = true;
-    public static double POD_X_OFFSET_MM = -74.5;   // X (forward) pod: sideways offset from tracking point, LEFT = +
-    public static double POD_Y_OFFSET_MM = 6.5;   // Y (strafe) pod: forward offset from tracking point, FORWARD = +
+    public static double POD_X_OFFSET_MM = -8;   // X (forward) pod: sideways offset from tracking point, LEFT = +
+    public static double POD_Y_OFFSET_MM = 1;   // Y (strafe) pod: forward offset from tracking point, FORWARD = +
     public static boolean X_POD_REVERSED = true;
     public static boolean Y_POD_REVERSED = true;
     public static double POD_TICKS_PER_MM = 19.89436789; // 4-bar pod. Swingarm pod = 13.26291192
 
     // true = trust the pose that is already in the Pinpoint at start (e.g. carried over from an Auto that
     // used THIS field frame). false = auto-nav stays locked until the first corner reset.
-    public static boolean ASSUME_REFERENCED_AT_START = false;
+    public static boolean ASSUME_REFERENCED_AT_START = true;
     public static double MAX_PLAUSIBLE_SPEED_INPS = 160.0; // faster than this between two reads = pose jump
     public static double OUT_OF_FIELD_TOL_IN = 6.0;        // pose further outside the walls than this = lost
 
     // =========================================================
     // CORNER RESET  (gamepad1 BACK, held)
     // =========================================================
+
+    // Exact manual odometry reset position (inches)
+    // RED alliance reset position (inches)
+    public static double RESET_RED_X_IN = -14.50;
+    public static double RESET_RED_Y_IN = 63;
+    public static double RESET_RED_HEADING_DEG = -90.0;
+
+    // BLUE alliance reset position (inches)
+    public static double RESET_BLUE_X_IN = 14.5;
+    public static double RESET_BLUE_Y_IN = -63;
+    public static double RESET_BLUE_HEADING_DEG = 90.0;
     public static double CORNER_RESET_HOLD_S = 0.5;
     // true  = snap to the nearest 90 deg of the current Pinpoint heading (only if its frame already matches the field)
     // false = use the fixed heading below for your alliance
@@ -64,9 +75,9 @@ public class OdomConfig {
     // =========================================================
     // DRIVE SPEED CALIBRATION  (measured by Odom Tuner page 2: speed / power)
     // =========================================================
-    public static double AXIAL_SPEED_PER_POWER = 50.0;   // in/s at 1.0 forward power
-    public static double LATERAL_SPEED_PER_POWER = 40.0; // in/s at 1.0 strafe power
-    public static double ANGULAR_SPEED_PER_POWER = 4.5;  // rad/s at 1.0 yaw power
+    public static double AXIAL_SPEED_PER_POWER = 73.9;   // in/s at 1.0 forward power
+    public static double LATERAL_SPEED_PER_POWER = 50.8; // in/s at 1.0 strafe power
+    public static double ANGULAR_SPEED_PER_POWER = 6.52;  // rad/s at 1.0 yaw power
     public static double VEL_FILTER_ALPHA = 0.35;        // 1 = no smoothing
 
     // =========================================================
@@ -82,9 +93,9 @@ public class OdomConfig {
     public static double VEL_DEADBAND_INPS = 1.0; // ignore speeds below this (sensor noise)
     public static double ANG_DEADBAND_RADPS = 0.05;
     public static double COMP_ROTATION_GATE_RADPS = 2.0; // no idle strafe-comp while spinning faster than this
-    public static double DRIFT_SPEED_THRESH_INPS = 3.0;  // unwanted speed that counts as "drifting"
+    public static double DRIFT_SPEED_THRESH_INPS = 12.0;  // unwanted speed that counts as "drifting"
     public static double DRIFT_ANG_THRESH_RADPS = 0.15;
-    public static double DRIFT_CONFIRM_S = 0.8;   // drifting this long -> status YELLOW
+    public static double DRIFT_CONFIRM_S = 3;   // drifting this long -> status YELLOW
     public static double DRIFT_FAIL_S = 200.0;      // still drifting after this long -> give up, fall back to manual
 
     // =========================================================
@@ -113,9 +124,9 @@ public class OdomConfig {
     // Flowers sit |FLOWER_ALONG_IN| from the field centre along their wall (from the spec: on the tile seams).
     //   F0 (-A,+72)  F1 (+72,+A)  F2 (-72,-A)  F3 (+A,-72)
     public static double FLOWER_ALONG_IN = 24.0;
-    public static double FLOWER_DOCK_DIST_IN = 13.0;     // wall -> robot centre when docked   (tuner page 5)
+    public static double FLOWER_DOCK_DIST_IN = 17.8;     // wall -> robot centre when docked   (tuner page 5)
     public static double FLOWER_APPROACH_DIST_IN = 30.0; // wall -> robot centre for the lead-in point
-    public static double FLOWER_TANGENT_OFFSET_IN = 0.0; // slide along the wall to line the mechanism up (page 5)
+    public static double FLOWER_TANGENT_OFFSET_IN = 0; // slide along the wall to line the mechanism up (page 5)
     public static double FLOWER_SIDE_OFFSET_DEG = 0.0;   // which side of the robot the flower mechanism is on:
     // 0 front, 90 left, 180 back, -90 right   (page 5)
     public static double FLOWER_COLLECT_S = 1.5;

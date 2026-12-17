@@ -165,6 +165,13 @@ public class OdomTeleOp extends LinearOpMode {
 
     private double backHold = 0, flashUntil = 0;
     private boolean resetLatched = false;
+    // One entry for each flower: F0, F1, F2, F3.
+    private final boolean[] flowerVisited = new boolean[4];
+
+    private static final double ODOM_RESET_HOLD_SECONDS = 1.0;
+
+    private boolean odomResetTriggered = false;
+    private double odomResetStartTime = -1;
 
     private final OdomLib.Btn bX1 = new OdomLib.Btn(), bRB1 = new OdomLib.Btn(), bDL1 = new OdomLib.Btn(),
             bBack2 = new OdomLib.Btn(), bUp2 = new OdomLib.Btn(), bDown2 = new OdomLib.Btn(), bLeft2 = new OdomLib.Btn();
@@ -192,6 +199,9 @@ public class OdomTeleOp extends LinearOpMode {
 
         runtime.reset();
         loopTimer.reset();
+        for (int i = 0; i < flowerVisited.length; i++) {
+            flowerVisited[i] = false;
+        }
         bX1.prime(gamepad1.x);
         bRB1.prime(gamepad1.right_bumper);
         bDL1.prime(gamepad1.dpad_left);
@@ -208,6 +218,7 @@ public class OdomTeleOp extends LinearOpMode {
             tracker.update(dt);
             readLimelight();
             handleOdomInputs();
+            handleEmergencyOdomReset();
             updateNav();
             launcherAndIntake();
             drive();
@@ -419,24 +430,29 @@ public class OdomTeleOp extends LinearOpMode {
     }
 
     private void doCornerReset() {
-        double hDeg;
-        if (OdomConfig.CORNER_SNAP_HEADING) {
-            hDeg = Math.round(Math.toDegrees(tracker.h) / 90.0) * 90.0;
-        } else {
-            hDeg = alliance == ALLIANCE_RED ? OdomConfig.CORNER_HEADING_RED_DEG : OdomConfig.CORNER_HEADING_BLUE_DEG;
-        }
-        int sx, sy;
-        if (tracker.referenced && !tracker.fault) {
-            sx = tracker.x >= 0 ? 1 : -1;
-            sy = tracker.y >= 0 ? 1 : -1;
-        } else if (alliance == ALLIANCE_RED) {
-            sx = OdomConfig.CORNER_DEFAULT_RED_SX;
-            sy = OdomConfig.CORNER_DEFAULT_RED_SY;
-        } else {
-            sx = OdomConfig.CORNER_DEFAULT_BLUE_SX;
-            sy = OdomConfig.CORNER_DEFAULT_BLUE_SY;
-        }
-        tracker.resetToCorner(sx, sy, Math.toRadians(hDeg));
+        boolean isRed = alliance == ALLIANCE_RED; // Use your existing alliance variable here.
+
+        double resetX = isRed
+                ? OdomConfig.RESET_RED_X_IN
+                : OdomConfig.RESET_BLUE_X_IN;
+
+        double resetY = isRed
+                ? OdomConfig.RESET_RED_Y_IN
+                : OdomConfig.RESET_BLUE_Y_IN;
+
+        double resetHeading = isRed
+                ? OdomConfig.RESET_RED_HEADING_DEG
+                : OdomConfig.RESET_BLUE_HEADING_DEG;
+
+        tracker.setPose(
+                resetX,
+                resetY,
+                Math.toRadians(resetHeading)
+        );
+
+        tracker.referenced = true;
+        tracker.refText = "";
+
         assist.driftTimer = 0;
     }
 
@@ -465,16 +481,49 @@ public class OdomTeleOp extends LinearOpMode {
     }
 
     private void beginFlowerLeg() {
-        navFlower = OdomLib.Targets.chooseFlower(tracker.x, tracker.y, farHalf);
+        navFlower = chooseNextFlower();
+
         if (navFlower < 0) {
-            cancelNav("NO FLOWER ENABLED");
+            cancelNav("ALL FLOWERS COLLECTED");
             return;
         }
-        OdomLib.Pose p = OdomLib.Targets.flower(navFlower, OdomConfig.FLOWER_APPROACH_DIST_IN);
+
+        OdomLib.Pose p = OdomLib.Targets.flower(
+                navFlower,
+                OdomConfig.FLOWER_APPROACH_DIST_IN
+        );
+
         follower.start(tracker.pose(), p.x, p.y, p.h, true, 0);
         navState = NavState.FLOWER_APPROACH;
         navTimer.reset();
         intakeActive = true;
+    }
+
+    private int chooseNextFlower() {
+        int bestFlower = -1;
+        double bestDistance = Double.POSITIVE_INFINITY;
+
+        for (int i = 0; i < 4; i++) {
+            if (flowerVisited[i] || !OdomConfig.flowerEnabled(i)) {
+                continue;
+            }
+
+            OdomLib.Pose flowerPose = OdomLib.Targets.flower(
+                    i,
+                    OdomConfig.FLOWER_APPROACH_DIST_IN
+            );
+
+            double dx = flowerPose.x - tracker.x;
+            double dy = flowerPose.y - tracker.y;
+            double distance = Math.hypot(dx, dy);
+
+            if (distance < bestDistance) {
+                bestDistance = distance;
+                bestFlower = i;
+            }
+        }
+
+        return bestFlower;
     }
 
     private void beginShootLeg() {
@@ -496,7 +545,8 @@ public class OdomTeleOp extends LinearOpMode {
         tiltSearch = false;
         flowerAutoPower = 0;
 
-        boolean rb = gamepad2.right_bumper, lb = gamepad2.left_bumper;
+        boolean rb = gamepad1.right_trigger >= 0.5;
+        boolean lb = gamepad1.left_bumper;
         boolean want = rb || lb;
         if (!want) navNeedRelease = false;
         boolean odomOk = tracker.ok();
@@ -524,9 +574,13 @@ public class OdomTeleOp extends LinearOpMode {
                 else if (navNeedRelease) navStatus = "RELEASE BUTTON";
                 else navStatus = "READY";
                 if (want && autoNavEnabled && odomOk && !navNeedRelease) {
-                    navCycleMode = rb;
-                    if (navCycleMode) beginFlowerLeg();
-                    else beginShootLeg();
+                    navCycleMode = lb;
+
+                    if (navCycleMode) {
+                        beginFlowerLeg();
+                    } else {
+                        beginShootLeg();
+                    }
                 }
                 break;
 
@@ -560,8 +614,22 @@ public class OdomTeleOp extends LinearOpMode {
                 flowerAutoPower = OdomConfig.FLOWER_COLLECT_POWER;
                 navStatus = "FLOWER " + navFlower + ": collecting";
                 if (t >= OdomConfig.FLOWER_COLLECT_S) {
-                    OdomLib.Pose a = OdomLib.Targets.flower(navFlower, OdomConfig.FLOWER_APPROACH_DIST_IN);
-                    follower.start(tracker.pose(), a.x, a.y, a.h, false, OdomConfig.DOCK_SPEED_INPS);
+                    flowerVisited[navFlower] = true;
+
+                    OdomLib.Pose a = OdomLib.Targets.flower(
+                            navFlower,
+                            OdomConfig.FLOWER_APPROACH_DIST_IN
+                    );
+
+                    follower.start(
+                            tracker.pose(),
+                            a.x,
+                            a.y,
+                            a.h,
+                            false,
+                            OdomConfig.DOCK_SPEED_INPS
+                    );
+
                     navState = NavState.FLOWER_RETRACT;
                     navTimer.reset();
                 }
@@ -665,7 +733,7 @@ public class OdomTeleOp extends LinearOpMode {
         double mLat = gamepad1.left_stick_x;
         double mYaw = turnspeed * gamepad1.right_stick_x;
 
-        autoAim(gamepad1.right_trigger >= 0.5 || navAimRequested);
+        autoAim(navAimRequested);
 
         boolean manual = false;
         if (aimCmdActive) {
@@ -846,5 +914,47 @@ public class OdomTeleOp extends LinearOpMode {
         if (navState != NavState.IDLE) OdomLib.Overlay.path(c, tracker.pose(), follower.wps, follower.idx);
         OdomLib.Overlay.robot(c, tracker.pose(), tracker.ok() ? "#3F51B5" : "#F44336");
         dashboard.sendTelemetryPacket(packet);
+    }
+    private void handleEmergencyOdomReset() {
+        boolean resetChord = gamepad2.back && gamepad2.start;
+
+        if (!resetChord) {
+            odomResetStartTime = -1;
+            odomResetTriggered = false;
+            return;
+        }
+
+        if (odomResetTriggered) {
+            return;
+        }
+
+        if (odomResetStartTime < 0) {
+            odomResetStartTime = getRuntime();
+        }
+
+        if (getRuntime() - odomResetStartTime >= ODOM_RESET_HOLD_SECONDS) {
+            odomResetTriggered = true;
+
+            // Reset the Pinpoint and its IMU.
+            pinpoint.resetPosAndIMU();
+
+            // Reconfigure the tracker.
+            tracker.configure();
+
+            // Restore the configured starting pose.
+            if (alliance == ALLIANCE_RED) {
+                tracker.setPose(
+                        OdomConfig.RESET_RED_X_IN,
+                        OdomConfig.RESET_RED_Y_IN,
+                        OdomConfig.RESET_RED_HEADING_DEG
+                );
+            } else {
+                tracker.setPose(
+                        OdomConfig.RESET_BLUE_X_IN,
+                        OdomConfig.RESET_BLUE_Y_IN,
+                        OdomConfig.RESET_BLUE_HEADING_DEG
+                );
+            }
+        }
     }
 }

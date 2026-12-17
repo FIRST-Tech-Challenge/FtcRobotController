@@ -757,105 +757,279 @@ public final class OdomLib {
     // (x right, y up, audience at the bottom; same frame as the pose)
     // =========================================================
 
+
     public static final class Overlay {
 
-        private static void rect(Canvas c, double x0, double y0, double x1, double y1) {
-            c.strokePolygon(new double[]{x0, x1, x1, x0}, new double[]{y0, y0, y1, y1});
+        // Field colors
+        private static final String FIELD_BG = "#151D2B";
+        private static final String FIELD_BORDER = "#90A4AE";
+        private static final String GRID = "#344455";
+        private static final String GRID_MAJOR = "#526579";
+        private static final String HIVE = "#263747";
+
+        private static final String RED = "#EF5350";
+        private static final String BLUE = "#42A5F5";
+        private static final String FLOWER = "#FFCA64";
+        private static final String APPROACH = "#80CBC4";
+        private static final String PATH = "#69DB8B";
+        private static final String MUTED = "#78909C";
+
+        private static void rect(Canvas c,
+                                 double x0, double y0,
+                                 double x1, double y1) {
+            c.strokePolygon(
+                    new double[]{x0, x1, x1, x0},
+                    new double[]{y0, y0, y1, y1}
+            );
         }
 
-        /** Static field: walls, tile seams, hive, cells, flowers, loading zones, gardens. */
-        public static void field(Canvas c) {
-            c.setStrokeWidth(1);
-            c.setStroke("#9E9E9E");
-            rect(c, -Field.HALF, -Field.HALF, Field.HALF, Field.HALF);
+        private static void filledRect(Canvas c,
+                                       double x0, double y0,
+                                       double x1, double y1,
+                                       String color) {
+            c.setFill(color);
+            c.fillPolygon(
+                    new double[]{x0, x1, x1, x0},
+                    new double[]{y0, y0, y1, y1}
+            );
+        }
 
-            c.setStroke("#CFCFCF");
+        private static void circle(Canvas c, double x, double y,
+                                   double radius, String color) {
+            c.setStroke(color);
+            c.strokeCircle(x, y, radius);
+        }
+
+        private static void line(Canvas c,
+                                 double x1, double y1,
+                                 double x2, double y2,
+                                 String color, int width) {
+            c.setStroke(color);
+            c.setStrokeWidth(width);
+            c.strokeLine(x1, y1, x2, y2);
+            c.setStrokeWidth(1);
+        }
+
+        private static void cross(Canvas c, double x, double y,
+                                  double size, String color) {
+            line(c, x - size, y, x + size, y, color, 1);
+            line(c, x, y - size, x, y + size, color, 1);
+        }
+
+        /**
+         * Custom field background, grid, structures, and alliance zones.
+         */
+        public static void field(Canvas c) {
+
+            double half = Field.HALF;
+
+            // Main field background
+            filledRect(c, -half, -half, half, half, FIELD_BG);
+
+            // Tile grid
             for (int k = -48; k <= 48; k += 24) {
-                c.strokeLine(k, -Field.HALF, k, Field.HALF);
-                c.strokeLine(-Field.HALF, k, Field.HALF, k);
+
+                String color = (k == 0) ? GRID_MAJOR : GRID;
+
+                line(c, k, -half, k, half, color, k == 0 ? 2 : 1);
+                line(c, -half, k, half, k, color, k == 0 ? 2 : 1);
             }
 
-            c.setStroke("#607D8B");
-            rect(c, -Field.HIVE_HALF_X, -Field.HIVE_HALF_Y, Field.HIVE_HALF_X, Field.HIVE_HALF_Y);
+            // Field boundary
+            c.setStroke(FIELD_BORDER);
+            c.setStrokeWidth(2);
+            rect(c, -half, -half, half, half);
+            c.setStrokeWidth(1);
 
-            double hl = 6.02, hw = 10.0, cy = Field.CELL_CENTER_Y, cx = Field.HIVE_CENTER_X;
-            c.setStroke("#E53935");
+            // Centre point
+            circle(c, 0, 0, 2.0, GRID_MAJOR);
+
+            // Hive structure
+            filledRect(
+                    c,
+                    -Field.HIVE_HALF_X,
+                    -Field.HIVE_HALF_Y,
+                    Field.HIVE_HALF_X,
+                    Field.HIVE_HALF_Y,
+                    HIVE
+            );
+
+            c.setStroke("#607D8B");
+            rect(
+                    c,
+                    -Field.HIVE_HALF_X,
+                    -Field.HIVE_HALF_Y,
+                    Field.HIVE_HALF_X,
+                    Field.HIVE_HALF_Y
+            );
+
+            // Cell locations
+            double hl = 6.02;
+            double hw = 10.0;
+            double cy = Field.CELL_CENTER_Y;
+            double cx = Field.HIVE_CENTER_X;
+
+            c.setStroke(RED);
             rect(c, -cx - hw, cy - hl, -cx + hw, cy + hl);
             rect(c, -cx - hw, -cy - hl, -cx + hw, -cy + hl);
-            c.setStroke("#1E88E5");
+
+            c.setStroke(BLUE);
             rect(c, cx - hw, cy - hl, cx + hw, cy + hl);
             rect(c, cx - hw, -cy - hl, cx + hw, -cy + hl);
 
-            c.setFill("#FFA000");
+            // Flowers
             for (int i = 0; i < 4; i++) {
-                double[] fp = Field.flowerPos(i, OdomConfig.FLOWER_ALONG_IN);
-                double[] n = Field.flowerNormal(i);
-                c.fillCircle(fp[0] + n[0] * 2.0, fp[1] + n[1] * 2.0, 2.0);
+
+                double[] fp = Field.flowerPos(
+                        i,
+                        OdomConfig.FLOWER_ALONG_IN
+                );
+
+                double[] normal = Field.flowerNormal(i);
+
+                boolean enabled = OdomConfig.flowerEnabled(i);
+                String color = enabled ? FLOWER : MUTED;
+
+                c.setFill(color);
+                c.fillCircle(
+                        fp[0] + normal[0] * 2.0,
+                        fp[1] + normal[1] * 2.0,
+                        2.8
+                );
+
+                circle(c, fp[0], fp[1], 4.0, color);
             }
 
-            c.setStroke("#E53935");
-            rect(c, -72, 24, -61, 48);   // red loading zone
-            rect(c, -72, -72, -49, -70); // red garden
-            c.setStroke("#1E88E5");
-            rect(c, 61, -48, 72, -24);   // blue loading zone
-            rect(c, 49, 70, 72, 72);     // blue garden
+            // Red loading zone and garden
+            c.setStroke(RED);
+            rect(c, -72, 24, -61, 48);
+            rect(c, -72, -72, -49, -70);
+
+            // Blue loading zone and garden
+            c.setStroke(BLUE);
+            rect(c, 61, -48, 72, -24);
+            rect(c, 49, 70, 72, 72);
         }
 
-        /** Shooting spots and flower approach / dock points. */
+        /**
+         * Shooting targets and flower navigation points.
+         */
         public static void targets(Canvas c) {
-            for (int k = 0; k < 4; k++) {
-                Pose s = Targets.shoot(k);
-                c.setStroke(k <= 1 ? "#EF9A9A" : "#90CAF9");
-                c.strokeCircle(s.x, s.y, 2.5);
-                c.strokeLine(s.x, s.y, s.x + 6 * Math.cos(s.h), s.y + 6 * Math.sin(s.h));
-            }
-            c.setStroke("#FFCC80");
+
+            // Shooting locations
             for (int i = 0; i < 4; i++) {
-                Pose a = Targets.flower(i, OdomConfig.FLOWER_APPROACH_DIST_IN);
-                Pose d = Targets.flower(i, OdomConfig.FLOWER_DOCK_DIST_IN);
-                c.strokeCircle(a.x, a.y, 1.5);
-                c.strokeLine(a.x, a.y, d.x, d.y);
-                c.strokeCircle(d.x, d.y, 2.0);
+
+                Pose s = Targets.shoot(i);
+                String color = i <= 1 ? RED : BLUE;
+
+                circle(c, s.x, s.y, 3.0, color);
+                circle(c, s.x, s.y, 1.4, color);
+
+                double hx = s.x + 7 * Math.cos(s.h);
+                double hy = s.y + 7 * Math.sin(s.h);
+
+                line(c, s.x, s.y, hx, hy, color, 1);
+            }
+
+            // Flower approach and docking positions
+            for (int i = 0; i < 4; i++) {
+
+                Pose a = Targets.flower(
+                        i,
+                        OdomConfig.FLOWER_APPROACH_DIST_IN
+                );
+
+                Pose d = Targets.flower(
+                        i,
+                        OdomConfig.FLOWER_DOCK_DIST_IN
+                );
+
+                boolean enabled = OdomConfig.flowerEnabled(i);
+                String color = enabled ? FLOWER : MUTED;
+
+                line(c, a.x, a.y, d.x, d.y, APPROACH, 1);
+
+                circle(c, a.x, a.y, 2.0, APPROACH);
+                cross(c, a.x, a.y, 1.0, APPROACH);
+
+                circle(c, d.x, d.y, 2.5, color);
             }
         }
 
-        public static void path(Canvas c, Pose robot, List<double[]> wps, int fromIdx) {
+        /**
+         * Draw the planned navigation path.
+         */
+        public static void path(Canvas c, Pose robot,
+                                List<double[]> wps, int fromIdx) {
+
             if (wps == null || wps.isEmpty()) return;
-            int n = wps.size() - Math.min(fromIdx, wps.size() - 1);
-            double[] xs = new double[n + 1];
-            double[] ys = new double[n + 1];
+
+            int start = Math.max(0, Math.min(fromIdx, wps.size() - 1));
+            int count = wps.size() - start;
+
+            double[] xs = new double[count + 1];
+            double[] ys = new double[count + 1];
+
             xs[0] = robot.x;
             ys[0] = robot.y;
-            for (int i = 0; i < n; i++) {
-                double[] w = wps.get(fromIdx + i);
+
+            for (int i = 0; i < count; i++) {
+                double[] w = wps.get(start + i);
                 xs[i + 1] = w[0];
                 ys[i + 1] = w[1];
             }
-            c.setStroke("#4CAF50");
+
+            c.setStroke(PATH);
             c.setStrokeWidth(2);
             c.strokePolyline(xs, ys);
             c.setStrokeWidth(1);
-            double[] g = wps.get(wps.size() - 1);
-            c.setFill("#4CAF50");
-            c.fillCircle(g[0], g[1], 1.5);
+
+            double[] goal = wps.get(wps.size() - 1);
+
+            circle(c, goal[0], goal[1], 3.0, PATH);
+            cross(c, goal[0], goal[1], 1.5, PATH);
         }
 
+        /**
+         * Draw robot outline and heading.
+         */
         public static void robot(Canvas c, Pose p, String color) {
-            double f = OdomConfig.ROBOT_FRONT_IN, b = OdomConfig.ROBOT_BACK_IN;
-            double l = OdomConfig.ROBOT_LEFT_IN, r = OdomConfig.ROBOT_RIGHT_IN;
-            double[][] loc = {{f, l}, {f, -r}, {-b, -r}, {-b, l}};
-            double cs = Math.cos(p.h), sn = Math.sin(p.h);
+
+            double f = OdomConfig.ROBOT_FRONT_IN;
+            double b = OdomConfig.ROBOT_BACK_IN;
+            double l = OdomConfig.ROBOT_LEFT_IN;
+            double r = OdomConfig.ROBOT_RIGHT_IN;
+
+            double[][] local = {
+                    {f, l},
+                    {f, -r},
+                    {-b, -r},
+                    {-b, l}
+            };
+
+            double cos = Math.cos(p.h);
+            double sin = Math.sin(p.h);
+
             double[] xs = new double[4];
             double[] ys = new double[4];
+
             for (int i = 0; i < 4; i++) {
-                xs[i] = p.x + loc[i][0] * cs - loc[i][1] * sn;
-                ys[i] = p.y + loc[i][0] * sn + loc[i][1] * cs;
+                xs[i] = p.x + local[i][0] * cos - local[i][1] * sin;
+                ys[i] = p.y + local[i][0] * sin + local[i][1] * cos;
             }
+
             c.setStroke(color);
             c.setStrokeWidth(2);
             c.strokePolygon(xs, ys);
-            c.strokeLine(p.x, p.y, p.x + (f + 3) * cs, p.y + (f + 3) * sn); // heading line
             c.setStrokeWidth(1);
+
+            double hx = p.x + (f + 4) * cos;
+            double hy = p.y + (f + 4) * sin;
+
+            line(c, p.x, p.y, hx, hy, color, 2);
+
+            c.setFill(color);
+            c.fillCircle(p.x, p.y, 1.5);
         }
     }
 }
