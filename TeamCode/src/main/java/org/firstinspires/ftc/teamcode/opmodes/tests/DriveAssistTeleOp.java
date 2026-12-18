@@ -148,6 +148,15 @@ public class DriveAssistTeleOp extends LinearOpMode {
     private static final double LED_GREEN = 0.500;
     private static final double LED_BLUE = 0.611;
 
+    // Trapezoidal drive smoothing
+    private double smoothAx = 0;
+    private double smoothLat = 0;
+    private double smoothYaw = 0;
+
+    // Maximum input acceleration per second
+    private static final double DRIVE_ACCEL = 2.5;
+    private static final double DRIVE_DECEL = 3.5;
+
     // =========================================================
     // LAUNCH BLOCK REASONS
     // =========================================================
@@ -808,7 +817,7 @@ public class DriveAssistTeleOp extends LinearOpMode {
         // Auto aim takes priority when requested.
         autoAim(gamepad1.right_trigger >= 0.5);
 
-        if (aimCmdActive) {
+        if (aimCmdActive || AUTOLAUNCH) {
 
             // Limelight aiming retains manual lateral movement.
             assist.passthrough(
@@ -884,6 +893,8 @@ public class DriveAssistTeleOp extends LinearOpMode {
         // Feeder.
         if (gamepad1.left_trigger >= 0.3 || AUTOLAUNCH) {
             feeder.setPosition(0.04);
+            aimAxialCmd = 0;
+            aimYawCmd = 0;
         } else {
             feeder.setPosition(0.3);
         }
