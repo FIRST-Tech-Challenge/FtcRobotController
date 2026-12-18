@@ -4,8 +4,10 @@ import com.acmerobotics.roadrunner.Pose2d;
 import com.qualcomm.robotcore.hardware.HardwareMap;
 import org.firstinspires.ftc.robotcore.external.Telemetry;
 import org.firstinspires.ftc.robotcore.external.hardware.camera.WebcamName;
+import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
 import org.firstinspires.ftc.vision.VisionPortal;
 import org.firstinspires.ftc.vision.apriltag.AprilTagDetection;
+import org.firstinspires.ftc.vision.apriltag.AprilTagLibrary;
 import org.firstinspires.ftc.vision.apriltag.AprilTagProcessor;
 import org.firstinspires.ftc.vision.apriltag.AprilTagSingleDetection;
 
@@ -17,7 +19,7 @@ public class AprilTagLocator {
     private final Telemetry telemetry;
     private AprilTagProcessor aprilTagProcessor;
     private VisionPortal visionPortal;
-    private static final String CAMERA_NAME = "Webcam 1";
+    private final String cameraName = "Webcam 1";
     private final FieldState fieldState;
 
     // Параметры камеры
@@ -25,10 +27,19 @@ public class AprilTagLocator {
     private final double camOffsetY;
     private final double camHeight;
     private final double camPitch;
+    private final double heightThreshold;  // Порог высоты тега (дюймы)
+
+    // Диапазон ID тегов текущего сезона (ЗОВ ПРИРОДЫ)
+    private static final int TAG_ID_MIN = 30;
+    private static final int TAG_ID_MAX = 45;
+    // Реальный физический размер тега (дюймы) — уточните по регламенту!
+    private static final double TAG_SIZE_INCH = 3.25;
 
     public AprilTagLocator(HardwareMap hardwareMap, Telemetry telemetry,
                            FieldState fieldState,
-                           double camOffsetX, double camOffsetY, double camHeight, double camPitch) {
+                           double camOffsetX, double camOffsetY,
+                           double camHeight, double camPitch,
+                           double heightThreshold) {
         this.hardwareMap = hardwareMap;
         this.telemetry = telemetry;
         this.fieldState = fieldState;
@@ -36,24 +47,36 @@ public class AprilTagLocator {
         this.camOffsetY = camOffsetY;
         this.camHeight = camHeight;
         this.camPitch = camPitch;
+        this.heightThreshold = heightThreshold;
     }
 
     public void initCamera() {
-        aprilTagProcessor = new AprilTagProcessor.Builder().build();
+        // Собираем библиотеку тегов: ID 30-45 (сезон ЗОВ ПРИРОДЫ)
+        AprilTagLibrary.Builder libBuilder = new AprilTagLibrary.Builder();
+        for (int id = TAG_ID_MIN; id <= TAG_ID_MAX; id++) {
+            libBuilder.addTag(id, "Tag " + id, TAG_SIZE_INCH, DistanceUnit.INCH);
+        }
+        AprilTagLibrary library = libBuilder.build();
+
+        aprilTagProcessor = new AprilTagProcessor.Builder()
+                .setTagLibrary(library)
+                .build();
+
         visionPortal = new VisionPortal.Builder()
-                .setCamera(hardwareMap.get(WebcamName.class, CAMERA_NAME))
+                .setCamera(hardwareMap.get(WebcamName.class, cameraName))
                 .addProcessor(aprilTagProcessor)
                 .build();
     }
 
     /**
-     * Найти начальную позу по первому попавшемуся тегу
+     * Блокирующий поиск начальной позы (ждёт до 10 секунд).
+     * Использует только теги в ВЕРХНЕМ положении.
      */
     @SuppressWarnings("BusyWait")
     public Pose2d findInitialPose() {
         if (visionPortal == null) initCamera();
 
-        telemetry.addLine("Наведите камеру на любой тег...");
+        telemetry.addLine("Наведите камеру на любой тег (верхнее положение)...");
         telemetry.update();
 
         AprilTagSingleDetection targetDetection = null;
@@ -65,12 +88,15 @@ public class AprilTagLocator {
                 if (detection instanceof AprilTagSingleDetection) {
                     AprilTagSingleDetection single = (AprilTagSingleDetection) detection;
                     if (fieldState.hasTag(single.id) && single.ftcPose != null) {
-                        targetDetection = single;
-                        break;
+                        double tagHeight = calculateTagHeight(single);
+                        if (tagHeight >= heightThreshold) {
+                            targetDetection = single;
+                            break;
+                        }
                     }
                 }
             }
-            telemetry.addLine("Поиск любого тега...");
+            telemetry.addLine("Поиск тега в верхнем положении...");
             telemetry.update();
             try { Thread.sleep(50); } catch (InterruptedException e) { break; }
         }
@@ -82,16 +108,53 @@ public class AprilTagLocator {
         }
 
         Pose2d pose = calculateRobotPose(targetDetection);
+        if (pose == null) {
+            telemetry.addLine("Не удалось рассчитать позу! Старт с (0,0,0)");
+            telemetry.update();
+            return new Pose2d(0, 0, 0);
+        }
         telemetry.addData("Стартовый тег", "ID %d", targetDetection.id);
         telemetry.addData("Начальная поза", "X: %.2f, Y: %.2f, H: %.1f°",
                 pose.position.x, pose.position.y, Math.toDegrees(pose.heading.toDouble()));
         telemetry.update();
-
         return pose;
     }
 
     /**
-     * Получить коррекцию позы с автоматическим определением высоты тега
+     * Неблокирующий поиск: проверяет теги ОДИН РАЗ.
+     * Возвращает позу, если виден тег в верхнем положении, иначе null.
+     */
+    public Pose2d tryFindInitialPose() {
+        if (visionPortal == null) initCamera();
+
+        List<AprilTagDetection> detections = aprilTagProcessor.getDetections();
+        for (AprilTagDetection detection : detections) {
+            if (detection instanceof AprilTagSingleDetection) {
+                AprilTagSingleDetection single = (AprilTagSingleDetection) detection;
+                if (fieldState.hasTag(single.id) && single.ftcPose != null) {
+                    double tagHeight = calculateTagHeight(single);
+                    if (tagHeight >= heightThreshold) {
+                        Pose2d pose = calculateRobotPose(single);
+                        if (pose != null) {
+                            telemetry.addData("Тег найден сразу", "ID %d", single.id);
+                            telemetry.addData("Начальная поза", "X: %.2f, Y: %.2f, H: %.1f°",
+                                    pose.position.x, pose.position.y,
+                                    Math.toDegrees(pose.heading.toDouble()));
+                            telemetry.update();
+                            return pose;
+                        }
+                    }
+                }
+            }
+        }
+
+        telemetry.addLine("Тег в верхнем положении не виден — старт с (0,0,0)");
+        telemetry.update();
+        return null;
+    }
+
+    /**
+     * Коррекция по всем видимым тегам (только верхнее положение).
      */
     public Pose2d getCorrectionPose() {
         if (visionPortal == null) return null;
@@ -106,13 +169,16 @@ public class AprilTagLocator {
             if (detection instanceof AprilTagSingleDetection) {
                 AprilTagSingleDetection single = (AprilTagSingleDetection) detection;
                 if (fieldState.hasTag(single.id) && single.ftcPose != null) {
-                    Pose2d pose = calculateRobotPose(single);
-                    if (pose != null) {
-                        sumX += pose.position.x;
-                        sumY += pose.position.y;
-                        sumSin += Math.sin(pose.heading.toDouble());
-                        sumCos += Math.cos(pose.heading.toDouble());
-                        validSamples++;
+                    double tagHeight = calculateTagHeight(single);
+                    if (tagHeight >= heightThreshold) {
+                        Pose2d pose = calculateRobotPose(single);
+                        if (pose != null) {
+                            sumX += pose.position.x;
+                            sumY += pose.position.y;
+                            sumSin += Math.sin(pose.heading.toDouble());
+                            sumCos += Math.cos(pose.heading.toDouble());
+                            validSamples++;
+                        }
                     }
                 }
             }
@@ -128,13 +194,10 @@ public class AprilTagLocator {
     }
 
     /**
-     * Вычислить позу робота с автоматическим определением высоты тега
+     * Вычислить позу робота по одному тегу.
      */
     private Pose2d calculateRobotPose(AprilTagSingleDetection detection) {
-        // Вычисляем высоту тега над полом
         double tagHeight = calculateTagHeight(detection);
-
-        // Получаем координаты тега в зависимости от его высоты
         FieldState.TagLocation tagLoc = fieldState.getTagByHeight(detection.id, tagHeight);
         if (tagLoc == null) return null;
 
@@ -142,33 +205,28 @@ public class AprilTagLocator {
         double relZ = detection.ftcPose.z;
         double relYawRad = Math.toRadians(detection.ftcPose.yaw);
 
-        // Корректировка дистанции с учётом наклона камеры
         double pitchRad = Math.toRadians(camPitch);
         double correctedRelZ = relZ * Math.cos(pitchRad) - camHeight * Math.sin(pitchRad);
 
-        // Глобальный угол робота
         double robotHeading = tagLoc.heading - relYawRad + Math.PI;
         robotHeading = normalizeAngle(robotHeading);
 
-        // Глобальные координаты камеры
         double camX = tagLoc.x - (correctedRelZ * Math.cos(robotHeading) - relX * Math.sin(robotHeading));
         double camY = tagLoc.y - (correctedRelZ * Math.sin(robotHeading) + relX * Math.cos(robotHeading));
 
-        // Пересчёт камеры -> центр робота
         double globalOffX = camOffsetX * Math.cos(robotHeading) - camOffsetY * Math.sin(robotHeading);
         double globalOffY = camOffsetX * Math.sin(robotHeading) + camOffsetY * Math.cos(robotHeading);
 
         double robotX = camX - globalOffX;
         double robotY = camY - globalOffY;
 
-        // Отладочная телеметрия
         telemetry.addData("Тег ID", "%d (высота: %.1f\")", detection.id, tagHeight);
 
         return new Pose2d(robotX, robotY, robotHeading);
     }
 
     /**
-     * Вычислить высоту тега над полом по данным камеры
+     * Высота тега над полом по данным камеры.
      */
     private double calculateTagHeight(AprilTagSingleDetection detection) {
         double pitchRad = Math.toRadians(camPitch);
