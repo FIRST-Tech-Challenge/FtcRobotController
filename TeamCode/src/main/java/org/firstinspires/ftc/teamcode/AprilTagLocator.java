@@ -4,10 +4,14 @@ import com.acmerobotics.roadrunner.Pose2d;
 import com.qualcomm.robotcore.hardware.HardwareMap;
 import org.firstinspires.ftc.robotcore.external.Telemetry;
 import org.firstinspires.ftc.robotcore.external.hardware.camera.WebcamName;
+import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
 import org.firstinspires.ftc.vision.VisionPortal;
 import org.firstinspires.ftc.vision.apriltag.AprilTagDetection;
+import org.firstinspires.ftc.vision.apriltag.AprilTagLibrary;
 import org.firstinspires.ftc.vision.apriltag.AprilTagProcessor;
 import org.firstinspires.ftc.vision.apriltag.AprilTagSingleDetection;
+import org.firstinspires.ftc.teamcode.RoadRunner.PinpointLocalizer;
+
 
 import java.util.List;
 
@@ -17,7 +21,7 @@ public class AprilTagLocator {
     private final Telemetry telemetry;
     private AprilTagProcessor aprilTagProcessor;
     private VisionPortal visionPortal;
-    private static final String CAMERA_NAME = "Webcam 1";
+    private String cameraName = "Webcam 1";
     private final FieldState fieldState;
 
     // Параметры камеры
@@ -39,9 +43,20 @@ public class AprilTagLocator {
     }
 
     public void initCamera() {
-        aprilTagProcessor = new AprilTagProcessor.Builder().build();
+        // Собираем библиотеку: стандартные 36h11 + наши ID 30-45
+        AprilTagLibrary.Builder libBuilder = new AprilTagLibrary.Builder();
+        for (int id = 30; id <= 45; id++) {
+            // 2.0 и 2.0 — ширина и высота тега в дюймах (стандарт FTC)
+            libBuilder.addTag(id, "Tag " + id, 2.0, DistanceUnit.INCH);
+        }
+        AprilTagLibrary library = libBuilder.build();
+
+        aprilTagProcessor = new AprilTagProcessor.Builder()
+                .setTagLibrary(library)   // ← ключевая строка
+                .build();
+
         visionPortal = new VisionPortal.Builder()
-                .setCamera(hardwareMap.get(WebcamName.class, CAMERA_NAME))
+                .setCamera(hardwareMap.get(WebcamName.class, cameraName))
                 .addProcessor(aprilTagProcessor)
                 .build();
     }
@@ -82,12 +97,44 @@ public class AprilTagLocator {
         }
 
         Pose2d pose = calculateRobotPose(targetDetection);
+        if (pose == null) {
+            telemetry.addLine("Не удалось рассчитать позу! Старт с (0,0,0)");
+            telemetry.update();
+            return new Pose2d(0, 0, 0);
+        }
         telemetry.addData("Стартовый тег", "ID %d", targetDetection.id);
         telemetry.addData("Начальная поза", "X: %.2f, Y: %.2f, H: %.1f°",
                 pose.position.x, pose.position.y, Math.toDegrees(pose.heading.toDouble()));
         telemetry.update();
-
         return pose;
+    }
+    /**
+     * Попытаться найти тег один раз (не блокирует).
+     * Возвращает позу, если тег виден, или null, если нет.
+     */
+    public Pose2d tryFindInitialPose() {
+        if (visionPortal == null) initCamera();
+
+        List<AprilTagDetection> detections = aprilTagProcessor.getDetections();
+        for (AprilTagDetection detection : detections) {
+            if (detection instanceof AprilTagSingleDetection) {
+                AprilTagSingleDetection single = (AprilTagSingleDetection) detection;
+                if (fieldState.hasTag(single.id) && single.ftcPose != null) {
+                    Pose2d pose = calculateRobotPose(single);
+                    if (pose != null) {
+                        telemetry.addData("Тег найден сразу", "ID %d", single.id);
+                        telemetry.addData("Начальная поза", "X: %.2f, Y: %.2f, H: %.1f°",
+                                pose.position.x, pose.position.y, Math.toDegrees(pose.heading.toDouble()));
+                        telemetry.update();
+                        return pose;
+                    }
+                }
+            }
+        }
+
+        telemetry.addLine("Тег не виден — старт с (0,0,0)");
+        telemetry.update();
+        return null;
     }
 
     /**
