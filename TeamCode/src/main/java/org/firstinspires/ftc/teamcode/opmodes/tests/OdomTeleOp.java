@@ -730,6 +730,10 @@ public class OdomTeleOp extends LinearOpMode {
         if (bX1.hit(gamepad1.x)) launcherActive = !launcherActive;
         launcher.setVelocity(launcherActive ? vel : 0);
 
+        if (gamepad2.right_trigger >= 0.7) {
+            launcher.setVelocity(-vel);
+        }
+
         // Left trigger = retract feeder (launch), otherwise extend. D-pad = fine adjustment.
         if ((gamepad1.left_trigger >= 0.3) || AUTOLAUNCH) {
             feeder.setPosition(0.04);
@@ -748,7 +752,7 @@ public class OdomTeleOp extends LinearOpMode {
             intake.setPower(0);
             transfer.setPower(0);
         }
-        if (gamepad1.left_bumper) intake.setPower(-intakePower);
+        if (gamepad1.left_bumper || gamepad2.left_bumper) intake.setPower(-intakePower);
 
         // Flower: manual (gamepad2 A/B) wins, otherwise the auto-cycle may drive it.
         if (gamepad2.a) flower.setPower(flowerToggle);
