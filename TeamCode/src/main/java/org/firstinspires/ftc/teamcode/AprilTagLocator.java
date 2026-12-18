@@ -27,7 +27,7 @@ public class AprilTagLocator {
     private final double camOffsetY;
     private final double camHeight;
     private final double camPitch;
-    private final double heightThreshold;  // Порог высоты тега (дюймы)
+    private final double HEIGHT_THRESHOLD;  // Порог высоты тега (дюймы)
 
     // Диапазон ID тегов текущего сезона (ЗОВ ПРИРОДЫ)
     private static final int TAG_ID_MIN = 30;
@@ -39,7 +39,7 @@ public class AprilTagLocator {
                            FieldState fieldState,
                            double camOffsetX, double camOffsetY,
                            double camHeight, double camPitch,
-                           double heightThreshold) {
+                           double HEIGHT_THRESHOLD) {
         this.hardwareMap = hardwareMap;
         this.telemetry = telemetry;
         this.fieldState = fieldState;
@@ -47,7 +47,7 @@ public class AprilTagLocator {
         this.camOffsetY = camOffsetY;
         this.camHeight = camHeight;
         this.camPitch = camPitch;
-        this.heightThreshold = heightThreshold;
+        this.HEIGHT_THRESHOLD = HEIGHT_THRESHOLD;
     }
 
     public void initCamera() {
@@ -89,7 +89,7 @@ public class AprilTagLocator {
                     AprilTagSingleDetection single = (AprilTagSingleDetection) detection;
                     if (fieldState.hasTag(single.id) && single.ftcPose != null) {
                         double tagHeight = calculateTagHeight(single);
-                        if (tagHeight >= heightThreshold) {
+                        if (tagHeight >= HEIGHT_THRESHOLD) {
                             targetDetection = single;
                             break;
                         }
@@ -133,7 +133,7 @@ public class AprilTagLocator {
                 AprilTagSingleDetection single = (AprilTagSingleDetection) detection;
                 if (fieldState.hasTag(single.id) && single.ftcPose != null) {
                     double tagHeight = calculateTagHeight(single);
-                    if (tagHeight >= heightThreshold) {
+                    if (tagHeight >= HEIGHT_THRESHOLD) {
                         Pose2d pose = calculateRobotPose(single);
                         if (pose != null) {
                             telemetry.addData("Тег найден сразу", "ID %d", single.id);
@@ -170,7 +170,7 @@ public class AprilTagLocator {
                 AprilTagSingleDetection single = (AprilTagSingleDetection) detection;
                 if (fieldState.hasTag(single.id) && single.ftcPose != null) {
                     double tagHeight = calculateTagHeight(single);
-                    if (tagHeight >= heightThreshold) {
+                    if (tagHeight >= HEIGHT_THRESHOLD) {
                         Pose2d pose = calculateRobotPose(single);
                         if (pose != null) {
                             sumX += pose.position.x;
