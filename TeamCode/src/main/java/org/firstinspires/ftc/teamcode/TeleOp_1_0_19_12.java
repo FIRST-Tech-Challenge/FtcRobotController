@@ -100,7 +100,7 @@ public class TeleOp_1_0_19_12 extends OpMode {
 
         // Пример: тег 11 имеет разные координаты в низком и высоком положении
         // Формат: addTag(id, lowX, lowY, highX, highY, heading)
-        fieldState.addTag(11, -61.0, -89.0, -61.0, -89.0, Math.toRadians(90));
+        fieldState.addTag(11, -61.0, -89.0, -61.0, -890, Math.toRadians(90));
         fieldState.addTag(12, -61.0, -45.0, -61.0, -45.0, Math.toRadians(90));
         fieldState.addTag(13, -61.0, 0.0, -61.0, 0.0, Math.toRadians(90));
         fieldState.addTag(14, 61.0, -89.0, 61.0, -89.0, Math.toRadians(90));
