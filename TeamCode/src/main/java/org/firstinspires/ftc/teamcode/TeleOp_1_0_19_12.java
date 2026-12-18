@@ -95,7 +95,7 @@ public class TeleOp_1_0_19_12 extends OpMode {
 
         servoPushka = hardwareMap.get(Servo.class, "servoPushka");
         servoPushka.setDirection(Servo.Direction.REVERSE);
-        servoPushka.setPosition(0.0);
+
 
         // Мотор и серва туннеля
         motorTunnel = hardwareMap.get(DcMotor.class, "motorTunnel");
@@ -103,12 +103,12 @@ public class TeleOp_1_0_19_12 extends OpMode {
         motorTunnel.setPower(0);
 
         servoTunnel = hardwareMap.get(CRServo.class, "servoTunnel");
-        servoTunnel.setDirection(CRServo.Direction.FORWARD);
+        servoTunnel.setDirection(CRServo.Direction.REVERSE);
         servoTunnel.setPower(0);
 
         // Мотор захвата
         motorZaxvat = hardwareMap.get(DcMotor.class, "motorZaxvat");
-        motorZaxvat.setDirection(DcMotor.Direction.FORWARD);
+        motorZaxvat.setDirection(DcMotor.Direction.REVERSE);
         motorZaxvat.setPower(0);
 
         // AprilTags
@@ -116,27 +116,27 @@ public class TeleOp_1_0_19_12 extends OpMode {
         fieldState = new FieldState("Автоопределение высоты");
         // Формат: addTag(id, lowX, lowY, highX, highY, heading)
         // ЗАМЕНИТЕ НА РЕАЛЬНЫЕ ID И КООРДИНАТЫ ВАШЕГО СЕЗОНА
-        fieldState.addTag(30, -61.0, -89.0, -61.0, -89.0, Math.toRadians(90));
-        fieldState.addTag(31, -61.0, -45.0, -61.0, -45.0, Math.toRadians(90));
-        fieldState.addTag(32, -61.0,   0.0, -61.0,   0.0, Math.toRadians(90));
-        fieldState.addTag(33,  61.0, -89.0,  61.0, -89.0, Math.toRadians(90));
-        fieldState.addTag(34,  61.0, -45.0,  61.0, -45.0, Math.toRadians(90));
-        fieldState.addTag(35,  61.0,   0.0,  61.0,   0.0, Math.toRadians(90));
-        fieldState.addTag(36, -61.0, -89.0, -61.0, -89.0, Math.toRadians(90));
-        fieldState.addTag(37, -61.0, -45.0, -61.0, -45.0, Math.toRadians(90));
-        fieldState.addTag(38, -61.0,   0.0, -61.0,   0.0, Math.toRadians(90));
-        fieldState.addTag(39,  61.0, -89.0,  61.0, -89.0, Math.toRadians(90));
-        fieldState.addTag(40,  61.0, -45.0,  61.0, -45.0, Math.toRadians(90));
-        fieldState.addTag(41,  61.0,   0.0,  61.0,   0.0, Math.toRadians(90));
-        fieldState.addTag(42, -61.0, -89.0, -61.0, -89.0, Math.toRadians(90));
-        fieldState.addTag(43, -61.0, -45.0, -61.0, -45.0, Math.toRadians(90));
-        fieldState.addTag(44, -61.0,   0.0, -61.0,   0.0, Math.toRadians(90));
-        fieldState.addTag(45,  61.0, -89.0,  61.0, -89.0, Math.toRadians(90));
+        fieldState.addTag(30, 0, 0, 13.11, 6.26, Math.toRadians(90));
+        fieldState.addTag(31, 0, 0, 13.11, 10, Math.toRadians(90));
+        fieldState.addTag(32, 0,   0.0, 13.11,   15.51, Math.toRadians(90));
+        fieldState.addTag(33,  0, 0,  13.11, 19.25, Math.toRadians(90));
+        fieldState.addTag(34,  0, 0,  -13.11, 19.25, Math.toRadians(90));
+        fieldState.addTag(35,  0,   0.0,  -13.11,   15.51, Math.toRadians(90));
+        fieldState.addTag(36, 0, 0, -13.11, 10, Math.toRadians(90));
+        fieldState.addTag(37, 0, 0, -13.11, 6.26, Math.toRadians(90));
+        fieldState.addTag(38, 0,   0, -13.11,   -6.26, Math.toRadians(90));
+        fieldState.addTag(39,  0, 0,  -13.11, -10, Math.toRadians(90));
+        fieldState.addTag(40,  0, 0,  -13.11, -15.51, Math.toRadians(90));
+        fieldState.addTag(41,  0,   0,  -13.11,   19.25, Math.toRadians(90));
+        fieldState.addTag(42, 0, 0, 13.11, -19.25, Math.toRadians(90));
+        fieldState.addTag(43, 0, 0, 13.11, -15.51, Math.toRadians(90));
+        fieldState.addTag(44, 0,   0, 13.11,   -10, Math.toRadians(90));
+        fieldState.addTag(45,  0, 0,  13.11, -6.26, Math.toRadians(90));
         fieldState.setHeightThreshold(HEIGHT_THRESHOLD);
 
         // Инициализация AprilTag локатора
         tagLocator = new AprilTagLocator(hardwareMap, telemetry, fieldState,
-                CAM_OFFSET_X, CAM_OFFSET_Y, CAM_HEIGHT, CAM_PITCH);
+                CAM_OFFSET_X, CAM_OFFSET_Y, CAM_HEIGHT, CAM_PITCH, HEIGHT_THRESHOLD);
 
         // НЕБЛОКИРУЮЩИЙ поиск тега до старта
         Pose2d initialPose = tagLocator.findInitialPose();
@@ -191,15 +191,15 @@ public class TeleOp_1_0_19_12 extends OpMode {
         dpadLeftWasPressed = gamepad1.dpad_left;
 
 
-        if (gamepad1.right_bumper && !rightBumperWasPressed) {
+        if (gamepad1.left_bumper && !rightBumperWasPressed) {
             servoPushkaPosition = Math.min(4, servoPushkaPosition + 1);
         }
-        rightBumperWasPressed = gamepad1.right_bumper;
+        rightBumperWasPressed = gamepad1.left_bumper;
 
-        if (gamepad1.left_bumper && !leftBumperWasPressed) {
+        if (gamepad1.right_bumper && !leftBumperWasPressed) {
             servoPushkaPosition = Math.max(0, servoPushkaPosition - 1);
         }
-        leftBumperWasPressed = gamepad1.left_bumper;
+        leftBumperWasPressed = gamepad1.right_bumper;
         servoPushka.setPosition(servoPushkaPosition * 0.25);
 
         // Мотор и серва туннеля
