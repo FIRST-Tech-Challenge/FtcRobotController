@@ -11,6 +11,9 @@ import com.acmerobotics.roadrunner.Pose2d;
 import org.firstinspires.ftc.teamcode.RoadRunner.MecanumDrive;
 import org.firstinspires.ftc.teamcode.RoadRunner.PinpointLocalizer;
 
+import org.firstinspires.ftc.teamcode.ShootingHint;
+import org.firstinspires.ftc.teamcode.ShootingHintCalculator;
+
 
 @TeleOp(name="TeleOp_1_0_19_12", group = "TeleOp")
 public class TeleOp_1_0_19_12 extends OpMode {
@@ -68,11 +71,12 @@ public class TeleOp_1_0_19_12 extends OpMode {
 
         // Параметры камеры (ЗАМЕНИТЕ НА РЕАЛЬНЫЕ ЗАМЕРЫ)
     private static final double CAM_OFFSET_X = 0.0;
-    private static final double CAM_OFFSET_Y = 5.0;
-    private static final double CAM_HEIGHT = 10.0;
-    private static final double CAM_PITCH = 15.0;
-    private static final double HEIGHT_THRESHOLD = 18.0;
-    private static final double IN_PER_TICK = 0.001987; //калибровка через pintpointtunner
+    private static final double CAM_OFFSET_Y = 0.0;
+    private static final double CAM_HEIGHT = 0.0;
+    private static final double CAM_PITCH = ;
+    private static final double HEIGHT_THRESHOLD = 40.0;
+    private static final double IN_PER_TICK = ; //калибровка через pintpointtunner
+    private ShootingHintCalculator hintCalculator;
 
 
     public void init() {
@@ -137,6 +141,8 @@ public class TeleOp_1_0_19_12 extends OpMode {
         // Инициализация AprilTag локатора
         tagLocator = new AprilTagLocator(hardwareMap, telemetry, fieldState,
                 CAM_OFFSET_X, CAM_OFFSET_Y, CAM_HEIGHT, CAM_PITCH, HEIGHT_THRESHOLD);
+
+        hintCalculator = new ShootingHintCalculator();
 
         // НЕБЛОКИРУЮЩИЙ поиск тега до старта
         Pose2d initialPose = tagLocator.findInitialPose();
@@ -297,6 +303,15 @@ public class TeleOp_1_0_19_12 extends OpMode {
         telemetry.addData("X (сантиметры)", "%.2f", currentPose.position.x * 2.54);
         telemetry.addData("Y (сантиметры)", "%.2f", currentPose.position.y * 2.54);
         telemetry.addData("Угол (градусы)", "%.1f°", Math.toDegrees(currentPose.heading.toDouble()));
+        telemetry.addData("", "");
+
+        // === ПОДСКАЗКА ДЛЯ СТРЕЛЬБЫ ===
+        ShootingHint hint = hintCalculator.calculate(currentPose);
+        telemetry.addData("Позиция", hint.getStatusText());
+        if (!hint.isGood) {
+            telemetry.addData("Сдвинуться", hint.getMovementText());
+        }
+
         telemetry.addData("", "");
         telemetry.addData("Поворот сервы пушки", servoPushkaPosition * 0.25);
         telemetry.addData("Мощность мотора пушки", motorPushkaPower);
