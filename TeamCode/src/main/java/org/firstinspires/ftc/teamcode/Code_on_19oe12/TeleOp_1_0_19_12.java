@@ -141,9 +141,9 @@ public class TeleOp_1_0_19_12 extends OpMode {
         hintCalculator = new ShootingHintCalculator();
 
         // НЕБЛОКИРУЮЩИЙ поиск тега до старта
-        Pose2d initialPose = tagLocator.findInitialPose();
+        Pose2d initialPose = tagLocator.tryFindInitialPose();  // ← изменили метод
         if (initialPose == null) {
-            initialPose = new Pose2d(0, 0, 0);  // если тег не виден — старт с нуля
+            initialPose = new Pose2d(0, 0, 0);
         }
         drive = new MecanumDrive(hardwareMap, initialPose,
                 new PinpointLocalizer(hardwareMap, IN_PER_TICK, initialPose));
