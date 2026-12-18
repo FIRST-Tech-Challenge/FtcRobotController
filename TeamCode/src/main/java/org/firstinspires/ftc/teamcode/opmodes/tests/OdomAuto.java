@@ -1,6 +1,9 @@
 
 package org.firstinspires.ftc.teamcode.opmodes.tests;
 
+import static org.firstinspires.ftc.teamcode.opmodes.tests.FlightPathTesting.ALLIANCE_BLUE;
+import static org.firstinspires.ftc.teamcode.opmodes.tests.FlightPathTesting.ALLIANCE_RED;
+
 import com.qualcomm.hardware.gobilda.GoBildaPinpointDriver;
 import com.qualcomm.hardware.limelightvision.Limelight3A;
 import com.qualcomm.robotcore.eventloop.opmode.Autonomous;
@@ -21,7 +24,7 @@ public class OdomAuto extends LinearOpMode {
     // ============================================================
 
     // ALLIANCE
-    public static int DEFAULT_ALLIANCE = OdomTeleOp.ALLIANCE_RED;
+    public static int DEFAULT_ALLIANCE = ALLIANCE_RED;
 
     // LAUNCHER
     public static PIDFCoefficients Pidf =
@@ -97,8 +100,8 @@ public class OdomAuto extends LinearOpMode {
     // 2. CONSTANTS / STATES
     // ============================================================
 
-    private static final int RED = OdomTeleOp.ALLIANCE_RED;
-    private static final int BLUE = OdomTeleOp.ALLIANCE_BLUE;
+    private static final int RED = ALLIANCE_RED;
+    private static final int BLUE = ALLIANCE_BLUE;
     private int FoundCluster;
 
     private enum State {
