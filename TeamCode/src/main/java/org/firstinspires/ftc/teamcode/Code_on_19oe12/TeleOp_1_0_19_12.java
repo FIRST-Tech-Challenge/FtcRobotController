@@ -135,9 +135,7 @@ public class TeleOp_1_0_19_12 extends OpMode {
         motorZaxvat.setPower(0);
 
         // Компенсация просадки напряжения
-        private static final double NOMINAL_VOLTAGE = 12.5;  // напряжение при полном заряде
-        private com.qualcomm.robotcore.hardware.VoltageSensor voltageSensor = null;
-
+        voltageSensor = hardwareMap.voltageSensor.iterator().next();
         // AprilTags
 
         fieldState = new FieldState("Автоопределение высоты");
