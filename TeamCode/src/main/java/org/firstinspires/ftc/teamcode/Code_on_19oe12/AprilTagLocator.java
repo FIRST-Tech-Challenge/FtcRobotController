@@ -11,9 +11,6 @@ import org.firstinspires.ftc.vision.apriltag.AprilTagLibrary;
 import org.firstinspires.ftc.vision.apriltag.AprilTagProcessor;
 import org.firstinspires.ftc.vision.apriltag.AprilTagSingleDetection;
 
-import org.firstinspires.ftc.vision.apriltag.AprilTagLibrary;
-import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
-
 import java.util.List;
 
 public class AprilTagLocator {
@@ -56,15 +53,14 @@ public class AprilTagLocator {
     public void initCamera() {
         // Создаём кастомную библиотеку тегов для сезона ЗОВ ПРИРОДЫ (ID 30-45)
         AprilTagLibrary.Builder libBuilder = new AprilTagLibrary.Builder();
-        for (int id = 30; id <= 45; id++) {
-            // 3.25 — реальный размер тега в дюймах (уточните по регламенту!)
-            libBuilder.addTag(id, "Tag " + id, 3.25, DistanceUnit.INCH);
+        for (int id = TAG_ID_MIN; id <= TAG_ID_MAX; id++) {
+            libBuilder.addTag(id, "Tag " + id, TAG_SIZE_INCH, DistanceUnit.INCH);
         }
         AprilTagLibrary library = libBuilder.build();
 
         // Создаём процессор с кастомной библиотекой
         aprilTagProcessor = new AprilTagProcessor.Builder()
-                .setTagLibrary(library)  // ← ключевая строка
+                .setTagLibrary(library)
                 .build();
 
         visionPortal = new VisionPortal.Builder()
