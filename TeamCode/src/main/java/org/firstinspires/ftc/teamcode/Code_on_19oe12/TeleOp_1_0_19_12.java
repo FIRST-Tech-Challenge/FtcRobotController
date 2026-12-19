@@ -8,6 +8,8 @@ import com.qualcomm.robotcore.hardware.Servo;
 import com.acmerobotics.roadrunner.Pose2d;
 
 import org.firstinspires.ftc.teamcode.RoadRunner.MecanumDrive;
+import org.firstinspires.ftc.teamcode.RoadRunner.PinpointLocalizer;
+
 
 @TeleOp(name="TeleOp_1_0_19_12", group = "TeleOp")
 public class TeleOp_1_0_19_12 extends OpMode {
@@ -43,6 +45,12 @@ public class TeleOp_1_0_19_12 extends OpMode {
     private int motortunnelDirection = 1;
     private int servoTunnelDirection = 1;
 
+    // Мотор захвата
+    private DcMotor motorZaxvat = null;
+    private boolean motorZaxvatIsOn = false;
+    private int motorZaxvatDirection = 1;
+    private boolean xWasPressed = false;
+
     // Одометрия
     private MecanumDrive drive;
 
@@ -55,10 +63,10 @@ public class TeleOp_1_0_19_12 extends OpMode {
     private static final double CORRECTION_WEIGHT = 0.1;
     private static final int CORRECTION_INTERVAL = 10;
     private int correctionCounter = 0;
+    private boolean firstTagDetected = false;  // флаг: была ли первая детекция после старта
 
         // Параметры камеры (ЗАМЕНИТЕ НА РЕАЛЬНЫЕ ЗАМЕРЫ)
     private static final double CAM_OFFSET_X = 0.0;
-<<<<<<< HEAD
     private static final double CAM_OFFSET_Y = 0.0;
     private static final double CAM_HEIGHT = 0.0;
     private static final double CAM_PITCH = 43;
@@ -66,12 +74,6 @@ public class TeleOp_1_0_19_12 extends OpMode {
     private static final double IN_PER_TICK = 0.001987; //калибровка через pintpointtunner
     private ShootingHintCalculator hintCalculator;
 
-=======
-    private static final double CAM_OFFSET_Y = 5.0;
-    private static final double CAM_HEIGHT = 10.0;
-    private static final double CAM_PITCH = 15.0;
-    private static final double HEIGHT_THRESHOLD = 18.0;
->>>>>>> 5674e6af4d37ac403b2428866495b6dc61998bab
 
     public void init() {
 
@@ -88,12 +90,12 @@ public class TeleOp_1_0_19_12 extends OpMode {
 
         //  Мотор и серва пушки
         motorPushka = hardwareMap.get(DcMotor.class, "motorPushka");
-        motorPushka.setDirection(DcMotor.Direction.FORWARD);
+        motorPushka.setDirection(DcMotor.Direction.REVERSE);
         motorPushka.setPower(0);
 
         servoPushka = hardwareMap.get(Servo.class, "servoPushka");
         servoPushka.setDirection(Servo.Direction.REVERSE);
-        servoPushka.setPosition(0.0);
+
 
         // Мотор и серва туннеля
         motorTunnel = hardwareMap.get(DcMotor.class, "motorTunnel");
@@ -101,38 +103,48 @@ public class TeleOp_1_0_19_12 extends OpMode {
         motorTunnel.setPower(0);
 
         servoTunnel = hardwareMap.get(CRServo.class, "servoTunnel");
-        servoTunnel.setDirection(CRServo.Direction.FORWARD);
+        servoTunnel.setDirection(CRServo.Direction.REVERSE);
         servoTunnel.setPower(0);
+
+        // Мотор захвата
+        motorZaxvat = hardwareMap.get(DcMotor.class, "motorZaxvat");
+        motorZaxvat.setDirection(DcMotor.Direction.REVERSE);
+        motorZaxvat.setPower(0);
 
         // AprilTags
 
         fieldState = new FieldState("Автоопределение высоты");
-
-        // Пример: тег 11 имеет разные координаты в низком и высоком положении
         // Формат: addTag(id, lowX, lowY, highX, highY, heading)
-        fieldState.addTag(11, -61.0, -89.0, -61.0, -89.0, Math.toRadians(90));
-        fieldState.addTag(12, -61.0, -45.0, -61.0, -45.0, Math.toRadians(90));
-        fieldState.addTag(13, -61.0, 0.0, -61.0, 0.0, Math.toRadians(90));
-        fieldState.addTag(14, 61.0, -89.0, 61.0, -89.0, Math.toRadians(90));
-        fieldState.addTag(15, 61.0, -45.0, 61.0, -45.0, Math.toRadians(90));
-        fieldState.addTag(16, 61.0, 0.0, 61.0, 0.0, Math.toRadians(90));
-
-        // Установить порог высоты (дюймы) — ниже этого значения считается "низким"
+        // ЗАМЕНИТЕ НА РЕАЛЬНЫЕ ID И КООРДИНАТЫ ВАШЕГО СЕЗОНА
+        fieldState.addTag(30, 0, 0, 13.11, 6.26, Math.toRadians(90));
+        fieldState.addTag(31, 0, 0, 13.11, 10, Math.toRadians(90));
+        fieldState.addTag(32, 0,   0.0, 13.11,   15.51, Math.toRadians(90));
+        fieldState.addTag(33,  0, 0,  13.11, 19.25, Math.toRadians(90));
+        fieldState.addTag(34,  0, 0,  -13.11, 19.25, Math.toRadians(90));
+        fieldState.addTag(35,  0,   0.0,  -13.11,   15.51, Math.toRadians(90));
+        fieldState.addTag(36, 0, 0, -13.11, 10, Math.toRadians(90));
+        fieldState.addTag(37, 0, 0, -13.11, 6.26, Math.toRadians(90));
+        fieldState.addTag(38, 0,   0, -13.11,   -6.26, Math.toRadians(90));
+        fieldState.addTag(39,  0, 0,  -13.11, -10, Math.toRadians(90));
+        fieldState.addTag(40,  0, 0,  -13.11, -15.51, Math.toRadians(90));
+        fieldState.addTag(41,  0,   0,  -13.11,   19.25, Math.toRadians(90));
+        fieldState.addTag(42, 0, 0, 13.11, -19.25, Math.toRadians(90));
+        fieldState.addTag(43, 0, 0, 13.11, -15.51, Math.toRadians(90));
+        fieldState.addTag(44, 0,   0, 13.11,   -10, Math.toRadians(90));
+        fieldState.addTag(45,  0, 0,  13.11, -6.26, Math.toRadians(90));
         fieldState.setHeightThreshold(HEIGHT_THRESHOLD);
+
+        // Инициализация AprilTag локатора
         tagLocator = new AprilTagLocator(hardwareMap, telemetry, fieldState,
-                CAM_OFFSET_X, CAM_OFFSET_Y, CAM_HEIGHT, CAM_PITCH);
+                CAM_OFFSET_X, CAM_OFFSET_Y, CAM_HEIGHT, CAM_PITCH, HEIGHT_THRESHOLD);
 
-        Pose2d initialPose = tagLocator.findInitialPose();
+        hintCalculator = new ShootingHintCalculator();
 
-<<<<<<< HEAD
         // БЛОКИРУЮЩИЙ поиск тега до старта (ждёт до 10 секунд)
         Pose2d initialPose = tagLocator.findInitialPose();
         // findInitialPose() никогда не возвращает null — если тег не найден, возвращает (0,0,0)
         drive = new MecanumDrive(hardwareMap, initialPose,
                 new PinpointLocalizer(hardwareMap, IN_PER_TICK, initialPose));
-=======
-        drive = new MecanumDrive(hardwareMap, initialPose);
->>>>>>> 5674e6af4d37ac403b2428866495b6dc61998bab
 
         /*
         // Одометрия
@@ -179,15 +191,15 @@ public class TeleOp_1_0_19_12 extends OpMode {
         dpadLeftWasPressed = gamepad1.dpad_left;
 
 
-        if (gamepad1.right_bumper && !rightBumperWasPressed) {
+        if (gamepad1.left_bumper && !rightBumperWasPressed) {
             servoPushkaPosition = Math.min(4, servoPushkaPosition + 1);
         }
-        rightBumperWasPressed = gamepad1.right_bumper;
+        rightBumperWasPressed = gamepad1.left_bumper;
 
-        if (gamepad1.left_bumper && !leftBumperWasPressed) {
+        if (gamepad1.right_bumper && !leftBumperWasPressed) {
             servoPushkaPosition = Math.max(0, servoPushkaPosition - 1);
         }
-        leftBumperWasPressed = gamepad1.left_bumper;
+        leftBumperWasPressed = gamepad1.right_bumper;
         servoPushka.setPosition(servoPushkaPosition * 0.25);
 
         // Мотор и серва туннеля
@@ -222,36 +234,56 @@ public class TeleOp_1_0_19_12 extends OpMode {
             servoTunnel.setPower(0.0);
         }
 
+        // Мотор захвата
+        // Направление меняется при удержании dpad_up (как у туннеля)
+        if (gamepad1.dpad_up) {
+            motorZaxvatDirection = -1;
+        } else {
+            motorZaxvatDirection = 1;
+        }
+
+        if (gamepad1.x && !xWasPressed) {
+            motorZaxvatIsOn = !motorZaxvatIsOn;
+        }
+        xWasPressed = gamepad1.x;
+
+        if (motorZaxvatIsOn) {
+            motorZaxvat.setPower(1.0 * motorZaxvatDirection);
+        } else {
+            motorZaxvat.setPower(0.0);
+        }
+
         // AprilTags
+
         correctionCounter++;
         if (correctionCounter >= CORRECTION_INTERVAL) {
             correctionCounter = 0;
-
             Pose2d cameraPose = tagLocator.getCorrectionPose();
             if (cameraPose != null) {
-                drive.updatePoseEstimate();
-                Pose2d odomPose = drive.localizer.getPose();
-
-                // Взвешенное усреднение X и Y
-                double correctedX = odomPose.position.x * (1 - CORRECTION_WEIGHT)
-                        + cameraPose.position.x * CORRECTION_WEIGHT;
-                double correctedY = odomPose.position.y * (1 - CORRECTION_WEIGHT)
-                        + cameraPose.position.y * CORRECTION_WEIGHT;
-
-                // Угол усредняем через sin/cos (корректно для круговых величин)
-                double odomSin = Math.sin(odomPose.heading.toDouble());
-                double odomCos = Math.cos(odomPose.heading.toDouble());
-                double camSin  = Math.sin(cameraPose.heading.toDouble());
-                double camCos  = Math.cos(cameraPose.heading.toDouble());
-
-                double correctedSin = odomSin * (1 - CORRECTION_WEIGHT) + camSin * CORRECTION_WEIGHT;
-                double correctedCos = odomCos * (1 - CORRECTION_WEIGHT) + camCos * CORRECTION_WEIGHT;
-                double correctedHeading = Math.atan2(correctedSin, correctedCos);
-
-                Pose2d correctedPose = new Pose2d(correctedX, correctedY, correctedHeading);
-                drive.localizer.setPose(correctedPose);
-
-                telemetry.addData("Коррекция", "Применена");
+                if (!firstTagDetected) {
+                    // ПЕРВАЯ детекция после старта — принимаем координаты камеры как есть, без усреднения
+                    drive.localizer.setPose(cameraPose);
+                    firstTagDetected = true;
+                    telemetry.addData("Первая детекция", "Принята без усреднения");
+                } else {
+                    // Последующие детекции — взвешенное усреднение с одометрией
+                    drive.updatePoseEstimate();
+                    Pose2d odomPose = drive.localizer.getPose();
+                    double correctedX = odomPose.position.x * (1 - CORRECTION_WEIGHT)
+                            + cameraPose.position.x * CORRECTION_WEIGHT;
+                    double correctedY = odomPose.position.y * (1 - CORRECTION_WEIGHT)
+                            + cameraPose.position.y * CORRECTION_WEIGHT;
+                    double odomSin = Math.sin(odomPose.heading.toDouble());
+                    double odomCos = Math.cos(odomPose.heading.toDouble());
+                    double camSin  = Math.sin(cameraPose.heading.toDouble());
+                    double camCos  = Math.cos(cameraPose.heading.toDouble());
+                    double correctedSin = odomSin * (1 - CORRECTION_WEIGHT) + camSin * CORRECTION_WEIGHT;
+                    double correctedCos = odomCos * (1 - CORRECTION_WEIGHT) + camCos * CORRECTION_WEIGHT;
+                    double correctedHeading = Math.atan2(correctedSin, correctedCos);
+                    Pose2d correctedPose = new Pose2d(correctedX, correctedY, correctedHeading);
+                    drive.localizer.setPose(correctedPose);
+                    telemetry.addData("Коррекция", "Применена (усреднение)");
+                }
             } else {
                 telemetry.addData("Коррекция", "Теги не видны");
             }
@@ -265,6 +297,15 @@ public class TeleOp_1_0_19_12 extends OpMode {
         telemetry.addData("X (сантиметры)", "%.2f", currentPose.position.x * 2.54);
         telemetry.addData("Y (сантиметры)", "%.2f", currentPose.position.y * 2.54);
         telemetry.addData("Угол (градусы)", "%.1f°", Math.toDegrees(currentPose.heading.toDouble()));
+        telemetry.addData("", "");
+
+        // === ПОДСКАЗКА ДЛЯ СТРЕЛЬБЫ ===
+        ShootingHint hint = hintCalculator.calculate(currentPose);
+        telemetry.addData("Позиция", hint.getStatusText());
+        if (!hint.isGood) {
+            telemetry.addData("Сдвинуться", hint.getMovementText());
+        }
+
         telemetry.addData("", "");
         telemetry.addData("Поворот сервы пушки", servoPushkaPosition * 0.25);
         telemetry.addData("Мощность мотора пушки", motorPushkaPower);
