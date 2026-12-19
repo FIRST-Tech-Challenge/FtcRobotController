@@ -83,7 +83,7 @@ public class AprilTagLocator {
         AprilTagSingleDetection targetDetection = null;
         long startTime = System.currentTimeMillis();
 
-        while (targetDetection == null && System.currentTimeMillis() - startTime < 10000) {
+        while (targetDetection == null && System.currentTimeMillis() - startTime < 3000) {
             List<AprilTagDetection> detections = aprilTagProcessor.getDetections();
             for (AprilTagDetection detection : detections) {
                 if (detection instanceof AprilTagSingleDetection) {
