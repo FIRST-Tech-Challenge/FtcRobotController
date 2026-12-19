@@ -4,6 +4,7 @@ import com.qualcomm.robotcore.eventloop.opmode.OpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.qualcomm.robotcore.hardware.CRServo;
 import com.qualcomm.robotcore.hardware.DcMotor;
+import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.Servo;
 import com.acmerobotics.roadrunner.Pose2d;
 
@@ -21,10 +22,28 @@ public class TeleOp_1_0_19_12 extends OpMode {
     private DcMotor leftFrontMotor = null;
 
     // Мотор и серва пушки
-    private DcMotor motorPushka = null;
+    private DcMotorEx motorPushka = null;
     boolean bWasPressed = false;
     private boolean motorPushkaIsOn = false;
     private double motorPushkaPower = 1.0;
+    // === PID-РЕГУЛЯТОР ОБОРОТОВ ===
+    private double targetRPM = 3000.0;      // целевые обороты (меняются dpad)
+    private double currentRPM = 0.0;        // измеренные обороты
+    private double actualPower = 0.0;       // мощность, выдаваемая мотору
+
+    // Тиков на оборот вала мотора (для REV HD Hex 435 с редуктором 1:1 = 28,
+    // для 5203 = 383.6, для 5202 = 480). УТОЧНИТЕ ПО ДАТАШИТУ ВАШЕГО МОТОРА!
+    private static final double TICKS_PER_REV = 560;
+
+    // Коэффициенты PID
+    private static final double KP = 0.0005;
+    private static final double KI = 0.00002;
+    private static final double KD = 0.0001;
+    private static final double I_LIMIT = 0.3;   // ограничение интеграла (anti-windup)
+
+    private double integral = 0.0;
+    private double lastError = 0.0;
+    private long lastTimeNanos = 0;
     private boolean dpadRightWasPressed = false;
     private boolean dpadLeftWasPressed = false;
 
@@ -89,9 +108,10 @@ public class TeleOp_1_0_19_12 extends OpMode {
         rightFrontMotor.setDirection(DcMotor.Direction.FORWARD);
 
         //  Мотор и серва пушки
-        motorPushka = hardwareMap.get(DcMotor.class, "motorPushka");
+        motorPushka = hardwareMap.get(DcMotorEx.class, "motorPushka");
         motorPushka.setDirection(DcMotor.Direction.REVERSE);
         motorPushka.setPower(0);
+        motorPushka.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);  // энкодер только для чтения
 
         servoPushka = hardwareMap.get(Servo.class, "servoPushka");
         servoPushka.setDirection(Servo.Direction.REVERSE);
@@ -156,6 +176,49 @@ public class TeleOp_1_0_19_12 extends OpMode {
         drive = new MecanumDrive(hardwareMap, initialPose);
         */
     }
+    /**
+     * Расчёт мощности для поддержания целевых оборотов.
+     * Использует встроенный getVelocity() (тики/сек) вместо ручного подсчёта.
+     */
+    private double computePushkaPower() {
+        // getVelocity() возвращает тики в секунду
+        double ticksPerSec = motorPushka.getVelocity();
+        // Переводим в RPM: (тики/сек) * 60 / (тики/оборот)
+        currentRPM = ticksPerSec * 60.0 / TICKS_PER_REV;
+
+        // Учитываем направление: если мотор REVERSE, getVelocity() вернёт отрицательное
+        // Для регулятора работаем с абсолютным значением
+        double measuredRPM = Math.abs(currentRPM);
+        double error = targetRPM - measuredRPM;
+
+        // Время с прошлого вызова (в секундах)
+        long now = System.nanoTime();
+        double dt = (lastTimeNanos == 0) ? 0.02 : (now - lastTimeNanos) / 1e9;
+        lastTimeNanos = now;
+        dt = Math.max(0.001, Math.min(0.1, dt));  // защита от нулевого dt
+
+        // Интегральная составляющая с anti-windup
+        integral += error * dt;
+        if (integral > I_LIMIT) integral = I_LIMIT;
+        if (integral < -I_LIMIT) integral = -I_LIMIT;
+
+        // Дифференциальная составляющая
+        double derivative = (error - lastError) / dt;
+        lastError = error;
+
+        // Базовая мощность (feedforward) — чтобы мотор не "висел" на нуле
+        // Подбирается экспериментально: при каком power мотор начинает крутиться
+        double feedforward = (targetRPM > 0) ? 0.35 : 0.0;
+
+        // PID = FF + Kp*e + Ki*integral + Kd*derivative
+        double power = feedforward + KP * error + KI * integral + KD * derivative;
+
+        // Ограничение [0, 1]
+        if (power < 0) power = 0;
+        if (power > 1) power = 1;
+
+        return power;
+    }
     @Override
     public void loop() {
 
@@ -174,19 +237,26 @@ public class TeleOp_1_0_19_12 extends OpMode {
             motorPushkaIsOn = !motorPushkaIsOn;
         }
         bWasPressed = gamepad1.b;
+
         if (motorPushkaIsOn) {
-            motorPushka.setPower(motorPushkaPower);
+            actualPower = computePushkaPower();
+            motorPushka.setPower(actualPower);
         } else {
             motorPushka.setPower(0.0);
+            actualPower = 0.0;
+            currentRPM = 0.0;
+            integral = 0.0;       // сброс интеграла при выключении (anti-windup)
+            lastError = 0.0;
+            lastTimeNanos = 0;
         }
 
+        // Изменение ЦЕЛЕВЫХ оборотов (не мощности!)
         if (gamepad1.dpad_right && !dpadRightWasPressed) {
-            motorPushkaPower = Math.min(1.0, motorPushkaPower + 0.1);
+            targetRPM = Math.min(6000.0, targetRPM + 200);
         }
         dpadRightWasPressed = gamepad1.dpad_right;
-
         if (gamepad1.dpad_left && !dpadLeftWasPressed) {
-            motorPushkaPower = Math.max(0.0, motorPushkaPower - 0.1);
+            targetRPM = Math.max(0.0, targetRPM - 200);
         }
         dpadLeftWasPressed = gamepad1.dpad_left;
 
@@ -308,7 +378,11 @@ public class TeleOp_1_0_19_12 extends OpMode {
 
         telemetry.addData("", "");
         telemetry.addData("Поворот сервы пушки", servoPushkaPosition * 0.25);
-        telemetry.addData("Мощность мотора пушки", motorPushkaPower);
+        telemetry.addData("Цель RPM", "%.0f", targetRPM);
+        telemetry.addData("Факт RPM", "%.0f", Math.abs(currentRPM));
+        telemetry.addData("Мощность (PID)", "%.2f", actualPower);
+        telemetry.addData("Напряжение", "%.2f В", hardwareMap.voltageSensor.iterator().next().getVoltage());
+
         telemetry.update();
     }
     @Override
