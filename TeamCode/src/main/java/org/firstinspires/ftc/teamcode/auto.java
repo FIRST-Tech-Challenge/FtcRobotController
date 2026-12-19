@@ -42,6 +42,11 @@ public class auto extends OpMode {
     //определение высоты
     private boolean isHeightDetermined = false;
 
+    private static final int TICKS_FOR_90_DEGREES = 1700; // сколько тиков для поворота на 90°
+    private static final int TICKS_PER_INCH = 53;         // сколько тиков на 1 дюйм
+    private static final double MOVE_DISTANCE_INCHES = 72.0;
+
+
 
 
 
@@ -90,95 +95,6 @@ public class auto extends OpMode {
         drive = new MecanumDrive(hardwareMap, initialPose);
     }
 
-
-    // Метод поворота на угол (в градусах). Положительное число = влево, отрицательное = вправо
-    private void turnDegrees(double degrees) {
-        // Сбрасываем энкодеры всех моторов в 0
-        resetEncoders();
-
-        // Рассчитываем, сколько тиков нужно проехать для поворота
-        // Это примерное значение, его нужно будет подстроить под твоего робота!
-        // Обычно для поворота на 90 градусов нужно около 1500-2000 тиков (зависит от робота)
-        int ticksFor90Degrees = 1700; // <-- ПОДСТРОЙ ЭТО ЧИСЛО ПОД СВОЕГО РОБОТА
-        int targetTicks = (int)(ticksFor90Degrees * (degrees / 90.0));
-
-        // Задаем цель и мощность
-        setTargetPosition(targetTicks, targetTicks, -targetTicks, -targetTicks);
-        setModeRunToPosition();
-        setPower(0.5, 0.5, 0.5, 0.5);
-
-        // Ждем, пока робот не доедет
-        while (opModeIsActive() && isMotorsBusy()) {
-            telemetry.addData("Поворот", "Выполняется...");
-            telemetry.update();
-        }
-
-        // Останавливаем моторы
-        setPower(0, 0, 0, 0);
-        setModeRunWithoutEncoder();
-    }
-
-    // Метод движения вперед на расстояние (в дюймах)
-    private void driveForward(double inches) {
-        resetEncoders();
-
-        // Рассчитываем тики. Обычно 1 дюйм = около 50-60 тиков (зависит от колес!)
-        int ticksPerInch = 53; // <-- ПОДСТРОЙ ЭТО ЧИСЛО ПОД СВОЕГО РОБОТА
-        int targetTicks = (int)(ticksPerInch * inches);
-
-        setTargetPosition(targetTicks, targetTicks, targetTicks, targetTicks);
-        setModeRunToPosition();
-        setPower(0.7, 0.7, 0.7, 0.7);
-
-        while (opModeIsActive() && isMotorsBusy()) {
-            telemetry.addData("Движение", "Выполняется... " + inches + " дюймов");
-            telemetry.update();
-        }
-
-        setPower(0, 0, 0, 0);
-        setModeRunWithoutEncoder();
-    }
-
-    // === Вспомогательные методы для работы с энкодерами ===
-
-    private void resetEncoders() {
-        leftFrontMotor.setMode(DcMotor.RunMode.STOP_AND_RESET_ENCODER);
-        rightFrontMotor.setMode(DcMotor.RunMode.STOP_AND_RESET_ENCODER);
-        leftBackMotor.setMode(DcMotor.RunMode.STOP_AND_RESET_ENCODER);
-        rightBackMotor.setMode(DcMotor.RunMode.STOP_AND_RESET_ENCODER);
-    }
-
-    private void setTargetPosition(int lf, int rf, int lb, int rb) {
-        leftFrontMotor.setTargetPosition(lf);
-        rightFrontMotor.setTargetPosition(rf);
-        leftBackMotor.setTargetPosition(lb);
-        rightBackMotor.setTargetPosition(rb);
-    }
-
-    private void setModeRunToPosition() {
-        leftFrontMotor.setMode(DcMotor.RunMode.RUN_TO_POSITION);
-        rightFrontMotor.setMode(DcMotor.RunMode.RUN_TO_POSITION);
-        leftBackMotor.setMode(DcMotor.RunMode.RUN_TO_POSITION);
-        rightBackMotor.setMode(DcMotor.RunMode.RUN_TO_POSITION);
-    }
-
-    private void setModeRunWithoutEncoder() {
-        leftFrontMotor.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
-        rightFrontMotor.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
-        leftBackMotor.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
-        rightBackMotor.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
-    }
-
-    private void setPower(double lf, double rf, double lb, double rb) {
-        leftFrontMotor.setPower(lf);
-        rightFrontMotor.setPower(rf);
-        leftBackMotor.setPower(lb);
-        rightBackMotor.setPower(rb);
-    }
-    private boolean isMotorsBusy() {
-        return leftFrontMotor.isBusy() && rightFrontMotor.isBusy()
-                && leftBackMotor.isBusy() && rightBackMotor.isBusy();
-    }
 
 
     @Override
@@ -232,11 +148,6 @@ public class auto extends OpMode {
         else if (step == 5) {
             //едем за шарами
             else if (step == 5) {
-                telemetry.addData("Шаг", "5: Поворот и движение");
-                telemetry.update();
-
-                turnDegrees(90);
-                driveForward(65);
 
                 step = 6;
                 timer.reset();
@@ -244,40 +155,120 @@ public class auto extends OpMode {
         }
 
         else if (step == 6) {
-            // возвращаемся
+            if (!isMotorsBusy()) {
+                stopAllMotors();
+                step = 7;
+            }
         }
 
         else if (step == 7) {
-            // включаем пушку
-            servoPushka.setPosition(servoPushkaPosition);
-            motorPushka.setPower(motorPushkaPower);
-            servoTunnel.setPower(1.0);
-
-            if (timer.seconds() >= 2.0) {  // пушка стреляет 2 секунды
-                step = 8;
-                timer.reset();
+            telemetry.addData("Шаг 7", "Едем вперед 72 дюйма");
+            startMoveForward();
+            step = 8;
         }
 
         else if (step == 8) {
-            leftFrontMotor.setPower(0);
-            leftBackMotor.setPower(0);
-            rightBackMotor.setPower(0);
-            rightFrontMotor.setPower(0);
+            if (!isMotorsBusy()) {
+                stopAllMotors();
+                step = 9;
+        }
+
+        else if (step == 9) {
+            telemetry.addData("Шаг 9", "Возврат на старт");
+            startMoveBackward();
+            step = 10;
+        }
+
+        else if (step == 10) {
+            if (!isMotorsBusy()) {
+                stopAllMotors();
+
+                step = 11;
+            }
+        }
+    }
+
+        private void startTurnLeft() {
+            resetEncoders();
+            int ticks = TICKS_FOR_90_DEGREES;
+            setTargetPosition(ticks, -ticks, ticks, -ticks);
+            setModeRunToPosition();
+            setPower(0.5, 0.5, 0.5, 0.5);
+        }
+
+        private void startMoveForward() {
+            resetEncoders();
+            int ticks = (int) (MOVE_DISTANCE_INCHES * TICKS_PER_INCH);
+            setTargetPosition(ticks, ticks, ticks, ticks);
+            setModeRunToPosition();
+            setPower(0.7, 0.7, 0.7, 0.7);
+        }
+
+        private void startMoveBackward() {
+            resetEncoders();
+            int ticks = (int) (MOVE_DISTANCE_INCHES * TICKS_PER_INCH);
+            setTargetPosition(-ticks, -ticks, -ticks, -ticks);
+            setModeRunToPosition();
+            setPower(0.7, 0.7, 0.7, 0.7);
+        }
+
+        private void stopAllMotors() {
+            setPower(0, 0, 0, 0);
+            setModeRunWithoutEncoder();
+        }
+
+        // === ВСПОМОГАТЕЛЬНЫЕ МЕТОДЫ ЭНКОДЕРОВ ===
+
+        private void resetEncoders() {
+            leftFrontMotor.setMode(DcMotor.RunMode.STOP_AND_RESET_ENCODER);
+            rightFrontMotor.setMode(DcMotor.RunMode.STOP_AND_RESET_ENCODER);
+            leftBackMotor.setMode(DcMotor.RunMode.STOP_AND_RESET_ENCODER);
+            rightBackMotor.setMode(DcMotor.RunMode.STOP_AND_RESET_ENCODER);
+        }
+
+        private void setTargetPosition(int lf, int rf, int lb, int rb) {
+            leftFrontMotor.setTargetPosition(lf);
+            rightFrontMotor.setTargetPosition(rf);
+            leftBackMotor.setTargetPosition(lb);
+            rightBackMotor.setTargetPosition(rb);
+        }
+
+        private void setModeRunToPosition() {
+            leftFrontMotor.setMode(DcMotor.RunMode.RUN_TO_POSITION);
+            rightFrontMotor.setMode(DcMotor.RunMode.RUN_TO_POSITION);
+            leftBackMotor.setMode(DcMotor.RunMode.RUN_TO_POSITION);
+            rightBackMotor.setMode(DcMotor.RunMode.RUN_TO_POSITION);
+        }
+
+        private void setModeRunWithoutEncoder() {
+            leftFrontMotor.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
+            rightFrontMotor.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
+            leftBackMotor.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
+            rightBackMotor.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
+        }
+
+        private void setPower(double lf, double rf, double lb, double rb) {
+            leftFrontMotor.setPower(lf);
+            rightFrontMotor.setPower(rf);
+            leftBackMotor.setPower(lb);
+            rightBackMotor.setPower(rb);
+        }
+
+        private boolean isMotorsBusy() {
+            return leftFrontMotor.isBusy() || rightFrontMotor.isBusy()
+                    || leftBackMotor.isBusy() || rightBackMotor.isBusy();
+        }
+
+        @Override
+        public void stop() {
+            stopAllMotors();
             motorPushka.setPower(0);
             motorTunnel.setPower(0);
             servoTunnel.setPower(0);
-            servoPushka.setPosition(0.0);
+            if (tagLocator != null) {
+                tagLocator.close();
+            }
 
-        }
-
-
-
-
-
-
-
-
-
-        }
+}
     }
 }
