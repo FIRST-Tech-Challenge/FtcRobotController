@@ -15,7 +15,7 @@ public class LauncherConfig {
     public static double KD = 2.5;
     public static double KF = 13.0;
 
-    public static double TARGET_VELOCITY = 1919; // 4 for 4 into the hive, 5 out of 5 runs
+    public static double TARGET_VELOCITY = 1920; // 4 for 4 into the hive, 5 out of 5 runs
 
     public static double VELOCITY_TOLERANCE = 50;
     public static double REVERSE_POWER = 0.5;
