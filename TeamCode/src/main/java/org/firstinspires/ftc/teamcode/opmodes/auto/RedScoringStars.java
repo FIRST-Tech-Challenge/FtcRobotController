@@ -10,6 +10,7 @@ public class RedScoringStars extends AutoBase {
 
     @Override
     protected void runRoutine() {
+        brakeFlower();
         // start the flywheel, then scan for the hive tags while it spins up
         robot.launcher.spinUp();
 
@@ -28,7 +29,6 @@ public class RedScoringStars extends AutoBase {
         double p = RobotConstants.AUTO_POWER;
 
         driveInches(24, p);
-
-
+        driveSeconds(0.25, -p);
     }
 }

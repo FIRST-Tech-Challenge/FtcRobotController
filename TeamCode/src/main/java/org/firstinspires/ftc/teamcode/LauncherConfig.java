@@ -15,7 +15,7 @@ public class LauncherConfig {
     public static double KD = 2.5;
     public static double KF = 13.0;
 
-    public static double TARGET_VELOCITY = 1919; // 4 for 4 into the hive, 5 out of 5 runs
+    public static double TARGET_VELOCITY = 1920; // 4 for 4 into the hive, 5 out of 5 runs
 
     public static double VELOCITY_TOLERANCE = 50;
     public static double REVERSE_POWER = 0.5;
@@ -30,6 +30,7 @@ public class LauncherConfig {
     public static double LONG_SCAN_TIME = 10.0;  // RedScoring and BlueAudience look longer, in case our partner tips the hive
 
     // Feed motors while shooting
+    public static double FLOWER_HOLD_POWER = -0.15;  // constant low reverse power to keep the flower retracted in auto
     public static double FEED_INTAKE_POWER = -0.8;   // flower robot intake, negative pulls in (teleop intakePower)
     public static double TRANSFER_POWER = 0.7;       // carries balls up to the gate (teleop transferPower)
 
