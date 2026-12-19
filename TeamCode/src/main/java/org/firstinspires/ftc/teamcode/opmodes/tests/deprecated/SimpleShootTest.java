@@ -1,8 +1,9 @@
-package org.firstinspires.ftc.teamcode.opmodes.tests;
+package org.firstinspires.ftc.teamcode.opmodes.tests.deprecated;
 
 import com.acmerobotics.dashboard.FtcDashboard;
 import com.acmerobotics.dashboard.telemetry.MultipleTelemetry;
 import com.qualcomm.robotcore.eventloop.opmode.Autonomous;
+import com.qualcomm.robotcore.eventloop.opmode.Disabled;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
@@ -26,6 +27,7 @@ import java.util.Locale;
 //   adb connect 192.168.43.1:5555
 //   adb -s 192.168.43.1:5555 logcat -T 1 -v raw -s SimpleShootData:I > simple_shoot.csv
 @Autonomous(name = "Simple Shoot Test", group = "Test")
+@Disabled
 public class SimpleShootTest extends LinearOpMode {
 
     private static final String DATA_TAG = "SimpleShootData";

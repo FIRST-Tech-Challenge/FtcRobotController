@@ -1,4 +1,4 @@
-package org.firstinspires.ftc.teamcode.opmodes.tests;
+package org.firstinspires.ftc.teamcode.opmodes.tests.deprecated;
 
 import com.acmerobotics.dashboard.FtcDashboard;
 import com.acmerobotics.dashboard.telemetry.MultipleTelemetry;
@@ -7,6 +7,7 @@ import com.qualcomm.hardware.lynx.LynxModule;
 import com.qualcomm.hardware.limelightvision.LLResultTypes;
 import com.qualcomm.hardware.limelightvision.Limelight3A;
 import com.qualcomm.robotcore.eventloop.opmode.Autonomous;
+import com.qualcomm.robotcore.eventloop.opmode.Disabled;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
@@ -27,6 +28,7 @@ import org.firstinspires.ftc.teamcode.RobotConstants;
 // Looks for a blue scoring tag, waits for the flywheel to settle, then opens the gate.
 // Tune everything in Dashboard under LauncherConfig.
 @Autonomous(name = "Standalone Blue Scoring", group = "test")
+@Disabled
 public class StandaloneBlueScoringAuto extends LinearOpMode {
 
     private static final double LIMELIGHT_TILT = 0.15;  // camera tilt servo position (same as teleop)

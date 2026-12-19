@@ -437,7 +437,7 @@ public abstract class MainTeleOpBase extends LinearOpMode {
             transfer.setPower(0);
         }
 
-        if (gamepad1.left_bumper) {
+        if (gamepad1.left_bumper || gamepad2.right_trigger >= 0.7) {
             intake.setPower(-intakePower);
         }
 
@@ -448,6 +448,11 @@ public abstract class MainTeleOpBase extends LinearOpMode {
         } else {
             flower.setPower(0);
         }
+
+        if (gamepad2.left_bumper) {
+            launcher.setPower(-1);
+        }
+
     }
 
 
