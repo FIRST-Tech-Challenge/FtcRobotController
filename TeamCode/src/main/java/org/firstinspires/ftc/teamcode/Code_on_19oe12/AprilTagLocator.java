@@ -1,4 +1,4 @@
-package org.firstinspires.ftc.teamcode;
+package org.firstinspires.ftc.teamcode.Code_on_19oe12;
 
 import com.acmerobotics.roadrunner.Pose2d;
 import com.qualcomm.robotcore.hardware.HardwareMap;
@@ -10,6 +10,9 @@ import org.firstinspires.ftc.vision.apriltag.AprilTagDetection;
 import org.firstinspires.ftc.vision.apriltag.AprilTagLibrary;
 import org.firstinspires.ftc.vision.apriltag.AprilTagProcessor;
 import org.firstinspires.ftc.vision.apriltag.AprilTagSingleDetection;
+
+import org.firstinspires.ftc.vision.apriltag.AprilTagLibrary;
+import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
 
 import java.util.List;
 
@@ -27,7 +30,7 @@ public class AprilTagLocator {
     private final double camOffsetY;
     private final double camHeight;
     private final double camPitch;
-    private final double heightThreshold;  // Порог высоты тега (дюймы)
+    private final double HEIGHT_THRESHOLD;  // Порог высоты тега (дюймы)
 
     // Диапазон ID тегов текущего сезона (ЗОВ ПРИРОДЫ)
     private static final int TAG_ID_MIN = 30;
@@ -39,7 +42,7 @@ public class AprilTagLocator {
                            FieldState fieldState,
                            double camOffsetX, double camOffsetY,
                            double camHeight, double camPitch,
-                           double heightThreshold) {
+                           double HEIGHT_THRESHOLD) {
         this.hardwareMap = hardwareMap;
         this.telemetry = telemetry;
         this.fieldState = fieldState;
@@ -47,19 +50,21 @@ public class AprilTagLocator {
         this.camOffsetY = camOffsetY;
         this.camHeight = camHeight;
         this.camPitch = camPitch;
-        this.heightThreshold = heightThreshold;
+        this.HEIGHT_THRESHOLD = HEIGHT_THRESHOLD;
     }
 
     public void initCamera() {
-        // Собираем библиотеку тегов: ID 30-45 (сезон ЗОВ ПРИРОДЫ)
+        // Создаём кастомную библиотеку тегов для сезона ЗОВ ПРИРОДЫ (ID 30-45)
         AprilTagLibrary.Builder libBuilder = new AprilTagLibrary.Builder();
-        for (int id = TAG_ID_MIN; id <= TAG_ID_MAX; id++) {
-            libBuilder.addTag(id, "Tag " + id, TAG_SIZE_INCH, DistanceUnit.INCH);
+        for (int id = 30; id <= 45; id++) {
+            // 3.25 — реальный размер тега в дюймах (уточните по регламенту!)
+            libBuilder.addTag(id, "Tag " + id, 3.25, DistanceUnit.INCH);
         }
         AprilTagLibrary library = libBuilder.build();
 
+        // Создаём процессор с кастомной библиотекой
         aprilTagProcessor = new AprilTagProcessor.Builder()
-                .setTagLibrary(library)
+                .setTagLibrary(library)  // ← ключевая строка
                 .build();
 
         visionPortal = new VisionPortal.Builder()
@@ -89,7 +94,7 @@ public class AprilTagLocator {
                     AprilTagSingleDetection single = (AprilTagSingleDetection) detection;
                     if (fieldState.hasTag(single.id) && single.ftcPose != null) {
                         double tagHeight = calculateTagHeight(single);
-                        if (tagHeight >= heightThreshold) {
+                        if (tagHeight >= HEIGHT_THRESHOLD) {
                             targetDetection = single;
                             break;
                         }
@@ -133,7 +138,7 @@ public class AprilTagLocator {
                 AprilTagSingleDetection single = (AprilTagSingleDetection) detection;
                 if (fieldState.hasTag(single.id) && single.ftcPose != null) {
                     double tagHeight = calculateTagHeight(single);
-                    if (tagHeight >= heightThreshold) {
+                    if (tagHeight >= HEIGHT_THRESHOLD) {
                         Pose2d pose = calculateRobotPose(single);
                         if (pose != null) {
                             telemetry.addData("Тег найден сразу", "ID %d", single.id);
@@ -170,7 +175,7 @@ public class AprilTagLocator {
                 AprilTagSingleDetection single = (AprilTagSingleDetection) detection;
                 if (fieldState.hasTag(single.id) && single.ftcPose != null) {
                     double tagHeight = calculateTagHeight(single);
-                    if (tagHeight >= heightThreshold) {
+                    if (tagHeight >= HEIGHT_THRESHOLD) {
                         Pose2d pose = calculateRobotPose(single);
                         if (pose != null) {
                             sumX += pose.position.x;
