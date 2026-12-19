@@ -29,17 +29,20 @@ public class TeleOp_1_0_19_12 extends OpMode {
     // === PID-РЕГУЛЯТОР ОБОРОТОВ ===
     private double targetRPM = 3000.0;      // целевые обороты (меняются dpad)
     private double currentRPM = 0.0;        // измеренные обороты
-    private double actualPower = 0.0;       // мощность, выдаваемая мотору
+    private double actualPower = 0.0; // мощность, выдаваемая мотору
+    // Компенсация просадки напряжения
+    private static final double NOMINAL_VOLTAGE = 12.5;  // напряжение при полном заряде
+    private com.qualcomm.robotcore.hardware.VoltageSensor voltageSensor = null;
 
     // Тиков на оборот вала мотора (для REV HD Hex 435 с редуктором 1:1 = 28,
     // для 5203 = 383.6, для 5202 = 480). УТОЧНИТЕ ПО ДАТАШИТУ ВАШЕГО МОТОРА!
     private static final double TICKS_PER_REV = 560;
 
     // Коэффициенты PID
-    private static final double KP = 0.0005;
-    private static final double KI = 0.00002;
+    private static final double KP = 0.0003;
+    private static final double KI = 0.00001;
     private static final double KD = 0.0001;
-    private static final double I_LIMIT = 0.3;   // ограничение интеграла (anti-windup)
+    private static final double I_LIMIT = 0.15;   // ограничение интеграла (anti-windup)
 
     private double integral = 0.0;
     private double lastError = 0.0;
@@ -131,6 +134,10 @@ public class TeleOp_1_0_19_12 extends OpMode {
         motorZaxvat.setDirection(DcMotor.Direction.REVERSE);
         motorZaxvat.setPower(0);
 
+        // Компенсация просадки напряжения
+        private static final double NOMINAL_VOLTAGE = 12.5;  // напряжение при полном заряде
+        private com.qualcomm.robotcore.hardware.VoltageSensor voltageSensor = null;
+
         // AprilTags
 
         fieldState = new FieldState("Автоопределение высоты");
@@ -180,45 +187,6 @@ public class TeleOp_1_0_19_12 extends OpMode {
      * Расчёт мощности для поддержания целевых оборотов.
      * Использует встроенный getVelocity() (тики/сек) вместо ручного подсчёта.
      */
-    private double computePushkaPower() {
-        // getVelocity() возвращает тики в секунду
-        double ticksPerSec = motorPushka.getVelocity();
-        // Переводим в RPM: (тики/сек) * 60 / (тики/оборот)
-        currentRPM = ticksPerSec * 60.0 / TICKS_PER_REV;
-
-        // Учитываем направление: если мотор REVERSE, getVelocity() вернёт отрицательное
-        // Для регулятора работаем с абсолютным значением
-        double measuredRPM = Math.abs(currentRPM);
-        double error = targetRPM - measuredRPM;
-
-        // Время с прошлого вызова (в секундах)
-        long now = System.nanoTime();
-        double dt = (lastTimeNanos == 0) ? 0.02 : (now - lastTimeNanos) / 1e9;
-        lastTimeNanos = now;
-        dt = Math.max(0.001, Math.min(0.1, dt));  // защита от нулевого dt
-
-        // Интегральная составляющая с anti-windup
-        integral += error * dt;
-        if (integral > I_LIMIT) integral = I_LIMIT;
-        if (integral < -I_LIMIT) integral = -I_LIMIT;
-
-        // Дифференциальная составляющая
-        double derivative = (error - lastError) / dt;
-        lastError = error;
-
-        // Базовая мощность (feedforward) — чтобы мотор не "висел" на нуле
-        // Подбирается экспериментально: при каком power мотор начинает крутиться
-        double feedforward = (targetRPM > 0) ? 0.35 : 0.0;
-
-        // PID = FF + Kp*e + Ki*integral + Kd*derivative
-        double power = feedforward + KP * error + KI * integral + KD * derivative;
-
-        // Ограничение [0, 1]
-        if (power < 0) power = 0;
-        if (power > 1) power = 1;
-
-        return power;
-    }
     @Override
     public void loop() {
 
@@ -252,11 +220,11 @@ public class TeleOp_1_0_19_12 extends OpMode {
 
         // Изменение ЦЕЛЕВЫХ оборотов (не мощности!)
         if (gamepad1.dpad_right && !dpadRightWasPressed) {
-            targetRPM = Math.min(6000.0, targetRPM + 200);
+            targetRPM = Math.min(6000.0, targetRPM + 400);
         }
         dpadRightWasPressed = gamepad1.dpad_right;
         if (gamepad1.dpad_left && !dpadLeftWasPressed) {
-            targetRPM = Math.max(0.0, targetRPM - 200);
+            targetRPM = Math.max(0.0, targetRPM - 400);
         }
         dpadLeftWasPressed = gamepad1.dpad_left;
 
@@ -384,6 +352,38 @@ public class TeleOp_1_0_19_12 extends OpMode {
         telemetry.addData("Напряжение", "%.2f В", hardwareMap.voltageSensor.iterator().next().getVoltage());
 
         telemetry.update();
+    }
+    private double computePushkaPower() {
+        double ticksPerSec = motorPushka.getVelocity();
+        currentRPM = ticksPerSec * 60.0 / TICKS_PER_REV;
+        double measuredRPM = Math.abs(currentRPM);
+        double error = targetRPM - measuredRPM;
+
+        long now = System.nanoTime();
+        double dt = (lastTimeNanos == 0) ? 0.02 : (now - lastTimeNanos) / 1e9;
+        lastTimeNanos = now;
+        dt = Math.max(0.001, Math.min(0.1, dt));
+
+        integral += error * dt;
+        if (integral > I_LIMIT) integral = I_LIMIT;
+        if (integral < -I_LIMIT) integral = -I_LIMIT;
+
+        double derivative = (error - lastError) / dt;
+        lastError = error;
+
+        double feedforward = (targetRPM > 0) ? 0.35 : 0.0;
+        double power = feedforward + KP * error + KI * integral + KD * derivative;
+
+        // === КОМПЕНСАЦИЯ ПРОСАДКИ НАПРЯЖЕНИЯ ===
+        double batteryVoltage = voltageSensor.getVoltage();
+        if (batteryVoltage < 6.0) batteryVoltage = 6.0;  // защита от деления на 0
+        double voltageCompensation = NOMINAL_VOLTAGE / batteryVoltage;
+        power *= voltageCompensation;
+
+        if (power < 0) power = 0;
+        if (power > 1) power = 1;
+
+        return power;
     }
     @Override
     public void stop() {
