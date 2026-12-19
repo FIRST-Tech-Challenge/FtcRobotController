@@ -69,9 +69,9 @@ public class TeleOp_1_0_19_12 extends OpMode {
     private static final double CAM_OFFSET_X = 0.0;
     private static final double CAM_OFFSET_Y = 0.0;
     private static final double CAM_HEIGHT = 0.0;
-    private static final double CAM_PITCH = ;
+    private static final double CAM_PITCH = 43;
     private static final double HEIGHT_THRESHOLD = 40.0;
-    private static final double IN_PER_TICK = ; //калибровка через pintpointtunner
+    private static final double IN_PER_TICK = 0.001987; //калибровка через pintpointtunner
     private ShootingHintCalculator hintCalculator;
 
 
@@ -140,11 +140,9 @@ public class TeleOp_1_0_19_12 extends OpMode {
 
         hintCalculator = new ShootingHintCalculator();
 
-        // НЕБЛОКИРУЮЩИЙ поиск тега до старта
-        Pose2d initialPose = tagLocator.tryFindInitialPose();  // ← изменили метод
-        if (initialPose == null) {
-            initialPose = new Pose2d(0, 0, 0);
-        }
+        // БЛОКИРУЮЩИЙ поиск тега до старта (ждёт до 10 секунд)
+        Pose2d initialPose = tagLocator.findInitialPose();
+        // findInitialPose() никогда не возвращает null — если тег не найден, возвращает (0,0,0)
         drive = new MecanumDrive(hardwareMap, initialPose,
                 new PinpointLocalizer(hardwareMap, IN_PER_TICK, initialPose));
 
