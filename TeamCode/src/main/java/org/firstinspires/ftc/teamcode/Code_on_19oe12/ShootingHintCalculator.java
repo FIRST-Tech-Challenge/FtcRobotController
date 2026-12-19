@@ -18,10 +18,10 @@ public class ShootingHintCalculator {
     };
 
     // Оптимальное расстояние для стрельбы от улья (дюймы)
-    private static final double DEFAULT_SHOOT_DISTANCE = 30.0
+    private static final double DEFAULT_SHOOT_DISTANCE = 57.5;
 
     // Порог "хорошей позиции" (дюймы)
-    private static final double DEFAULT_GOOD_THRESHOLD = 6.0
+    private static final double DEFAULT_GOOD_THRESHOLD = 15;
 
     private final double[][] hivePositions;
     private final double shootDistance;
