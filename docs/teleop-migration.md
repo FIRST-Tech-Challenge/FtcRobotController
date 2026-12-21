@@ -2,7 +2,7 @@
 
 Build **Practice: Drive and Intake**. By the end, the left stick moves the robot, the right stick turns it, and one press of the right bumper toggles the intake and transfer. The subsystems handle the motor powers.
 
-You need a [working build](index.md), a feature branch and a mentor for hardware tests. You can complete the coding steps without a robot.
+You need a [working build](build.md#build-without-installing), a feature branch and a mentor for hardware tests. You can complete the coding steps without a robot.
 
 ## 1. Map a driver input to a subsystem
 
@@ -77,7 +77,7 @@ The two loops run at different times. The first shows initialization warnings wh
 ## 3. Build and check the controls
 
 1. From the repository root, run `./gradlew :TeamCode:assembleDebug` or `.\gradlew.bat :TeamCode:assembleDebug` on Windows. Fix the first error before continuing.
-2. With your mentor, remove just `@Disabled` from the practice class. [Install the updated app](index.md#4-verify-on-the-robot). Select **Practice: Drive and Intake** in the **Practice** group.
+2. With your mentor, remove just `@Disabled` from the practice class. [Install the updated app](build.md#install-on-the-control-hub). Select **Practice: Drive and Intake** in the **Practice** group.
 3. Secure the robot with the wheels clear, remove game pieces and keep hands clear of rollers and the feeder. Assign someone to STOP. Keep the robot still and press **INIT**. `Robot` initializes all five subsystems, including the camera and launcher. The feeder can move during INIT.
 4. If telemetry says **WARNING skipped**, press STOP. [Check the device names](subsystems.md) before continuing. The example does not automatically block START.
 5. Press **START** with the sticks centered. The wheels, intake and flywheel should be idle. Move one stick at a time. Verify forward, right strafe and clockwise turn, then verify the wheels stop at center.

@@ -8,21 +8,33 @@ site_dir: build/site
 strict: true
 theme:
   name: material
+  custom_dir: overrides
   font: false
   language: en
   icon:
     logo: material/robot-outline
+  palette:
+    - scheme: slate
+      toggle:
+        icon: material/weather-sunny
+        name: Use light theme
+    - scheme: default
+      toggle:
+        icon: material/weather-night
+        name: Use dark theme
   features:
     - navigation.sections
     - navigation.footer
     - navigation.top
+    - navigation.tracking
+    - toc.follow
     - content.code.copy
     - search.highlight
     - search.suggest
 plugins:
   - search
 extra_css:
-  - stylesheets/team.css
+  - stylesheets/team.css?v=2
 markdown_extensions:
   - admonition
   - pymdownx.highlight
@@ -30,12 +42,23 @@ markdown_extensions:
   - toc:
       permalink: true
 nav:
-  - Get started: index.md
-  - Developer guide:
-      - Robot and inheritance: architecture.md
-      - Build a TeleOp with subsystems: teleop-migration.md
-      - Git and pull requests: workflow.md
+  - Get started:
+      - Set up TeamCode: index.md
+      - Build and run: build.md
+      - Write a practice TeleOp: teleop-migration.md
+      - Submit a change: workflow.md
+  - How it works:
+      - Robot and subsystem objects: architecture.md
+      - Init, update and stop: lifecycle.md
+      - Base OpModes and reuse: base-opmodes.md
+      - Constants and tuning: configuration.md
+  - Current competition OpModes:
+      - Weekly guide and controls: opmodes.md
+      - Blue autonomous: blue-auto.md
+      - Blue TeleOp: blue-teleop.md
+      - Red autonomous and TeleOp: red.md
+  - Student to-dos:
+      - Port both Main TeleOps: todos/main-teleop.md
   - Reference:
       - Subsystem API: subsystems.md
-      - Competition OpModes: opmodes.md
       - Troubleshooting: troubleshooting.md

@@ -1,8 +1,10 @@
 # Build the Robot Controller
 
-Use this guide to build Cobalt Chaos's BIOBUZZ app from `master`. An **OpMode** is the Java program you select on the Driver Station. TeleOp programs read driver input. Autonomous programs run a sequence after START.
+Start with the team's Android project. You can build it and write your first OpMode without a robot.
 
-**Writing a TeleOp?** Start with [Build a TeleOp with Robot and subsystems](teleop-migration.md). You'll use the sticks to drive and a bumper to toggle the intake.
+**Already set up?** [Build and run the app](build.md) or [write a practice TeleOp](teleop-migration.md).
+
+**Reading the code?** Start with [Robot and subsystem objects](architecture.md). Then [trace one loop](lifecycle.md), [follow a Blue route through its base class](base-opmodes.md) and [find the setting that controls a mechanism](configuration.md).
 
 ## Prerequisites
 
@@ -22,19 +24,9 @@ git switch -c practice-teleop
 
 In Android Studio, choose **File → Open**, select the folder containing `settings.gradle`, and wait for Gradle sync. Install the SDK components Android Studio requests. Do not open `TeamCode` by itself.
 
-## 2. Build without installing
+## 2. Find the right code
 
-Open **View → Tool Windows → Terminal**. On macOS or Linux, run:
-
-```sh
-./gradlew :TeamCode:assembleDebug
-```
-
-On Windows, run `.\gradlew.bat :TeamCode:assembleDebug`. Expect `BUILD SUCCESSFUL`. If the build fails, start with the [first reported error](troubleshooting.md).
-
-## 3. Find the right code
-
-Open `TeamCode/src/main/java/org/firstinspires/ftc/teamcode/`. Paths in this guide start there unless stated otherwise.
+Open `TeamCode/src/main/java/org/firstinspires/ftc/teamcode/`. An **OpMode** is the program you select on the Driver Station. TeleOp reads driver inputs. Autonomous runs a sequence after START.
 
 - **Change a driver button:** Start in `opmodes/teleop/`. [Check the active controls](opmodes.md) before editing.
 - **Change an autonomous step:** Open the selected class in `opmodes/auto/`. For shared movement or shooting behavior, open `AutoBase.java`.
@@ -43,12 +35,6 @@ Open `TeamCode/src/main/java/org/firstinspires/ftc/teamcode/`. Paths in this gui
 
 `FtcRobotController/` contains FIRST's SDK integration and samples. Copy a sample into TeamCode if needed. Don't edit the SDK to change your robot.
 
-## 4. Verify on the robot
+## 3. Check your setup
 
-1. Ask a mentor to confirm that the robot is available. Installing replaces the Robot Controller app on the selected device.
-2. Remove game pieces, secure the robot with wheels clear and keep hands away from moving parts. Assign someone to STOP.
-3. Select the **TeamCode** run configuration and the correct Control Hub in Android Studio. Choose **Run**.
-4. On the Driver Station, select the exact practice OpMode name. Tap **INIT** with the robot still. Check telemetry for skipped hardware. If anything required is missing, press **STOP** before START.
-5. Test one control at a time. Release it, verify the expected response and press **STOP**. Record the OpMode, configuration and results in your [pull request](workflow.md).
-
-For device setup, see [FIRST's Android Studio guide](https://ftc-docs.firstinspires.org/programming_resources/android_studio_java/Android-Studio-Tutorial.html).
+[Build without installing](build.md#build-without-installing) before editing Java. A successful first build gives you a baseline for your changes.

@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 336" role="img" aria-labelledby="title">
+  <title id="title">Control loop with automatic feed feedback on the next pass</title>
+  <rect width="560" height="336" rx="16" fill="#0a1934"/>
+  <g stroke="#8cbcff" fill="none" stroke-width="2">
+    <path d="M196 64V264M189 80l7 7 7-7m-14 80 7 7 7-7m-14 80 7 7 7-7"/>
+    <path d="M368 201H503V121H370m8-7-8 7 8 7" stroke="#62ebd7"/>
+  </g>
+  <g fill="#214274">
+    <rect x="24" y="20" width="344" height="48" rx="10"/>
+    <rect x="24" y="92" width="344" height="58" rx="10" fill="#205bc7"/>
+    <rect x="24" y="172" width="344" height="58" rx="10" fill="#133e4e" stroke="#62ebd7"/>
+    <rect x="24" y="252" width="344" height="64" rx="10"/>
+  </g>
+  <g font-family="system-ui,sans-serif" fill="white" text-anchor="middle" font-size="18" font-weight="bold">
+    <text x="196" y="50">1. Read Pinpoint velocity</text>
+    <text x="196" y="116">2. Command mechanisms</text>
+    <text x="196" y="196">3. Drive and aim</text>
+    <text x="196" y="278">4. Estimate ball count</text>
+    <g font-size="16" font-weight="400">
+      <text x="196" y="137">Gate reads the previous flag</text>
+      <text x="196" y="217">Aim can set the launch flag</text>
+      <text x="196" y="301">Update HUD, LEDs and telemetry</text>
+    </g>
+    <text x="456" y="158" fill="#62ebd7" font-size="16">Next</text>
+    <text x="456" y="178" fill="#62ebd7" font-size="16">pass</text>
+  </g>
+</svg>
