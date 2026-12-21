@@ -46,6 +46,8 @@ nav:
       - Set up TeamCode: index.md
       - Build and run: build.md
       - Write a practice TeleOp: teleop-migration.md
+      - Git Basics for BIOBUZZ: git-foo.md
+      - 10 Commandments for Programmers and DevOps: commandments.md
       - Submit a change: workflow.md
   - Our team:
       - Get to Know the Programmers: programmers.md
