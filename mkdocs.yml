@@ -47,6 +47,8 @@ nav:
       - Build and run: build.md
       - Write a practice TeleOp: teleop-migration.md
       - Submit a change: workflow.md
+  - Our team:
+      - Get to Know the Programmers: programmers.md
   - How it works:
       - Robot and subsystem objects: architecture.md
       - Init, update and stop: lifecycle.md
