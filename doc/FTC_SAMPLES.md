@@ -1,10 +1,8 @@
-## TeamCode Module
+# FIRST SDK sample conventions
 
-Welcome!
-
-This module, TeamCode, is the place where you will write/paste the code for your team's
-robot controller App. This module is currently empty (a clean slate) but the
-process for adding OpModes is straightforward.
+These are the upstream instructions for starting from a FIRST sample. This team's
+`TeamCode` module already contains robot code. See the [team guide](../docs/index.md)
+for our project structure and practice OpMode.
 
 ## Creating your own OpModes
 
@@ -21,7 +19,7 @@ Expand the following tree elements:
 To gain a better understanding of how the samples are organized, and how to interpret the
 naming system, it will help to understand the conventions that were used during their creation.
 
-These conventions are described (in detail) in the sample_conventions.md file in this folder.
+See [sample conventions](../FtcRobotController/src/main/java/org/firstinspires/ftc/robotcontroller/external/samples/sample_conventions.md).
 
 To summarize: A range of different samples classes will reside in the java/external/samples.
 The class names will follow a naming convention which indicates the purpose of each class.

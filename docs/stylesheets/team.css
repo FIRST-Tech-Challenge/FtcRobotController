@@ -1,0 +1,22 @@
+:root {
+  --md-text-font: system-ui, -apple-system, "Segoe UI", sans-serif;
+  --md-code-font: ui-monospace, "SFMono-Regular", Consolas, monospace;
+  --md-primary-fg-color: #19283c;
+  --md-primary-bg-color: #fff;
+  --md-typeset-color: #172535;
+  --md-typeset-a-color: #075fae;
+  --md-accent-fg-color: #00529b;
+}
+.md-header { border-bottom: 3px solid #539dff; }
+.md-grid { max-width: 78rem; }
+.md-typeset h1, .md-typeset h2, .md-typeset h3 {
+  color: #13263e;
+  font-weight: 650;
+  letter-spacing: -.02em;
+}
+.md-typeset h1 { margin-bottom: .65em; }
+.md-typeset h2 { border-top: 1px solid #d7e0eb; padding-top: .7em; }
+.md-typeset a:not(.headerlink) { text-decoration: underline; text-underline-offset: .15em; }
+.md-typeset pre > code { border: 1px solid #d5deea; border-radius: .3rem; }
+.md-typeset .admonition { font-size: .76rem; box-shadow: none; }
+.md-nav__link--active { font-weight: 700; }

@@ -1,3 +1,7 @@
+# FIRST FTC SDK reference
+
+These are FIRST's upstream instructions and release notes. For Cobalt Chaos, use the [team project](README.md) and [developer guide](docs/index.md).
+
 ## NOTICE
 
 This repository contains the public FTC SDK for the BIOBUZZ (2026-2027) competition season.
@@ -55,7 +59,7 @@ This project contains a large selection of Sample OpModes (robot code examples) 
 
 Samples Folder: &nbsp;&nbsp; [/FtcRobotController/src/main/java/org/firstinspires/ftc/robotcontroller/external/samples](FtcRobotController/src/main/java/org/firstinspires/ftc/robotcontroller/external/samples)
 
-The readme.md file located in the [/TeamCode/src/main/java/org/firstinspires/ftc/teamcode](TeamCode/src/main/java/org/firstinspires/ftc/teamcode) folder contains an explanation of the sample naming convention, and instructions on how to copy them to your own project space.
+See [SDK sample conventions](doc/FTC_SAMPLES.md) for sample names and instructions on copying an example.
 
 # Release Information
 
