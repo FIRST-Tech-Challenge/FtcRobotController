@@ -29,7 +29,7 @@ Choose a short name describing the change. Agree on which subsystem each teammat
 
 ## Build and review the diff
 
-From the repository root, run the [build check](index.md#2-build-without-installing). Stage only your files. For example:
+From the repository root, run the [build check](build.md#build-without-installing). Stage only your files. For example:
 
 ```sh
 git status --short

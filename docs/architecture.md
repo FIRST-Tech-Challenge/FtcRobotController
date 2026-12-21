@@ -1,6 +1,8 @@
-# Robot and inheritance
+# Robot and subsystem objects
 
-The OpMode decides **what to do**. A subsystem knows **how to operate a device**. `Robot` creates and calls the subsystems in a fixed order.
+`Robot` is the Java object that groups the team's shared mechanisms and sensors for one OpMode run. It is not the physical robot or a program you select on the Driver Station. The OpMode decides **what to do**. Each subsystem knows **how to operate its devices**.
+
+This chapter explains the design. Students maintain current buttons, tag choices and routes in [Current competition OpModes](opmodes.md) each week.
 
 For example, a driver presses the right bumper. The TeleOp detects the press and calls `robot.intake.toggle()`. `Intake` decides whether to switch both motors on or off. The TeleOp never needs to know their port names or power signs.
 
@@ -12,24 +14,44 @@ For example, a driver presses the right bumper. The TeleOp detects the press and
 
 `MainTeleOpRed` and `MainTeleOpBlue` inherit their shared loop from `MainTeleOpBase` and override `getAlliance()`. This lets both alliances share [driver controls](opmodes.md) while selecting different aiming targets.
 
+## What `new Robot(...)` creates
+
+In the [practice TeleOp](teleop-migration.md), `Robot robot = new Robot(hardwareMap, telemetry);` creates an object and stores a reference to it in a local variable. In [AutoBase](base-opmodes.md), the reference goes into a `protected` field so the route and inherited helper methods can all use it.
+
+1. The SDK provides a `hardwareMap` for finding configured devices and a telemetry destination. Pass the original pair to `Robot` once per run, outside the loop.
+2. The constructor creates one `MultipleTelemetry` and passes it and the hardware map to five new objects: `Drivetrain`, `Odometry`, `Launcher`, `Intake` and `Vision`.
+3. The constructor stores each reference twice: once in a named field and once in a private array. It also allocates a parallel `boolean[]` named `initOk`. Each entry starts as `false`.
+4. `robot.init()` asks those objects to look up their devices and configure them. Creating an `Intake` and finding the two motors are separate operations.
+
+## Two references, one intake
+
+These lines come from the `Robot` constructor:
+
+```java
+intake = new Intake(hardwareMap, telemetry);
+// Other constructor work omitted.
+subsystems = new Subsystem[] {drive, odo, launcher, intake, vision};
+initOk = new boolean[subsystems.length];
+```
+
+The array holds references, not copies. Inside `Robot`, `intake` and `subsystems[3]` point to the same object. The declared type determines which methods Java lets you call:
+
+- `robot.intake` has type `Intake`. An OpMode can call `toggle()` on it. The object remembers its private `running` flag after the method returns.
+- `subsystems[3]` has type `Subsystem`. The loop can call `update()` without knowing about rollers. Java runs `Intake.update()` on that same object, which reports the `running` flag.
+
+This is **composition**: `Robot` has an intake. A route inherits access to `robot` from `AutoBase`; it does not inherit motor objects or extend `Intake`. `Subsystem` supplies method signatures, not shared motor state.
+
+The objects stay reachable through `robot` across loop iterations. Creating them again inside the loop would reset state such as the launcher timer and discard the previous initialization results. After a run, objects with no remaining references become eligible for Java garbage collection. That does not switch off hardware. [Call `stop()` explicitly](lifecycle.md#stop-release-the-outputs).
+
 ## Follow one control loop
 
-1. **Construct.** Pass the SDK's original `hardwareMap` and `telemetry` to `new Robot(hardwareMap, telemetry)`. The constructor creates shared telemetry for the Driver Station and Dashboard, then constructs the subsystem objects.
-2. **Initialize.** Call `robot.init()` once before START. It tries each subsystem separately and logs success or a warning. Keep the robot still for the Pinpoint reset.
-3. **Decide.** Read controls and the most recent sensor values. Resolve competing requests, then send one final request per mechanism. Send a zero drive request when the driver releases the sticks.
-4. **Update.** Add your telemetry to `robot.telemetry` and call `robot.update()` once. It calls initialized subsystems in order: `drive`, `odo`, `launcher`, `intake`, `vision`. It then sends the combined telemetry.
-5. **Stop.** In a `LinearOpMode`, put `robot.stop()` in `finally`. In an iterative `OpMode`, call it from `stop()`. Clean up devices outside `Robot` separately.
-
-`drive.drive()` stores a request for the next update. `intake.on()` writes motor power immediately. Pinpoint and camera readings refresh during the update, so a decision made before it uses the previous sample. Don't add another full update just to flush telemetry.
-
-!!! warning "A skipped subsystem still has a Java object"
-    `Robot` uses a private `initOk` array to skip failed subsystems in `update()` and `stop()`. It does not guard calls such as `robot.intake.on()`. A non-null `robot.intake` does not prove both motors were found. Stop at INIT and correct the configuration.
+Read [Init, update and stop](lifecycle.md) for a pass through all five objects, including when motor writes happen and how the Driver Station receives the result.
 
 ## Add a subsystem
 
 For a new mechanism such as a lift:
 
-1. Add hardware names to `RobotConstants`. Put adjustable values in a configuration class, not in button handling.
+1. Add hardware names to `RobotConstants`. Put adjustable values in a [configuration class](configuration.md), not in button handling.
 2. Create `subsystems/Lift.java` implementing `Subsystem`. Store `HardwareMap` and `Telemetry` in its constructor. Map hardware and select a safe initial state in `init()`.
 3. Expose commands that describe the mechanism, such as `raise()` and `hold()`. Keep motor references private. Never read a gamepad or wait in `update()`.
 4. Implement `stop()` to make the mechanism safe. Test it even if START never occurs.

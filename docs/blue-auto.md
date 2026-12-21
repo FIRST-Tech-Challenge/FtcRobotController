@@ -1,5 +1,7 @@
 # Blue autonomous
 
+**Living page, not final.** Students [review this weekly](opmodes.md#weekly-student-update) and update the tag scans, shot timing and parking routes as autonomous changes. December 21, 2026: code review only. Hardware results not recorded here.
+
 Choose **Competition** on the Driver Station. All three Blue routines start with one chance to shoot the preload. The starting side determines which AprilTags count and which route the robot takes afterward.
 
 ![Flywheel starts during the scan. A matching tag leads to a timed shot. A timeout skips the shot. Both paths continue to parking.](assets/auto-flow.svg)

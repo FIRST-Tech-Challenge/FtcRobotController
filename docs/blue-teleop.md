@@ -1,5 +1,7 @@
 # Blue TeleOp
 
+**Living page, not final.** Students [review this weekly](opmodes.md#weekly-student-update) with the drivers and update controls, aiming and launch checks as TeleOp changes. December 21, 2026: code review only. Hardware results not recorded here.
+
 Select **Main TeleOp Blue** in the **Main** group. `MainTeleOpBlue.getAlliance()` returns `ALLIANCE_BLUE`. The shared `MainTeleOpBase` loop accepts Blue Scoring (cluster 2) and Blue Audience (cluster 3).
 
 !!! warning "Before START"

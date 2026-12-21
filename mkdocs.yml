@@ -42,15 +42,21 @@ markdown_extensions:
   - toc:
       permalink: true
 nav:
-  - Get started: index.md
-  - Blue alliance:
-      - Autonomous: blue-auto.md
-      - Main TeleOp: blue-teleop.md
-  - Developer guide:
-      - Robot and inheritance: architecture.md
-      - Build a TeleOp with subsystems: teleop-migration.md
-      - Git and pull requests: workflow.md
+  - Get started:
+      - Set up TeamCode: index.md
+      - Build and run: build.md
+      - Write a practice TeleOp: teleop-migration.md
+      - Submit a change: workflow.md
+  - How it works:
+      - Robot and subsystem objects: architecture.md
+      - Init, update and stop: lifecycle.md
+      - Base OpModes and reuse: base-opmodes.md
+      - Constants and tuning: configuration.md
+  - Current competition OpModes:
+      - Weekly guide and controls: opmodes.md
+      - Blue autonomous: blue-auto.md
+      - Blue TeleOp: blue-teleop.md
+      - Red autonomous and TeleOp: red.md
   - Reference:
       - Subsystem API: subsystems.md
-      - Competition OpModes: opmodes.md
       - Troubleshooting: troubleshooting.md
