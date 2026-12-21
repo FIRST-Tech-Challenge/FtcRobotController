@@ -105,7 +105,7 @@ if (gamepad1.x) {
 
 **Feeder.** `feed()` opens the gate immediately. `retractFeeder()` closes it. Neither checks speed nor starts the intake. Decide when a shot is allowed and close the gate whenever permission is lost.
 
-**Aiming.** Before adding an aim button, [check which vision pipeline you're using](opmodes.md#preserve-the-aiming-contract). Verify the target and yaw in telemetry before commanding a turn.
+**Aiming.** Before adding an aim button, [check which vision pipeline you're using](teleop.md#preserve-the-aiming-contract). Verify the target and yaw in telemetry before commanding a turn.
 
 ## 5. Ask for review
 

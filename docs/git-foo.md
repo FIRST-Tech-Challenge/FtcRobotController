@@ -1,6 +1,6 @@
 # Git Basics for BIOBUZZ
 
-Imagine you want to try a new intake button without changing the code your teammates are testing. A **branch** gives you a place to experiment. A **commit** is a checkpoint you can come back to. A **push** sends your checkpoints to GitHub.
+Imagine you want to try a new intake button without changing the code our programmers are testing. A **branch** gives you a place to experiment. A **commit** is a checkpoint you can come back to. A **push** sends your checkpoints to GitHub.
 
 Open the [team project](index.md) in Android Studio. Choose **View → Tool Windows → Terminal**. Run one command at a time. If this is your first time, [set up Git](workflow.md#set-up-git-once) first.
 
@@ -18,8 +18,8 @@ git pull --ff-only origin master
 git switch -c intake-button
 ```
 
-1. `switch master` checks out the team's starting point on your computer.
-2. `pull` gets the latest accepted changes from `origin`, our team's GitHub repository. `--ff-only` stops if Git can't update your copy in a straight line.
+1. `switch master` checks out the starting point our programmers share on your computer.
+2. `pull` gets the latest accepted changes from `origin`, the GitHub repository our programmers use. `--ff-only` stops if Git can't update your copy in a straight line.
 3. `switch -c` creates a new branch and puts you on it. Choose your own name instead of `intake-button`.
 
 **Why start from updated `master`?** A new branch starts wherever you're standing. If you're on a friend's unfinished auto branch, your intake change could accidentally include their auto work too.
@@ -28,11 +28,11 @@ Already created the branch? Use `git switch intake-button` without `-c`.
 
 ## Save and push your work
 
-For a first practice run, imagine you fixed a typo in `docs/blue-teleop.md` about the intake button. Save the file first. Use your actual file and message when doing your own work.
+For a first practice run, imagine you fixed a typo in `docs/teleop.md` about the intake button. Save the file first. Use your actual file and message when doing your own work.
 
 ```sh
 git status
-git add docs/blue-teleop.md
+git add docs/teleop.md
 git diff --staged
 git commit -m "Clarify which button toggles the intake"
 git push -u origin intake-button
@@ -43,14 +43,14 @@ git push -u origin intake-button
 - **Commit:** Save that checkpoint on your computer with a message explaining what changed.
 - **Push:** Send your branch to GitHub. `-u` remembers its destination. After your next commit on this branch, just run `git push`.
 
-Your push does **not** change `master`. [Submit a change](workflow.md#open-the-pull-request) when you're ready for a teammate to review it.
+Your push does **not** change `master`. [Submit a change](workflow.md#open-the-pull-request) when you're ready for one of our programmers to review it.
 
 ## Fix common mistakes
 
 ### I added the wrong file
 
 ```sh
-git restore --staged docs/blue-teleop.md
+git restore --staged docs/teleop.md
 ```
 
 This takes one file out of the next commit but keeps your edits. To unstage **everything** without losing your edits, use `git reset` with no extra arguments.
@@ -74,7 +74,7 @@ git fetch origin
 git rebase origin/master
 ```
 
-If Git stops at a conflict, ask a teammate to help choose which lines to keep. Save the resolved file, `git add` it, then run `git rebase --continue`. To cancel an unfinished rebase and go back to where you started, run `git rebase --abort`.
+If Git stops at a conflict, ask one of our programmers to help choose which lines to keep. Save the resolved file, `git add` it, then run `git rebase --continue`. To cancel an unfinished rebase and go back to where you started, run `git rebase --abort`.
 
 If you already pushed or someone else uses your branch, follow the [shared branch workflow](workflow.md#start-a-feature) instead.
 

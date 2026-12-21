@@ -1,6 +1,6 @@
 # 10 Commandments for Programmers and DevOps
 
-1. **Start every new branch from an up-to-date `master`.** You get the team's latest fixes without picking up someone else's unfinished experiment.
+1. **Start every new branch from an up-to-date `master`.** You get the latest fixes from our programmers without picking up someone else's unfinished experiment.
 
 2. **Commit small changes often.** One checkpoint per idea makes it easier to undo a mistake without losing a whole afternoon.
 
@@ -26,7 +26,7 @@
 
 2. **Write, test and merge competition code into `master` by the day before the event (Friday for a Saturday meet).** Drivers need code they can count on, so we never run proof-of-concept (POC) code at competitions.
 
-3. **Start a feature or dev branch on Sunday after a meet and merge tested changes into `master` throughout the week.** Small updates give your teammate time to review them before Friday.
+3. **Start a feature or dev branch on Sunday after a meet and merge tested changes into `master` throughout the week.** Small updates give our programmers time to review them before Friday.
 
 4. **Practice Gracious Professionalism with each other.** Asking “Can we try this together?” makes it easier for everyone to learn from a mistake.
 

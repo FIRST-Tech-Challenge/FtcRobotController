@@ -1,6 +1,6 @@
 # Submit a change
 
-Work on a feature branch. Another team programmer reviews the pull request before it reaches `master`. The team's repository is a fork: target **Aedificatores8581/FtcRobotController24481**, not FIRST's SDK repository.
+Work on a feature branch. Another one of our programmers reviews the pull request before it reaches `master`. The team's repository is a fork: target **Aedificatores8581/FtcRobotController24481**, not FIRST's SDK repository.
 
 ## Set up Git once
 
@@ -25,7 +25,7 @@ git pull --ff-only origin master
 git switch -c practice-teleop
 ```
 
-Choose a short name describing the change. Agree on which subsystem each teammate will edit. To bring newer changes into your existing branch, run `git fetch origin` followed by `git merge origin/master` on the feature branch. Resolve conflicts with the teammate who owns the other change.
+Choose a short name describing the change. Coordinate with our programmers so everyone knows who will edit each subsystem. To bring newer changes into your existing branch, run `git fetch origin` followed by `git merge origin/master` on the feature branch. Resolve conflicts with the teammate who owns the other change.
 
 ## Build and review the diff
 
@@ -48,7 +48,7 @@ Check for accidental changes to SDK files, generated files and local settings. T
 gh pr create --repo Aedificatores8581/FtcRobotController24481 --base master --head practice-teleop
 ```
 
-Describe the behavior change, button mappings, hardware requirements, tests and anything still unverified. Ask a teammate to review it. Push follow-up commits to the same branch. After approval, use **Squash and merge** in the team's repository.
+Describe the behavior change, button mappings, hardware requirements, tests and anything still unverified. Ask one of our programmers to review it. Push follow-up commits to the same branch. After approval, use **Squash and merge** in the team's repository.
 
 After the merge, switch back to `master` and run `git pull --ff-only origin master`. If Git reports a conflict or refuses to switch, don't force it. Share `git status` with a mentor.
 

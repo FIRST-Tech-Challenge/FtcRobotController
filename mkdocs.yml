@@ -49,18 +49,19 @@ nav:
       - Git Basics for BIOBUZZ: git-foo.md
       - 10 Commandments for Programmers and DevOps: commandments.md
       - Submit a change: workflow.md
-  - Our team:
-      - Get to Know the Programmers: programmers.md
+  - Our programmers:
+      - Get to Know Our Programmers: programmers.md
   - How it works:
       - Robot and subsystem objects: architecture.md
       - Init, update and stop: lifecycle.md
       - Base OpModes and reuse: base-opmodes.md
       - Constants and tuning: configuration.md
   - Current competition OpModes:
-      - Weekly guide and controls: opmodes.md
-      - Blue autonomous: blue-auto.md
-      - Blue TeleOp: blue-teleop.md
-      - Red autonomous and TeleOp: red.md
+      - Weekly guide: opmodes.md
+      - Auto:
+          - Auto Base and Op Modes: auto.md
+      - Teleop:
+          - Main Teleop Base and Op Modes: teleop.md
   - Student to-dos:
       - Port both Main TeleOps: todos/main-teleop.md
   - Reference:

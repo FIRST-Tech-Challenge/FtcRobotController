@@ -2,6 +2,27 @@
 
 `Robot` is the Java object that groups the team's shared mechanisms and sensors for one OpMode run. It is not the physical robot or a program you select on the Driver Station. The OpMode decides **what to do**. Each subsystem knows **how to operate its devices**.
 
+Follow one OpMode from setup to a button press: the named fields and the array point to the same five objects.
+
+```text
+OpMode starts
+  └─ robot = new Robot(hardwareMap, telemetry)
+       ├─ Creates five subsystem objects
+       │  drive · odo · launcher · intake · vision
+       └─ Stores references in Subsystem[]
+          [drive, odo, launcher, intake, vision]
+                     │
+                     ▼
+OpMode calls robot.init() once
+                     │
+                     ▼
+Each pass through the OpMode loop
+  ├─ Use a named field to command one subsystem
+  │  Right bumper pressed → robot.intake.toggle()
+  └─ Call robot.update() to walk the array
+     Each initialized subsystem gets update()
+```
+
 This chapter explains the design. Students maintain current buttons, tag choices and routes in [Current competition OpModes](opmodes.md) each week.
 
 For example, a driver presses the right bumper. The TeleOp detects the press and calls `robot.intake.toggle()`. `Intake` decides whether to switch both motors on or off. The TeleOp never needs to know their port names or power signs.
@@ -12,7 +33,7 @@ For example, a driver presses the right bumper. The TeleOp detects the press and
 - **`implements` defines a contract.** `Intake implements Subsystem`, so it provides `init()`, `update()` and `stop()`. Its extra commands, such as `toggle()`, belong to `Intake`, not to every subsystem.
 - **A field gives one object access to another.** An OpMode creates one `Robot`. `Robot` holds a `public final Intake intake` and four other subsystem references. `final` prevents replacing the object; calling its methods can still change its state.
 
-`MainTeleOpRed` and `MainTeleOpBlue` inherit their shared loop from `MainTeleOpBase` and override `getAlliance()`. This lets both alliances share [driver controls](opmodes.md) while selecting different aiming targets.
+`MainTeleOpRed` and `MainTeleOpBlue` inherit their shared loop from `MainTeleOpBase` and override `getAlliance()`. This lets both alliances share [driver controls](teleop.md#driver-controls) while selecting different aiming targets.
 
 ## What `new Robot(...)` creates
 

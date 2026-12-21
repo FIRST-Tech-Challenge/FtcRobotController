@@ -4,7 +4,7 @@ A build checks the Java code and packages the app on your computer. Installing p
 
 ## Build without installing
 
-1. [Open the project](index.md#1-open-the-team-project) and wait for Gradle sync.
+1. [Open the project](index.md#1-open-the-project-our-programmers-use) and wait for Gradle sync.
 2. Select **View → Tool Windows → Terminal**. The current directory should contain `settings.gradle` and `gradlew`.
 3. On macOS or Linux, run:
 
