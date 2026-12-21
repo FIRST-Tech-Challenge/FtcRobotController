@@ -1,0 +1,34 @@
+// Opt-in check. Neither practice class is added to the Android source set.
+gradle.projectsEvaluated {
+    def team = gradle.rootProject.project(':TeamCode')
+    def robot = team.tasks.named('compileDebugJavaWithJavac').get()
+    def guide = team.rootProject.file('docs/teleop-migration.md')
+    def target = team.rootProject.file('build/doc-examples')
+    def extract = team.tasks.register('extractGuideExamples') {
+        inputs.file(guide)
+        outputs.dir(new File(target, 'src'))
+        doLast {
+            def snippets = (guide.getText('UTF-8') =~ /(?s)```java\r?\n(.*?)\r?\n```/).collect { it[1] }
+            def example = snippets.find { it.contains('public class PracticeDriveIntake ') }
+            def spin = snippets.find { it.startsWith('robot.launcher.retractFeeder();') }
+            def marker = 'robot.telemetry.addData("Practice"'
+            if (!example?.contains(marker) || !spin) throw new GradleException('Check the TeleOp guide examples')
+            def src = new File(target, 'src')
+            src.mkdirs()
+            new File(src, 'PracticeDriveIntake.java').setText(example, 'UTF-8')
+            new File(src, 'PracticeSpin.java').setText(example
+                .replace('PracticeDriveIntake', 'PracticeSpin')
+                .replace(marker, spin + '\n' + marker), 'UTF-8')
+        }
+    }
+    team.tasks.register('checkGuideExamples', JavaCompile) {
+        dependsOn robot, extract
+        source new File(target, 'src')
+        classpath = team.files(robot.destinationDirectory, robot.classpath, team.android.bootClasspath)
+        destinationDirectory.set(new File(target, 'classes'))
+        options.compilerArgs += ['-proc:none']
+        options.encoding = 'UTF-8'
+        sourceCompatibility = robot.sourceCompatibility
+        targetCompatibility = robot.targetCompatibility
+    }
+}

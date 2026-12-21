@@ -1,4 +1,8 @@
-# Contributing to the FTC SDK
+# Contributing to Cobalt Chaos
+
+For team changes, follow [Submit a change](../docs/workflow.md). Open your pull request against `Aedificatores8581/FtcRobotController24481` on `master`. Include build results and any hardware checks. The following instructions apply only to changes intended for FIRST itself.
+
+## Contributing to the FTC SDK
 
 The following is a set of guidelines for contributing the FIRST FTC SDK.  The FTC Technology Team welcomes suggestions for improvements to core software, ideas for new features, requests for built-in support of new sensors, and well written bug reports.
 

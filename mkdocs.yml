@@ -1,0 +1,41 @@
+site_name: Cobalt Chaos | FTC 24481
+site_description: Develop, test and maintain Team 24481's BIOBUZZ Robot Controller.
+site_url: https://aedificatores8581.github.io/FtcRobotController24481/
+repo_url: https://github.com/Aedificatores8581/FtcRobotController24481
+repo_name: Team 24481
+edit_uri: edit/master/docs/
+site_dir: build/site
+strict: true
+theme:
+  name: material
+  font: false
+  language: en
+  icon:
+    logo: material/robot-outline
+  features:
+    - navigation.sections
+    - navigation.footer
+    - navigation.top
+    - content.code.copy
+    - search.highlight
+    - search.suggest
+plugins:
+  - search
+extra_css:
+  - stylesheets/team.css
+markdown_extensions:
+  - admonition
+  - pymdownx.highlight
+  - pymdownx.superfences
+  - toc:
+      permalink: true
+nav:
+  - Get started: index.md
+  - Developer guide:
+      - Robot and inheritance: architecture.md
+      - Build a TeleOp with subsystems: teleop-migration.md
+      - Git and pull requests: workflow.md
+  - Reference:
+      - Subsystem API: subsystems.md
+      - Competition OpModes: opmodes.md
+      - Troubleshooting: troubleshooting.md
