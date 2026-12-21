@@ -14,14 +14,14 @@ theme:
   icon:
     logo: material/robot-outline
   palette:
-    - scheme: default
-      toggle:
-        icon: material/weather-night
-        name: Use dark theme
     - scheme: slate
       toggle:
         icon: material/weather-sunny
         name: Use light theme
+    - scheme: default
+      toggle:
+        icon: material/weather-night
+        name: Use dark theme
   features:
     - navigation.sections
     - navigation.footer
@@ -34,7 +34,7 @@ theme:
 plugins:
   - search
 extra_css:
-  - stylesheets/team.css
+  - stylesheets/team.css?v=2
 markdown_extensions:
   - admonition
   - pymdownx.highlight
