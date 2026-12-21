@@ -23,6 +23,18 @@ Distances are in inches. Headings are absolute relative to the starting heading,
 
 **Tags 42 to 45 · Scan up to 8 seconds**
 
+In `BlueScoring.runRoutine()`, `leaveAndPark()` sits outside the conditional. Trace both outcomes to see why a missed tag does not cancel parking:
+
+```java
+if (scanForTip(RobotConstants.TAG_BLUE_SCORING_MIN, RobotConstants.TAG_BLUE_SCORING_MAX)) {
+    shoot();
+} else {
+    robot.launcher.stopFlywheel();
+}
+
+leaveAndPark();
+```
+
 1. Drive 12 inches. Turn to 89°.
 2. Drive 30 inches. Turn to 4°, nearly facing the original direction.
 3. Drive 77 inches. Turn to 70°.

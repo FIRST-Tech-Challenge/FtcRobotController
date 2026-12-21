@@ -4,6 +4,14 @@
 
 ## Init: prepare once
 
+`Intake` stores the hardware map at construction. Its `init()` uses the names to retrieve the actual controllers:
+
+```java
+intake = hardwareMap.get(DcMotor.class, RobotConstants.INTAKE_MOTOR);
+transfer = hardwareMap.get(DcMotor.class, RobotConstants.TRANSFER_MOTOR);
+intake.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
+```
+
 After [constructing Robot](architecture.md#what-new-robot-creates), call `robot.init()` before START. Each subsystem finds hardware by name and sets its initial state. For example, the drivetrain configures motor directions, odometry resets Pinpoint and the launcher closes the feeder. Keep the robot still and clear of moving parts.
 
 `Robot.init()` tries each array entry separately. Success sets `initOk[i]` to `true`. An exception logs the subsystem name and error, leaves that entry disabled and lets the next subsystem try. A telemetry update sends the initialization results.
@@ -27,6 +35,16 @@ The last drive request persists. On the next pass, centered sticks must send zer
 
 ## Send one telemetry frame
 
+Inside `Robot.update()`, the same index selects the success flag and its subsystem. The send happens **outside** the loop:
+
+```java
+if (!skipped.isEmpty()) telemetry.addData("WARNING skipped", skipped);
+for (int i = 0; i < subsystems.length; i++) {
+    if (initOk[i]) subsystems[i].update();
+}
+telemetry.update();
+```
+
 `MultipleTelemetry` sends the same lines to the Driver Station and FTC Dashboard. Pass the SDK telemetry to the constructor once. Add OpMode context to `robot.telemetry` before the update:
 
 ```java
@@ -39,6 +57,16 @@ robot.update();
 `AutoBase` assigns `telemetry = robot.telemetry`. Its private `tick()` maintains the flower hold, adds **Step**, **Match time** and **Last shot**, then calls `robot.update()`. `waitSeconds()` repeats `tick()` while waiting. A plain `sleep()` pauses that work. `stopAndPause()` deliberately sends zero drive and updates before its short sleep.
 
 ## Stop: release the outputs
+
+`Launcher.stop()` handles both outputs. Stopping the wheel alone would leave the gate in its last position.
+
+```java
+@Override
+public void stop() {
+    stopFlywheel();
+    retractFeeder();
+}
+```
 
 In a `LinearOpMode`, use `finally` so an early return still calls `robot.stop()`. In an iterative `OpMode`, construct and initialize in `init()`, issue commands and update in `loop()`, and call `robot.stop()` in the SDK's `stop()` callback.
 

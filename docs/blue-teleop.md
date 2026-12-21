@@ -32,6 +32,13 @@ Select **Main TeleOp Blue** in the **Main** group. `MainTeleOpBlue.getAlliance()
 
 ## Read the aiming telemetry
 
+`MainTeleOpBase.autoAim()` reads the Python result after checking freshness, detection and alliance. The conversion explains why telemetry uses inches even though the camera reports meters:
+
+```java
+aimYaw = py[1];
+aimAxial = py[5] * 39.37;
+```
+
 1. **Target:** Pipeline 3 must return a result less than 150 ms old with at least seven Python values, a detection flag of at least 0.5 and an allowed cluster. Otherwise the manual wheel commands remain in effect.
 2. **Yaw Error** and **Distance Error:** The default limits are ±2° and ±2 inches around 63.5 inches. The controller limits automatic turn and forward commands to ±0.30 each.
 3. **Launcher Ready:** Measured velocity must be within 41 ticks per second of 1880. The telemetry label says RPM, but `getVelocity()` returns encoder ticks per second.

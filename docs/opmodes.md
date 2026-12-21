@@ -39,6 +39,20 @@ For the full control loop and launch checks, see [Blue TeleOp](blue-teleop.md).
 - **A / B:** command positive / negative flower power while held. Releasing both requests zero.
 - **Right trigger ≥ 0.7:** reverse the intake. **Left bumper:** override flywheel velocity with reverse power.
 
+Here is the active loop in `MainTeleOpBase.runOpMode()` with comments removed. Both alliances run these calls in the same order:
+
+```java
+while (opModeIsActive()) {
+    updateOdometry();
+    launcherAndIntake();
+    drive();
+    updateBallCount();
+    updateLimelightHUD();
+    updateLEDS();
+    updateTelemetry();
+}
+```
+
 When comparing controls, follow the entire loop. `launcherAndIntake()` runs before `drive()` calculates auto-aim. The gate reads the previous `AUTOLAUNCH` flag. Some invalid-target returns occur before that flag is cleared. `updateLEDS()` can also reverse intake at a count of four. Test loss of target, trigger release, simultaneous buttons and STOP without game pieces.
 
 ## Preserve the aiming contract

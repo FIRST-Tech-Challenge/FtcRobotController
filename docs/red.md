@@ -29,6 +29,17 @@ Drive 24 inches, turn to -90°, drive 41 inches and reverse for 0.25 seconds.
 
 On detection, wait 0.3 seconds **before calling** `shoot()`. That wait overlaps spin-up if the wheel is still accelerating. The parking sequence drives 24 inches and reverses for 0.25 seconds without turning.
 
+```java
+// RedScoringStars.runRoutine()
+if (scanForTip(RobotConstants.TAG_RED_SCORING_MIN, RobotConstants.TAG_RED_SCORING_MAX,
+        LauncherConfig.LONG_SCAN_TIME)) {
+    waitSeconds(0.3);
+    shoot();
+} else {
+    robot.launcher.stopFlywheel();
+}
+```
+
 !!! warning "During practice"
     Check **Step** and **Last shot** against the selected program. A timeout can explain a skipped shot. If the robot moves but Pinpoint stays fixed, press STOP. Distance and turn steps have no independent timeout.
 

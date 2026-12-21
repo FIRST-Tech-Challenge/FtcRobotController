@@ -28,8 +28,12 @@ In the [practice TeleOp](teleop-migration.md), `Robot robot = new Robot(hardware
 These lines come from the `Robot` constructor:
 
 ```java
-intake = new Intake(hardwareMap, telemetry);
-// Other constructor work omitted.
+drive    = new Drivetrain(hardwareMap, telemetry);
+odo      = new Odometry(hardwareMap, telemetry);
+launcher = new Launcher(hardwareMap, telemetry);
+intake   = new Intake(hardwareMap, telemetry);
+vision   = new Vision(hardwareMap, telemetry);
+// Logging omitted.
 subsystems = new Subsystem[] {drive, odo, launcher, intake, vision};
 initOk = new boolean[subsystems.length];
 ```
@@ -40,6 +44,16 @@ The array holds references, not copies. Inside `Robot`, `intake` and `subsystems
 - `subsystems[3]` has type `Subsystem`. The loop can call `update()` without knowing about rollers. Java runs `Intake.update()` on that same object, which reports the `running` flag.
 
 This is **composition**: `Robot` has an intake. A route inherits access to `robot` from `AutoBase`; it does not inherit motor objects or extend `Intake`. `Subsystem` supplies method signatures, not shared motor state.
+
+The entire contract fits in three methods. There is no `toggle()` here because a camera and a drivetrain do not need an intake command.
+
+```java
+public interface Subsystem {
+    void init();
+    void update();
+    void stop();
+}
+```
 
 The objects stay reachable through `robot` across loop iterations. Creating them again inside the loop would reset state such as the launcher timer and discard the previous initialization results. After a run, objects with no remaining references become eligible for Java garbage collection. That does not switch off hardware. [Call `stop()` explicitly](lifecycle.md#stop-release-the-outputs).
 

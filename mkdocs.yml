@@ -57,6 +57,8 @@ nav:
       - Blue autonomous: blue-auto.md
       - Blue TeleOp: blue-teleop.md
       - Red autonomous and TeleOp: red.md
+  - Student to-dos:
+      - Port both Main TeleOps: todos/main-teleop.md
   - Reference:
       - Subsystem API: subsystems.md
       - Troubleshooting: troubleshooting.md

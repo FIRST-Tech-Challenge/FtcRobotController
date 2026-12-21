@@ -6,6 +6,33 @@ A base OpMode keeps the parts that must work the same way across programs. Each 
 
 Selecting `BlueScoring` creates one instance of that class. It **is an** `AutoBase`, which **is a** `LinearOpMode`. There is no separate `AutoBase` instance running alongside the route.
 
+Read these excerpts from `AutoBase` together. The field and the route contract belong to the class:
+
+```java
+protected Robot robot;
+protected abstract void runRoutine();
+```
+
+Inside `runOpMode()`, assignment uses the inherited field. Notice there is no second `Robot` type declaration on the left:
+
+```java
+robot = new Robot(hardwareMap, telemetry);
+telemetry = robot.telemetry;
+robot.init();
+brakeFlower();
+```
+
+After the INIT loop, the base hands control to the selected route:
+
+```java
+if (opModeIsActive()) {
+    setStep("start delay");
+    waitSeconds(RobotConstants.AUTO_START_DELAY_SECONDS);
+    runRoutine();
+    setStep(String.format("done at %.1fs", matchTimer.seconds()));
+}
+```
+
 1. The SDK calls `runOpMode()`. `BlueScoring` inherits that method from `AutoBase`.
 2. The base declares `protected Robot robot;`. Inside `runOpMode()` it assigns `robot = new Robot(hardwareMap, telemetry);`, shares telemetry and calls `robot.init()`. The declaration alone creates no Robot.
 3. The base handles INIT updates and the start delay. It calls `runRoutine()` on this same instance. Because the method is abstract in the base, Java runs the child's override.
