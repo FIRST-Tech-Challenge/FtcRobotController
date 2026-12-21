@@ -27,7 +27,7 @@ public class TeleOp_1_0_19_12 extends OpMode {
     private boolean motorPushkaIsOn = false;
     private double motorPushkaPower = 1.0;
     // === PID-РЕГУЛЯТОР ОБОРОТОВ ===
-    private double targetRPM = 3000.0;      // целевые обороты (меняются dpad)
+    private double targetRPM = 1150.0;      // целевые обороты (меняются dpad)
     private double currentRPM = 0.0;        // измеренные обороты
     private double actualPower = 0.0; // мощность, выдаваемая мотору
     // Компенсация просадки напряжения
@@ -199,7 +199,7 @@ public class TeleOp_1_0_19_12 extends OpMode {
         rightBackMotor.setPower(left_stick_y - left_stick_x + rotate);
 
         // Мотор и серва пушки
-        if (gamepad1.b && !bWasPressed) {
+        if (gamepad1 .b && !bWasPressed) {
             motorPushkaIsOn = !motorPushkaIsOn;
         }
         bWasPressed = gamepad1.b;
@@ -217,20 +217,20 @@ public class TeleOp_1_0_19_12 extends OpMode {
         }
 
         // Изменение ЦЕЛЕВЫХ оборотов (не мощности!)
-        if (gamepad1.dpad_right && !dpadRightWasPressed) {
-            targetRPM = Math.min(6000.0, targetRPM + 400);
+        if (gamepad2.dpad_right && !dpadRightWasPressed) {
+            targetRPM = Math.min(6000.0, targetRPM + 25);
         }
-        dpadRightWasPressed = gamepad1.dpad_right;
-        if (gamepad1.dpad_left && !dpadLeftWasPressed) {
-            targetRPM = Math.max(0.0, targetRPM - 400);
+        dpadRightWasPressed = gamepad2.dpad_right;
+        if (gamepad2.dpad_left && !dpadLeftWasPressed) {
+            targetRPM = Math.max(0.0, targetRPM - 25);
         }
-        dpadLeftWasPressed = gamepad1.dpad_left;
+        dpadLeftWasPressed = gamepad2.dpad_left;
 
 
         if (gamepad1.left_bumper && !rightBumperWasPressed) {
             servoPushkaPosition = Math.min(4, servoPushkaPosition + 1);
         }
-        rightBumperWasPressed = gamepad1.left_bumper;
+        rightBumperWasPressed = gamepad2.left_bumper;
 
         if (gamepad1.right_bumper && !leftBumperWasPressed) {
             servoPushkaPosition = Math.max(0, servoPushkaPosition - 1);
@@ -238,7 +238,7 @@ public class TeleOp_1_0_19_12 extends OpMode {
         leftBumperWasPressed = gamepad1.right_bumper;
         servoPushka.setPosition(servoPushkaPosition * 0.25);
 
-        // Мотор и серва туннеля
+        // Мотор и     серва туннеля
         if (gamepad1.dpad_up) {
             motortunnelDirection = -1;
             servoTunnelDirection = -1;
