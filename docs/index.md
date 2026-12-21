@@ -2,7 +2,7 @@
 
 Use this guide to build Cobalt Chaos's BIOBUZZ app from `master`. An **OpMode** is the Java program you select on the Driver Station. TeleOp programs read driver input. Autonomous programs run a sequence after START.
 
-**Porting driver code?** Start with [Move a standalone TeleOp to subsystems](teleop-migration.md). The example leaves competition code unchanged.
+**Writing a TeleOp?** Start with [Build a TeleOp with Robot and subsystems](teleop-migration.md). You'll use the sticks to drive and a bumper to toggle the intake.
 
 ## Prerequisites
 

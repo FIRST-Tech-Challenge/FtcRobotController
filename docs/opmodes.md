@@ -4,7 +4,7 @@ Select the **registered name** on the Driver Station. `@TeleOp` and `@Autonomous
 
 ## Main TeleOp Red and Blue
 
-`Main TeleOp Red` and `Main TeleOp Blue` (group `Main`) override `getAlliance()` in [MainTeleOpBase](https://github.com/Aedificatores8581/FtcRobotController24481/blob/master/TeamCode/src/main/java/org/firstinspires/ftc/teamcode/opmodes/teleop/MainTeleOpBase.java). That base maps the hardware, processes both gamepads and writes motor power directly.
+`Main TeleOp Red` and `Main TeleOp Blue` (group `Main`) share both gamepads' controls through [MainTeleOpBase](https://github.com/Aedificatores8581/FtcRobotController24481/blob/master/TeamCode/src/main/java/org/firstinspires/ftc/teamcode/opmodes/teleop/MainTeleOpBase.java). Each overrides `getAlliance()` to select the appropriate targets.
 
 !!! warning "Before START"
     The active TeleOp initializes the feeder to 0.04 and the flywheel toggle starts on. Expect the wheel to spin at START. This differs from the [practice TeleOp](teleop-migration.md).

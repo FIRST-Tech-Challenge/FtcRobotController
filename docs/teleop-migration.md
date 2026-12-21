@@ -1,16 +1,14 @@
-# Move a standalone TeleOp to subsystems
+# Build a TeleOp with Robot and subsystems
 
-Build **Practice: Drive and Intake**. By the end, the left stick moves the robot, the right stick turns it, and one press of the right bumper toggles the intake and transfer. You won't need to write four motor powers or change the competition program.
+Build **Practice: Drive and Intake**. By the end, the left stick moves the robot, the right stick turns it, and one press of the right bumper toggles the intake and transfer. The subsystems handle the motor powers.
 
 You need a [working build](index.md), a feature branch and a mentor for hardware tests. You can complete the coding steps without a robot.
 
-## 1. Find the code you want to move
+## 1. Map a driver input to a subsystem
 
 Open `TeamCode/src/main/java/org/firstinspires/ftc/teamcode/opmodes/teleop/` in Android Studio.
 
-- `deprecated/StandaloneTeleOp.java` is the older, disabled example. Leave it disabled.
-- `MainTeleOpBase.java` contains the current Red and Blue controls. Its two child classes select the alliance. They don't contain the drive math.
-- `TeleOpMainExample.java` is an iterative `OpMode` template. This tutorial uses `LinearOpMode` like the standalone code. Don't paste `runOpMode()` into the iterative template.
+For a before-and-after comparison, open `deprecated/StandaloneTeleOp.java` and leave it disabled. This tutorial uses `LinearOpMode`, which runs your code in `runOpMode()`. The `TeleOpMainExample.java` template uses the iterative `OpMode` API instead.
 
 Choose **one** behavior to move first. For the drivetrain, keep the three stick inputs. Replace the wheel calculations, motor setup and `setPower()` calls with a single request:
 
@@ -79,16 +77,16 @@ The two loops run at different times. The first shows initialization warnings wh
 ## 3. Build and check the controls
 
 1. From the repository root, run `./gradlew :TeamCode:assembleDebug` or `.\gradlew.bat :TeamCode:assembleDebug` on Windows. Fix the first error before continuing.
-2. With your mentor, remove just `@Disabled` from the practice class. [Install the updated app](index.md#4-verify-on-the-robot). Select **Practice: Drive and Intake**, not **Main TeleOp Red** or **Blue**.
+2. With your mentor, remove just `@Disabled` from the practice class. [Install the updated app](index.md#4-verify-on-the-robot). Select **Practice: Drive and Intake** in the **Practice** group.
 3. Secure the robot with the wheels clear, remove game pieces and keep hands clear of rollers and the feeder. Assign someone to STOP. Keep the robot still and press **INIT**. `Robot` initializes all five subsystems, including the camera and launcher. The feeder can move during INIT.
 4. If telemetry says **WARNING skipped**, press STOP. [Check the device names](subsystems.md) before continuing. The example does not automatically block START.
 5. Press **START** with the sticks centered. The wheels, intake and flywheel should be idle. Move one stick at a time. Verify forward, right strafe and clockwise turn, then verify the wheels stop at center.
 6. Tap the right bumper. Both rollers should run. Hold the button: they should not chatter. Release and press again: both should stop. Check **Intake + transfer** on telemetry.
 7. Press **STOP** and verify all motion ends. Restore `@Disabled` before sharing a practice-only class.
 
-## 4. Port the next mechanism
+## 4. Add another mechanism
 
-Make one change, build, and repeat the bench check. Delete the corresponding direct hardware calls from **your new class**, not from the competition file.
+Make one change, build, and repeat the bench check. Give each motor one owner. If a subsystem controls it, don't also call `hardwareMap.get()` or `setPower()` for that motor in your OpMode.
 
 **Intake.** Replace `intakeActive`, the motor lookup and both power branches with `robot.intake.toggle()`. The old standalone program ran one motor at `+0.8`. The shared implementation runs `intake` at `-0.8` and `transfer` at `+0.7`. Verify the directions. `off()` stops both; it does not eject.
 
@@ -103,12 +101,12 @@ if (gamepad1.x) {
 }
 ```
 
-`spinUp()` sends the target once and ignores repeated calls until stopped. Check **Flywheel** in ticks per second. The old standalone target is 1150, the active TeleOp default is 1880, and the subsystem default is 1920. Review the target with a mentor **before** the spin test. Don't copy the old PIDF values or start a second motor controller.
+`spinUp()` sends the target once and ignores repeated calls until stopped. Check **Flywheel** in ticks per second. The disabled example targets 1150; the subsystem defaults to 1920. Review the target with a mentor **before** the spin test.
 
-**Feeder.** `feed()` opens the gate immediately. `retractFeeder()` closes it. Neither checks speed nor starts the intake. Decide when a shot is allowed and close the gate whenever permission is lost. The old standalone right trigger feeds; the active right trigger aims. Don't assign both actions to it by accident.
+**Feeder.** `feed()` opens the gate immediately. `retractFeeder()` closes it. Neither checks speed nor starts the intake. Decide when a shot is allowed and close the gate whenever permission is lost.
 
-**Aiming and other controls.** Stop here before replacing the competition TeleOp. [Compare the two vision pipelines](opmodes.md#preserve-the-aiming-contract). The shared API doesn't yet cover flower control, LEDs, ball counting or intake-only reverse. List those gaps in your PR rather than silently dropping a driver control.
+**Aiming.** Before adding an aim button, [check which vision pipeline you're using](opmodes.md#preserve-the-aiming-contract). Verify the target and yaw in telemetry before commanding a turn.
 
 ## 5. Ask for review
 
-Check that your practice class has one `new Robot(...)`, no motor lookups, one `robot.update()` per loop pass, and `robot.stop()` in `finally`. In the [pull request](workflow.md), list the controls you kept, changed and haven't ported. Tell the reviewer which checks you ran on hardware and which you only compiled.
+Check that your practice class has one `new Robot(...)`, no motor lookups, one `robot.update()` per loop pass, and `robot.stop()` in `finally`. In the [pull request](workflow.md), list your controls and the expected response to each one. Tell the reviewer which checks you ran on hardware and which you only compiled.

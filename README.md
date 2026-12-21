@@ -5,7 +5,7 @@ Android Robot Controller for the 2026–27 BIOBUZZ season. This is the team's fo
 ## Team documentation
 
 - [Start here](docs/index.md) — set up Android Studio, build the app and select an OpMode.
-- [Move a standalone TeleOp to subsystems](docs/teleop-migration.md) — student tutorial with a complete practice OpMode and bench checks.
+- [Build a TeleOp with Robot and subsystems](docs/teleop-migration.md) — a complete practice OpMode and bench checks.
 - [Understand Robot and inheritance](docs/architecture.md) — decide where a change belongs.
 - [Subsystem API](docs/subsystems.md) — device names, method calls, units and side effects.
 - [Competition OpModes](docs/opmodes.md) — driver controls, autonomous routines and test modes.

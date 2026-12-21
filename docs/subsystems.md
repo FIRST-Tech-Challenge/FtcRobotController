@@ -49,6 +49,6 @@ Use these methods after a successful `robot.init()`. Hardware names are case-sen
 
 `RobotConstants` holds shared names, directions, offsets and auto defaults. `LauncherConfig` supplies flywheel PIDF, velocity, gate positions, feed powers, scan times and auto flower hold. `AimConfig` supplies shared targeting gains and limits. Dashboard changes to `@Config` fields do not persist across app restarts. Record verified values in source.
 
-`flower` is a separate motor managed by `AutoBase` or the active TeleOp. `lightLeft` and `lightRight` are servo outputs managed by the active TeleOp. None is a `Robot` field. `MainTeleOpBase` has its own hardware lookups and tuning values; changing shared configuration alone will not migrate it.
+`flower` is a separate motor managed by `AutoBase` or the active TeleOp. `lightLeft` and `lightRight` are servo outputs managed by the active TeleOp. None is a `Robot` field.
 
 [Read the subsystem implementations](https://github.com/Aedificatores8581/FtcRobotController24481/tree/master/TeamCode/src/main/java/org/firstinspires/ftc/teamcode/subsystems) · [Trace the update order](architecture.md#follow-one-control-loop)

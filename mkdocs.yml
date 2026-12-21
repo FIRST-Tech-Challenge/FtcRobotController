@@ -33,7 +33,7 @@ nav:
   - Get started: index.md
   - Developer guide:
       - Robot and inheritance: architecture.md
-      - Migrate a standalone TeleOp: teleop-migration.md
+      - Build a TeleOp with subsystems: teleop-migration.md
       - Git and pull requests: workflow.md
   - Reference:
       - Subsystem API: subsystems.md

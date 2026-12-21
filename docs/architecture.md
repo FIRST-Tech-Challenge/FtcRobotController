@@ -10,7 +10,7 @@ For example, a driver presses the right bumper. The TeleOp detects the press and
 - **`implements` defines a contract.** `Intake implements Subsystem`, so it provides `init()`, `update()` and `stop()`. Its extra commands, such as `toggle()`, belong to `Intake`, not to every subsystem.
 - **A field gives one object access to another.** An OpMode creates one `Robot`. `Robot` holds a `public final Intake intake` and four other subsystem references. `final` prevents replacing the object; calling its methods can still change its state.
 
-`MainTeleOpRed` and `MainTeleOpBlue` inherit their shared loop from `MainTeleOpBase` and override `getAlliance()`. That base still maps devices directly. Inheriting from it does **not** give you `robot.drive`. Use the [migration tutorial](teleop-migration.md) for a separate practice implementation.
+`MainTeleOpRed` and `MainTeleOpBlue` inherit their shared loop from `MainTeleOpBase` and override `getAlliance()`. This lets both alliances share [driver controls](opmodes.md) while selecting different aiming targets.
 
 ## Follow one control loop
 
