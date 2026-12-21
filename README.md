@@ -7,7 +7,7 @@ Android Robot Controller for the 2026–27 BIOBUZZ season. This is the team's fo
 [Open the Cobalt Chaos developer guide](https://aedificatores8581.github.io/FtcRobotController24481/)
 
 - [Start here](docs/index.md): set up Android Studio, build the app and select an OpMode.
-- [Blue autonomous](docs/blue-auto.md) and [Blue TeleOp](docs/blue-teleop.md): follow the competition code step by step.
+- [Auto](docs/auto.md) and [TeleOp](docs/teleop.md): follow the competition code step by step.
 - [Build a TeleOp with Robot and subsystems](docs/teleop-migration.md): a complete practice OpMode and bench checks.
 - [Understand Robot and inheritance](docs/architecture.md): decide where a change belongs.
 - [Subsystem API](docs/subsystems.md): device names, method calls, units and side effects.

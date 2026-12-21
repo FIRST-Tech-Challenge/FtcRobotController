@@ -18,7 +18,7 @@ Start at `TeamCode/src/main/java/org/firstinspires/ftc/teamcode/`. Search all Ja
 
 - Trace each active auto's `runRoutine()` through `AutoBase`, including scan limits, failure branches, shot timing, signs, heading units, pauses and parking. Check `RobotConstants` and `LauncherConfig` at their actual call sites.
 - Trace both TeleOp alliance overrides and the shared loop in execution order. Check button edges, thresholds, release behavior, last writers, lost-target paths, pipeline data, ball counting, indicators and cleanup. Distinguish Dashboard defaults from measured values.
-- Compare the results with `docs/opmodes.md`, `docs/blue-auto.md`, `docs/blue-teleop.md`, `docs/red.md` and their referenced SVGs. Check every quoted Java excerpt against its source. Separate proposed examples in `docs/todos/` from current behavior.
+- Compare the results with `docs/opmodes.md`, `docs/auto.md`, `docs/teleop.md` and their referenced SVGs. Check every quoted Java excerpt against its source. Separate proposed examples in `docs/todos/` from current behavior.
 - Cross-check `Robot`, `Subsystem`, concrete subsystems, configuration and base classes against the architecture and API pages. Only revise those pages when their contracts or examples changed.
 
 For every mismatch record **Java path and method, docs path and heading, old claim, current evidence, proposed correction**. Flag unconfirmed hardware claims separately. For `audit`, report and stop here. If nothing changed, report no drift and stop without a date-only commit.

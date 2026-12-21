@@ -1,8 +1,17 @@
-# Blue TeleOp
+# Main Teleop Base and Op Modes
 
 **Living page, not final.** Students [review this weekly](opmodes.md#weekly-student-update) with the drivers and update controls, aiming and launch checks as TeleOp changes. December 21, 2026: code review only. Hardware results not recorded here.
 
-Select **Main TeleOp Blue** in the **Main** group. `MainTeleOpBlue.getAlliance()` returns `ALLIANCE_BLUE`. The shared `MainTeleOpBase` loop accepts Blue Scoring (cluster 2) and Blue Audience (cluster 3).
+## How the teleop modes extend `MainTeleOpBase`
+
+`MainTeleOpBase.runOpMode()` initializes the robot and camera, waits for START, then reads both gamepads, controls the mechanisms, assists aiming and reports feedback until STOP. The two child classes override only `getAlliance()`. The controls stay the same on opposite sides of the field.
+
+Select your alliance in the **Main** group on the Driver Station:
+
+- **Main TeleOp Blue** returns `ALLIANCE_BLUE`. It accepts Blue Scoring (cluster 2) and Blue Audience (cluster 3).
+- **Main TeleOp Red** returns `ALLIANCE_RED`. It accepts Red Scoring (cluster 0) and Red Audience (cluster 1).
+
+These are Python cluster numbers, not the individual tag IDs used in [Auto](auto.md).
 
 !!! warning "Before START"
     INIT sets the feeder to 0.04. The flywheel starts enabled and spins at START. For a bench test, unload the robot, lift the wheels and keep everyone clear of the mechanisms.
@@ -24,6 +33,18 @@ Select **Main TeleOp Blue** in the **Main** group. `MainTeleOpBlue.getAlliance()
 ## Follow one control loop
 
 ![Pinpoint updates first. Mechanisms read the prior launch flag. Drive and aim compute the next flag. Ball count, HUD, LEDs and telemetry follow.](assets/teleop-flow.svg)
+
+```java
+while (opModeIsActive()) {
+    updateOdometry();
+    launcherAndIntake();
+    drive();
+    updateBallCount();
+    updateLimelightHUD();
+    updateLEDS();
+    updateTelemetry();
+}
+```
 
 `launcherAndIntake()` reads `AUTOLAUNCH` **before** `drive()` calls `autoAim()`. If aiming sets the flag now, the gate sees it on the next pass. Manual feed is independent.
 
@@ -48,4 +69,10 @@ aimAxial = py[5] * 39.37;
 
 **Off** means zero, **red** one, **orange** two, **yellow** three and **green** four. These are estimates from filtered transfer motor current, not a direct ball sensor. The count freezes when transfer power is at or below 0.05. At four, `updateLEDS()` also commands intake reverse, even if the transfer has since stopped.
 
-Source: [MainTeleOpBlue.java](https://github.com/Aedificatores8581/FtcRobotController24481/blob/master/TeamCode/src/main/java/org/firstinspires/ftc/teamcode/opmodes/teleop/MainTeleOpBlue.java) and [MainTeleOpBase.java](https://github.com/Aedificatores8581/FtcRobotController24481/blob/master/TeamCode/src/main/java/org/firstinspires/ftc/teamcode/opmodes/teleop/MainTeleOpBase.java). For tag IDs instead of Python clusters, see [Blue autonomous](blue-auto.md).
+## Preserve the aiming contract
+
+Pipeline 3 supplies detection `[0]`, yaw `[1]`, cluster `[3]` and distance `[5]`. The shared `Vision` subsystem starts on pipeline 0 and reads fiducials. `AimController.calculate(txDegrees, tyDegrees, turnRateRadPerS)` takes angles and turn rate, not inches. Read `forward()` and `turn()` after calculating. `isAimed()` checks small output powers, not freshness, alliance or flywheel speed.
+
+Before changing aim, verify the deployed script. `doc/PythonSnapScript.py` and `limelight/PythonSnapScript.py` label Blue tag ranges differently from `RobotConstants`. Compare Java's `updatePythonInputs()` array with the script's `llrobot` indices before relying on HUD indicators.
+
+**Source:** [MainTeleOpBase](https://github.com/Aedificatores8581/FtcRobotController24481/blob/master/TeamCode/src/main/java/org/firstinspires/ftc/teamcode/opmodes/teleop/MainTeleOpBase.java) · [MainTeleOpBlue](https://github.com/Aedificatores8581/FtcRobotController24481/blob/master/TeamCode/src/main/java/org/firstinspires/ftc/teamcode/opmodes/teleop/MainTeleOpBlue.java) · [MainTeleOpRed](https://github.com/Aedificatores8581/FtcRobotController24481/blob/master/TeamCode/src/main/java/org/firstinspires/ftc/teamcode/opmodes/teleop/MainTeleOpRed.java)

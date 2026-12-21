@@ -18,8 +18,8 @@
     </section>
     <nav class="md-grid shortcuts" aria-label="Quick reference">
       {% for path, icon, title, detail in [
-        ('blue-auto/', 'routes', 'Blue autonomous', 'Tag scans and parking routes'),
-        ('blue-teleop/', 'controller-classic-outline', 'Blue TeleOp', 'Driver controls and automatic aim'),
+        ('auto/', 'routes', 'Auto Base and Op Modes', 'Tag scans and parking routes'),
+        ('teleop/', 'controller-classic-outline', 'Main Teleop Base and Op Modes', 'Driver controls and automatic aim'),
         ('subsystems/', 'cog-outline', 'Subsystem API', 'Methods and hardware names')
       ] %}
         <a href="{{ path | url }}">

@@ -8,7 +8,7 @@
 
 1. Start a [feature branch](../workflow.md). In `opmodes/teleop/`, copy [MainTeleOpBase](https://github.com/Aedificatores8581/FtcRobotController24481/blob/master/TeamCode/src/main/java/org/firstinspires/ftc/teamcode/opmodes/teleop/MainTeleOpBase.java) as `PracticeTeleOpBase`. Keep the full working loop. Its hardware and helpers are private, so a child alone cannot replace them.
 2. Copy `MainTeleOpBlue` and `MainTeleOpRed` as `PracticeTeleOpBlue` and `PracticeTeleOpRed`. Extend `PracticeTeleOpBase`, keep each alliance return value, and register unique names **Practice Blue** and **Practice Red** in group **Practice**. Add `@Disabled` to both until supervised testing. Never register the abstract base.
-3. Build and compare both copies against the [current controls](../opmodes.md), [Blue](../blue-teleop.md) and [Red](../red.md#main-teleop-red) guides. Record button behavior, Dashboard values and INIT positions. Commit this baseline before moving hardware.
+3. Build and compare both copies against the [shared controls and alliance targets](../teleop.md). Record button behavior, Dashboard values and INIT positions. Commit this baseline before moving hardware.
 
 `allianceName()` → change this to `allianceDisplayName()` for the ready message. Keep the numeric alliance separate from display text.
 
@@ -239,4 +239,4 @@ try {
 
 ## Finish only after both alliances pass
 
-With teammate review, move the tested practice implementation into `MainTeleOpBase`, preserving both competition registration names and matching alliance overrides. Disable the practice entries. Build and repeat the full checks using the actual registered programs. If either fails, restore the last verified competition implementation. Record the build, hardware results, intentional differences and unresolved issues in the [weekly guide](../opmodes.md#weekly-student-update) and [pull request](../workflow.md).
+After review by one of our programmers, move the tested practice implementation into `MainTeleOpBase`, preserving both competition registration names and matching alliance overrides. Disable the practice entries. Build and repeat the full checks using the actual registered programs. If either fails, restore the last verified competition implementation. Record the build, hardware results, intentional differences and unresolved issues in the [weekly guide](../opmodes.md#weekly-student-update) and [pull request](../workflow.md).

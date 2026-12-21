@@ -32,4 +32,4 @@ Keep the robot unloaded. Compare measured and requested **ticks per second**. Ch
 
 ## Aim is missing or points at the wrong hive
 
-Check camera tilt, selected pipeline, tag IDs, result age and alliance. A zero offset without a fresh valid target is not a lock. Compare the [two aiming contracts](opmodes.md#preserve-the-aiming-contract). If the target disappears, verify that the gate closes and manual control returns before testing with game pieces.
+Check camera tilt, selected pipeline, tag IDs, result age and alliance. A zero offset without a fresh valid target is not a lock. Compare the [two aiming contracts](teleop.md#preserve-the-aiming-contract). If the target disappears, verify that the gate closes and manual control returns before testing with game pieces.
