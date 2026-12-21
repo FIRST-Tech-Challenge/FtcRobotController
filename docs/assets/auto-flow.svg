@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 324" role="img" aria-labelledby="title">
+  <title id="title">Blue autonomous shot decision and parking sequence</title>
+  <rect width="560" height="324" rx="16" fill="#0a1934"/>
+  <g fill="none" stroke="#8cbcff" stroke-width="2">
+    <path d="M280 78V110H144V146M280 110H416V146M144 218V240H416V218M280 240V259"/>
+    <path d="M137 138l7 8 7-8M409 138l7 8 7-8M273 251l7 8 7-8"/>
+    <circle cx="280" cy="110" r="5" fill="#8cbcff"/>
+  </g>
+  <rect x="104" y="18" width="352" height="64" fill="#205bc7" rx="10"/>
+  <rect x="20" y="151" width="248" height="68" fill="#133e4e" stroke="#62ebd7" rx="10"/>
+  <rect x="292" y="151" width="248" height="68" fill="#302d38" stroke="#ffcd7e" rx="10"/>
+  <rect x="104" y="264" width="352" height="42" rx="10" fill="#214274"/>
+  <g font-family="system-ui,sans-serif" text-anchor="middle" font-size="18" font-weight="bold" fill="white">
+    <text x="280" y="44">Start flywheel + scan</text>
+    <text x="280" y="67" font-weight="400" font-size="16">Fresh tag in the selected range?</text>
+    <text x="144" y="178" fill="#62ebd7">Tag found</text>
+    <text x="416" y="178" fill="#ffcd7e">Scan timed out</text>
+    <g font-size="16" font-weight="400">
+      <text x="144" y="202">Finish spin-up, feed for 4 s</text>
+      <text x="416" y="202">Stop wheel, skip shot</text>
+    </g>
+    <text x="280" y="291">Run the selected parking route</text>
+  </g>
+</svg>

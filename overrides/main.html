@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+
+{% block hero %}
+  {% if page and page.is_homepage %}
+    <section class="field" aria-labelledby="guide-title">
+      <div class="md-grid field-inner">
+        <div class="field-copy">
+          <div class="field-label">FTC 24481 <span>/</span> BIOBUZZ</div>
+          <h1 id="guide-title">Cobalt Chaos<br><span>Developer Guide</span></h1>
+          <p>Build your first TeleOp, trace a driver input to a motor, or look up the controls before a match.</p>
+          <div class="field-actions">
+            <a href="#build-the-robot-controller">Set up the project <span aria-hidden="true">↓</span></a>
+            <a href="{{ 'teleop-migration/' | url }}">Write a TeleOp <span aria-hidden="true">→</span></a>
+          </div>
+        </div>
+        <img src="{{ 'assets/chassis.svg' | url }}" alt="" width="540" height="340">
+      </div>
+    </section>
+    <nav class="md-grid shortcuts" aria-label="Quick reference">
+      {% for path, icon, title, detail in [
+        ('blue-auto/', 'routes', 'Blue autonomous', 'Tag scans and parking routes'),
+        ('blue-teleop/', 'controller-classic-outline', 'Blue TeleOp', 'Driver controls and automatic aim'),
+        ('subsystems/', 'cog-outline', 'Subsystem API', 'Methods and hardware names')
+      ] %}
+        <a href="{{ path | url }}">
+          <span class="md-icon" aria-hidden="true">{% include ".icons/material/" ~ icon ~ ".svg" %}</span>
+          <span><strong>{{ title }}</strong>{{ detail }}</span>
+          <span aria-hidden="true">→</span>
+        </a>
+      {% endfor %}
+    </nav>
+  {% endif %}
+{% endblock %}

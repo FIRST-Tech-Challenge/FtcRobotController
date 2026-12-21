@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 540 340" fill="none" stroke-linejoin="round">
+  <defs>
+    <pattern id="grid" width="24" height="24" patternUnits="userSpaceOnUse">
+      <path d="M24 0H0V24" stroke="#70bfff" opacity=".22"/>
+    </pattern>
+    <radialGradient id="fade">
+      <stop stop-color="white"/><stop offset="1" stop-color="white" stop-opacity="0"/>
+    </radialGradient>
+    <mask id="edge"><ellipse cx="270" cy="170" rx="285" ry="184" fill="url(#fade)"/></mask>
+    <g id="wheel" stroke="#85ddff" fill="#102a56">
+      <rect x="-14" y="-35" width="28" height="70" rx="9"/>
+      <path d="M-13-19 9-34M-13-7 13-25M-13 5 13-13M-13 17 13-1M-13 29 13 11M-4 34 13 23" stroke-width="5"/>
+    </g>
+    <g id="side">
+      <rect x="49" y="-90" width="14" height="180" rx="3" fill="#244d9c"/>
+      <path d="M56-84V84" stroke-width="4" stroke-dasharray="4 8"/>
+      <use href="#wheel" x="82" y="-56"/>
+      <use href="#wheel" transform="translate(82 56) scale(1 -1)"/>
+      <path d="M64-56H68M64 56H68" stroke-width="6"/>
+      <path d="M49-57H20V-38H49M49 56H20V37H49" fill="#316bca"/>
+    </g>
+  </defs>
+  <rect width="540" height="340" fill="url(#grid)" mask="url(#edge)"/>
+  <g stroke="#68a9ff" opacity=".55">
+    <circle cx="282" cy="171" r="142" stroke-dasharray="2 6"/>
+    <circle cx="282" cy="171" r="132"/>
+    <path d="M282 15V327M126 171H438" stroke-dasharray="6 6"/>
+    <path d="M135 58V31H162M402 31H429V58M135 284V311H162M402 311H429V284"/>
+  </g>
+  <path d="M24 283C194 327 135 121 282 171S413 21 514 54" stroke="#51f0d4" stroke-width="2" stroke-dasharray="6 6"/>
+  <g fill="#51f0d4">
+    <circle cx="24" cy="283" r="5"/><circle cx="514" cy="54" r="5"/>
+    <path d="M0-8 7 7 0 4-7 7Z" transform="translate(350 44) rotate(28)"/>
+  </g>
+  <g transform="translate(282 171) rotate(28)" stroke="#a8dcff" stroke-width="1.5">
+    <rect x="-55" y="-81" width="110" height="162" rx="6" fill="#123477"/>
+    <use href="#side"/><use href="#side" transform="scale(-1 1)"/>
+    <rect x="-47" y="-85" width="94" height="18" rx="5" fill="#1763c9"/>
+    <path d="M-40-76H41" stroke="#52ebdc" stroke-width="10" stroke-dasharray="5 4"/>
+    <path d="M-49 67H49M-49 74H49M0-64V-37" stroke-width="3"/>
+    <rect x="-44" y="-30" width="88" height="60" rx="7" fill="#2162dc"/>
+    <path d="M-10-15 0-21 10-15" stroke="#65ffe6" stroke-width="3"/>
+    <text y="12" text-anchor="middle" font-family="monospace" font-weight="bold" font-size="23" stroke="none" fill="white">24481</text>
+    <circle cy="47" r="10" fill="#081e47"/><circle cy="47" r="4"/>
+  </g>
+</svg>

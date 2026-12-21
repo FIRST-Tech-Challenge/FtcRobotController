@@ -4,6 +4,8 @@ Select the **registered name** on the Driver Station. `@TeleOp` and `@Autonomous
 
 ## Main TeleOp Red and Blue
 
+For the full control loop and launch checks, see [Blue TeleOp](blue-teleop.md).
+
 `Main TeleOp Red` and `Main TeleOp Blue` (group `Main`) share both gamepads' controls through [MainTeleOpBase](https://github.com/Aedificatores8581/FtcRobotController24481/blob/master/TeamCode/src/main/java/org/firstinspires/ftc/teamcode/opmodes/teleop/MainTeleOpBase.java). Each overrides `getAlliance()` to select the appropriate targets.
 
 !!! warning "Before START"
@@ -33,6 +35,8 @@ The two aiming implementations are not interchangeable.
 Before moving aim, verify the deployed script with the camera operator. `doc/PythonSnapScript.py` and `limelight/PythonSnapScript.py` use different `_fit()` tuple elements in the fallback calculation. The scripts also label the blue tag ranges differently from `RobotConstants`. Compare Java's `updatePythonInputs()` array against the script's `llrobot` indices before relying on HUD indicators.
 
 ## Competition autonomous
+
+For the shot decision and all three Blue parking routes, see [Blue autonomous](blue-auto.md).
 
 The six [competition routines](https://github.com/Aedificatores8581/FtcRobotController24481/tree/master/TeamCode/src/main/java/org/firstinspires/ftc/teamcode/opmodes/auto) extend `AutoBase`. Each starts the launcher before scanning. A matching tag leads to `shoot()`; a scan timeout stops the flywheel and the route continues without shooting.
 

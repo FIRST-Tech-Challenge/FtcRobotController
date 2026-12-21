@@ -1,0 +1,42 @@
+# Blue TeleOp
+
+Select **Main TeleOp Blue** in the **Main** group. `MainTeleOpBlue.getAlliance()` returns `ALLIANCE_BLUE`. The shared `MainTeleOpBase` loop accepts Blue Scoring (cluster 2) and Blue Audience (cluster 3).
+
+!!! warning "Before START"
+    INIT sets the feeder to 0.04. The flywheel starts enabled and spins at START. For a bench test, unload the robot, lift the wheels and keep everyone clear of the mechanisms.
+
+## Driver controls
+
+### Gamepad 1
+
+- **Drive:** Left stick moves forward, backward and sideways. Right stick X turns with a manual multiplier of 0.8.
+- **Collect:** Tap the right bumper to toggle intake and transfer. Hold the left bumper to reverse only the intake.
+- **Shoot manually:** X toggles the flywheel. Left trigger at 0.3 or higher opens the gate without an alignment or speed check. D-pad up or down trims that loop's servo request by 0.01. The gate does not start the rollers.
+- **Aim:** Hold the right trigger at 0.5 or higher. With an accepted target, the robot controls forward motion and turn. You keep control of strafe.
+
+### Gamepad 2
+
+- **Flower:** Hold A for +0.3 power or B for -0.3. Release both to brake. A wins if both are pressed.
+- **Reverse:** Right trigger at 0.7 or higher reverses only the intake. Left bumper overrides flywheel velocity with power `-1` while held.
+
+## Follow one control loop
+
+![Pinpoint updates first. Mechanisms read the prior launch flag. Drive and aim compute the next flag. Ball count, HUD, LEDs and telemetry follow.](assets/teleop-flow.svg)
+
+`launcherAndIntake()` reads `AUTOLAUNCH` **before** `drive()` calls `autoAim()`. If aiming sets the flag now, the gate sees it on the next pass. Manual feed is independent.
+
+!!! warning "Target loss does not guarantee a closed gate"
+    A missing, stale or rejected target can return before the flag clears. Losing alignment can also leave a previous `true` in place. Releasing the aim trigger clears the flag when a valid target reaches the trigger check. Press **STOP** if feeding continues unexpectedly.
+
+## Read the aiming telemetry
+
+1. **Target:** Pipeline 3 must return a result less than 150 ms old with at least seven Python values, a detection flag of at least 0.5 and an allowed cluster. Otherwise the manual wheel commands remain in effect.
+2. **Yaw Error** and **Distance Error:** The default limits are ±2° and ±2 inches around 63.5 inches. The controller limits automatic turn and forward commands to ±0.30 each.
+3. **Launcher Ready:** Measured velocity must be within 41 ticks per second of 1880. The telemetry label says RPM, but `getVelocity()` returns encoder ticks per second.
+4. **Good readings:** An aligned, speed-ready pass adds one. The default launch threshold is one. Misalignment resets the count; low speed while aligned subtracts one. A negative count takes multiple good passes to recover.
+
+## Read the ball indicators
+
+**Off** means zero, **red** one, **orange** two, **yellow** three and **green** four. These are estimates from filtered transfer motor current, not a direct ball sensor. The count freezes when transfer power is at or below 0.05. At four, `updateLEDS()` also commands intake reverse, even if the transfer has since stopped.
+
+Source: [MainTeleOpBlue.java](https://github.com/Aedificatores8581/FtcRobotController24481/blob/master/TeamCode/src/main/java/org/firstinspires/ftc/teamcode/opmodes/teleop/MainTeleOpBlue.java) and [MainTeleOpBase.java](https://github.com/Aedificatores8581/FtcRobotController24481/blob/master/TeamCode/src/main/java/org/firstinspires/ftc/teamcode/opmodes/teleop/MainTeleOpBase.java). For tag IDs instead of Python clusters, see [Blue autonomous](blue-auto.md).
