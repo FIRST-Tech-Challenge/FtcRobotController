@@ -54,6 +54,7 @@ public class ShootingHintCalculator {
         double bestForwardBack = 0;
         double bestLeftRight = 0;
         int bestHiveId = 1;
+        double bestDistanceToHive = 0;
 
         for (int i = 0; i < hivePositions.length; i++) {
             double hiveX = hivePositions[i][0];
@@ -73,19 +74,18 @@ public class ShootingHintCalculator {
             if (distance < bestDistance) {
                 bestDistance = distance;
                 bestHiveId = i + 1;
-
+                // Расстояние до центра улья (не до идеальной точки)
+                double dxHive = hiveX - currentPose.position.x;
+                double dyHive = hiveY - currentPose.position.y;
+                bestDistanceToHive = Math.sqrt(dxHive * dxHive + dyHive * dyHive);
                 // Преобразуем в локальную систему координат робота
-                double heading = currentPose.heading.toDouble();
-                // Вперёд/назад (ось X робота)
-                bestForwardBack = dx * Math.cos(heading) + dy * Math.sin(heading);
-                // Влево/вправо (ось Y робота)
-                bestLeftRight = -dx * Math.sin(heading) + dy * Math.cos(heading);
             }
         }
 
         return new ShootingHint(
                 bestHiveId,
                 bestDistance,
+                bestDistanceToHive,
                 bestForwardBack,
                 bestLeftRight,
                 bestDistance < goodThreshold
