@@ -96,6 +96,12 @@ public class TeleOp_1_0_19_12 extends OpMode {
     private static final double IN_PER_TICK = 0.001987; //калибровка через pintpointtunner
     private ShootingHintCalculator hintCalculator;
 
+    // === АВТОМАТИЧЕСКАЯ СТРЕЛЬБА ===
+    private ShootingProfile shootingProfile;
+    private boolean autoShootingMode = false;  // false = ручной, true = по позиции
+    private boolean backWasPressed = false;    // для переключения режима
+    private double autoPower = 0.0;            // рассчитанная авто-мощность
+    private double autoServoPos = 0.5;         // рассчитанный авто-угол сервы
 
     public void init() {
 
@@ -164,6 +170,7 @@ public class TeleOp_1_0_19_12 extends OpMode {
                 CAM_OFFSET_X, CAM_OFFSET_Y, CAM_HEIGHT, CAM_PITCH, HEIGHT_THRESHOLD);
 
         hintCalculator = new ShootingHintCalculator();
+        shootingProfile = new ShootingProfile();
 
         // БЛОКИРУЮЩИЙ поиск тега до старта (ждёт до 10 секунд)
         Pose2d initialPose = tagLocator.findInitialPose();
@@ -199,33 +206,61 @@ public class TeleOp_1_0_19_12 extends OpMode {
         rightBackMotor.setPower(left_stick_y - left_stick_x + rotate);
 
         // Мотор и серва пушки
-        if (gamepad1 .b && !bWasPressed) {
+        // === ПЕРЕКЛЮЧЕНИЕ РЕЖИМА СТРЕЛЬБЫ (кнопка BACK) ===
+        if (gamepad1.back && !backWasPressed) {
+            autoShootingMode = !autoShootingMode;
+            if (autoShootingMode) {
+                // При переходе в авто — сбрасываем ручные значения
+                motorPushkaPower = 0.5;
+                servoPushkaPosition = 2;  // середина
+            }
+        }
+        backWasPressed = gamepad1.back;
+
+        // === МОТОР И СЕРВА ПУШКИ ===
+        if (gamepad1.b && !bWasPressed) {
             motorPushkaIsOn = !motorPushkaIsOn;
         }
         bWasPressed = gamepad1.b;
 
-        if (motorPushkaIsOn) {
-            actualPower = computePushkaPower();
-            motorPushka.setPower(actualPower);
+        if (autoShootingMode) {
+            // АВТО-РЕЖИМ: мощность и угол по расстоянию до улья
+            ShootingHint hint = hintCalculator.calculate(drive.localizer.getPose());
+            autoPower = shootingProfile.getPower(hint.distanceToHive);
+            autoServoPos = shootingProfile.getServoPosition(hint.distanceToHive);
+
+            if (motorPushkaIsOn) {
+                motorPushka.setPower(autoPower);
+            } else {
+                motorPushka.setPower(0.0);
+            }
+            servoPushka.setPosition(autoServoPos);
         } else {
-            motorPushka.setPower(0.0);
-            actualPower = 0.0;
-            currentRPM = 0.0;
-            integral = 0.0;       // сброс интеграла при выключении (anti-windup)
-            lastError = 0.0;
-            lastTimeNanos = 0;
-        }
+            // РУЧНОЙ РЕЖИМ: как раньше
+            if (motorPushkaIsOn) {
+                motorPushka.setPower(motorPushkaPower);
+            } else {
+                motorPushka.setPower(0.0);
+            }
+            if (gamepad1.dpad_right && !dpadRightWasPressed) {
+                motorPushkaPower = Math.min(1.0, motorPushkaPower + 0.05);
+            }
+            dpadRightWasPressed = gamepad1.dpad_right;
+            if (gamepad1.dpad_left && !dpadLeftWasPressed) {
+                motorPushkaPower = Math.max(0.0, motorPushkaPower - 0.05);
+            }
+            dpadLeftWasPressed = gamepad1.dpad_left;
 
-        // Изменение ЦЕЛЕВЫХ оборотов (не мощности!)
-        if (gamepad2.dpad_right && !dpadRightWasPressed) {
-            targetRPM = Math.min(6000.0, targetRPM + 25);
+            if (gamepad1.right_bumper && !rightBumperWasPressed) {
+                servoPushkaPosition = Math.min(4, servoPushkaPosition + 1);
+            }
+            rightBumperWasPressed = gamepad1.right_bumper;
+            if (gamepad1.left_bumper && !leftBumperWasPressed) {
+                servoPushkaPosition = Math.max(0, servoPushkaPosition - 1);
+            }
+            leftBumperWasPressed = gamepad1.left_bumper;
+            servoPushka.setPosition(servoPushkaPosition * 0.25);
         }
-        dpadRightWasPressed = gamepad2.dpad_right;
-        if (gamepad2.dpad_left && !dpadLeftWasPressed) {
-            targetRPM = Math.max(0.0, targetRPM - 25);
-        }
-        dpadLeftWasPressed = gamepad2.dpad_left;
-
 
         if (gamepad1.left_bumper && !rightBumperWasPressed) {
             servoPushkaPosition = Math.min(4, servoPushkaPosition + 1);
@@ -343,11 +378,16 @@ public class TeleOp_1_0_19_12 extends OpMode {
         }
 
         telemetry.addData("", "");
-        telemetry.addData("Поворот сервы пушки", servoPushkaPosition * 0.25);
-        telemetry.addData("Цель RPM", "%.0f", targetRPM);
-        telemetry.addData("Факт RPM", "%.0f", Math.abs(currentRPM));
-        telemetry.addData("Мощность (PID)", "%.2f", actualPower);
-        telemetry.addData("Напряжение", "%.2f В", hardwareMap.voltageSensor.iterator().next().getVoltage());
+        telemetry.addData("Режим пушки", autoShootingMode ? "АВТО" : "РУЧНОЙ");
+        if (autoShootingMode) {
+            telemetry.addData("Расст. до улья", "%.1f\"",
+                    hintCalculator.calculate(drive.localizer.getPose()).distanceToHive);
+            telemetry.addData("Авто мощность", "%.2f", autoPower);
+            telemetry.addData("Авто серва", "%.2f", autoServoPos);
+        } else {
+            telemetry.addData("Ручная мощность", "%.2f", motorPushkaPower);
+            telemetry.addData("Ручная серва", "%.2f", servoPushkaPosition * 0.25);
+        }
 
         telemetry.update();
     }
