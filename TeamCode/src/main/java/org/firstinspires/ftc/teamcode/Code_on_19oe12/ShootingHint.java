@@ -4,16 +4,18 @@ package org.firstinspires.ftc.teamcode.Code_on_19oe12;
  * Результат расчёта подсказки для стрельбы в улей.
  */
 public class ShootingHint {
-    public final int hiveId;          // ID ближайшего улья (1-4)
-    public final double distance;     // Расстояние до идеальной точки (дюймы)
-    public final double forwardBack;  // Смещение вперёд(+)/назад(-) в локальной системе робота
-    public final double leftRight;    // Смещение влево(+)/вправо(-) в локальной системе робота
-    public final boolean isGood;      // Позиция хороша для стрельбы?
+    public final int hiveId;
+    public final double distance;           // расстояние до идеальной точки стрельбы
+    public final double distanceToHive;     // расстояние до центра улья
+    public final double forwardBack;
+    public final double leftRight;
+    public final boolean isGood;
 
-    public ShootingHint(int hiveId, double distance, double forwardBack,
-                        double leftRight, boolean isGood) {
+    public ShootingHint(int hiveId, double distance, double distanceToHive,
+                        double forwardBack, double leftRight, boolean isGood) {
         this.hiveId = hiveId;
         this.distance = distance;
+        this.distanceToHive = distanceToHive;
         this.forwardBack = forwardBack;
         this.leftRight = leftRight;
         this.isGood = isGood;
