@@ -238,7 +238,7 @@ public class TeleOp_1_0_19_12 extends OpMode {
         leftBumperWasPressed = gamepad1.right_bumper;
         servoPushka.setPosition(servoPushkaPosition * 0.25);
 
-        // Мотор и     серва туннеля
+        // Мотор и серва туннеля
         if (gamepad1.dpad_up) {
             motortunnelDirection = -1;
             servoTunnelDirection = -1;
