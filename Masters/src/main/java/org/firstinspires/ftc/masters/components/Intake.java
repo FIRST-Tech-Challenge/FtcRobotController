@@ -2,28 +2,34 @@ package org.firstinspires.ftc.masters.components;
 
 
 import com.qualcomm.robotcore.util.ElapsedTime;
-
-import org.apache.commons.math3.genetics.FixedElapsedTime;
 import org.firstinspires.ftc.robotcore.external.Telemetry;
 
 public class Intake {
+    //Set init
     Init init;
+
+    //Set outake
     Outake outake;
+
+    //Set telemetry
     Telemetry telemetry;
 
+    //Set up timer system
     ElapsedTime elapsedTime = null;
+
+    //declare intake states : on, and reverse (booleans)
     boolean intakeOn = false;
     boolean intakeReverse = false;
 
-
+    //declare intake
     public Intake(Init init, Outake outake) {
 
         this.init= init;
         this.outake = outake;
     }
-
+    //functions for intake states : On, Off, and Reverse
     public void intakeOn() {
-        init.getIntakeMotor().setPower(1);
+        init.getIntakeMotor().setPower(0.7);
         intakeOn = true;
         intakeReverse = false;
     }
@@ -40,48 +46,16 @@ public class Intake {
         intakeReverse = true;
 
     }
-    public void rampDown() {
-        init.getFlowerLeftServo().setPosition(162.0/270.0);
-        init.getFlowerRightServo().setPosition(94.5/270.0);
-    }
-    public void rampUp() {
-        init.getFlowerRightServo().setPosition(0.0);
-        init.getFlowerLeftServo().setPosition(256.5);
-    }
-    public void reverseForBalls(){
-        intakeReverse = true;
-        intakeOn = false;
-        elapsedTime = new ElapsedTime();
-    }
 
-    public void update() {
-
-//        if (intakeReverse){
-//            init.getIntakeMotor().setPower(-0.5);
-//            if (elapsedTime!=null && elapsedTime.milliseconds()>1000){
-//                elapsedTime =null;
-//                init.getIntakeMotor().setPower(1);
-//            }
-//        } else if (intakeOn){
-//            init.getIntakeMotor().setPower(1);
-//        } else {
-//            intakeOff();
-//        }
-//
-//        if (outake.has3Balls() && intakeOn && elapsedTime ==null){
-//            intakeReverse();
-//            elapsedTime = new ElapsedTime();
-//        }
-//
-//        if (outake.has3Balls() && elapsedTime!=null &&     elapsedTime.milliseconds()>1000){
-//            intakeOff();
-//            elapsedTime = null;
-//        }
+    //functions for the intake arm: Down, and Up
+    public void armDown() {
+        init.getFlowerLeftServo().setPosition(0.6);
+        init.getFlowerRightServo().setPosition(0.35);
     }
-
-//    public boolean upToRumble() {
-//        return init.getIntakeMotor().getPower() == -.5;
-//    }
+    public void armUp() {
+        init.getFlowerRightServo().setPosition(0.95);
+        init.getFlowerLeftServo().setPosition(0);
+    }
 
 
 }

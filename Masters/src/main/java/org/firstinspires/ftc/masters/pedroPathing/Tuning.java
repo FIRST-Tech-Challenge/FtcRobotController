@@ -29,6 +29,7 @@ import com.qualcomm.hardware.lynx.LynxModule;
 import com.qualcomm.robotcore.eventloop.opmode.OpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.qualcomm.robotcore.hardware.AnalogInput;
+import com.qualcomm.robotcore.hardware.Servo;
 import com.qualcomm.robotcore.util.ElapsedTime;
 
 import java.util.ArrayList;
@@ -44,6 +45,7 @@ import java.util.List;
 @TeleOp(name = "Tuning", group = "Pedro Pathing")
 public class Tuning extends SelectableOpMode {
     public static Follower follower;
+
 
     @IgnoreConfigurable
     static PoseHistory poseHistory;
@@ -141,9 +143,16 @@ public class Tuning extends SelectableOpMode {
  */
 class LocalizationTest extends OpMode {
     boolean debugStringEnabled = false;
+    Servo flowerLeftServo , flowerRightServo;
 
     @Override
     public void init() {
+
+        flowerLeftServo = hardwareMap.get(Servo.class, "flowerLeftServo");
+        flowerRightServo = hardwareMap.get(Servo.class, "flowerRightServo");
+         flowerLeftServo.setPosition(0.6);
+        flowerRightServo.setPosition(0.35);
+
         follower.setStartingPose(new Pose(72,72));
     }
 
@@ -213,8 +222,15 @@ class LocalizationTest extends OpMode {
 class ForwardTuner extends OpMode {
     public static double DISTANCE = 48;
 
+    Servo flowerLeftServo , flowerRightServo;
+
     @Override
     public void init() {
+
+        flowerLeftServo = hardwareMap.get(Servo.class, "flowerLeftServo");
+        flowerRightServo = hardwareMap.get(Servo.class, "flowerRightServo");
+         flowerLeftServo.setPosition(0.6);
+        flowerRightServo.setPosition(0.35);
         follower.setStartingPose(new Pose(72,72));
         follower.update();
         drawCurrent();
@@ -261,8 +277,15 @@ class ForwardTuner extends OpMode {
 class LateralTuner extends OpMode {
     public static double DISTANCE = 48;
 
+    Servo flowerLeftServo , flowerRightServo;
+
     @Override
     public void init() {
+
+        flowerLeftServo = hardwareMap.get(Servo.class, "flowerLeftServo");
+        flowerRightServo = hardwareMap.get(Servo.class, "flowerRightServo");
+         flowerLeftServo.setPosition(0.6);
+        flowerRightServo.setPosition(0.35);
         follower.setStartingPose(new Pose(72,72));
         follower.update();
         drawCurrent();
@@ -309,8 +332,15 @@ class LateralTuner extends OpMode {
 class TurnTuner extends OpMode {
     public static double ANGLE = 2 * Math.PI;
 
+    Servo flowerLeftServo , flowerRightServo;
+
     @Override
     public void init() {
+
+        flowerLeftServo = hardwareMap.get(Servo.class, "flowerLeftServo");
+        flowerRightServo = hardwareMap.get(Servo.class, "flowerRightServo");
+         flowerLeftServo.setPosition(0.6);
+        flowerRightServo.setPosition(0.35);
         follower.setStartingPose(new Pose(72,72));
         follower.update();
         drawCurrent();
@@ -364,9 +394,15 @@ class ForwardVelocityTuner extends OpMode {
 
     private boolean end;
 
+    Servo flowerLeftServo , flowerRightServo;
+
     @Override
     public void init() {
-        follower.setStartingPose(new Pose(72, 72));
+
+        flowerLeftServo = hardwareMap.get(Servo.class, "flowerLeftServo");
+        flowerRightServo = hardwareMap.get(Servo.class, "flowerRightServo");
+         flowerLeftServo.setPosition(0.6);
+        flowerRightServo.setPosition(0.35);follower.setStartingPose(new Pose(72, 72));
     }
 
     /** This initializes the drive motors as well as the cache of velocities and the Panels telemetry. */
@@ -472,8 +508,15 @@ class LateralVelocityTuner extends OpMode {
 
     private boolean end;
 
+    Servo flowerLeftServo , flowerRightServo;
+
     @Override
     public void init() {
+
+        flowerLeftServo = hardwareMap.get(Servo.class, "flowerLeftServo");
+        flowerRightServo = hardwareMap.get(Servo.class, "flowerRightServo");
+         flowerLeftServo.setPosition(0.6);
+        flowerRightServo.setPosition(0.35);
         follower.setStartingPose(new Pose(72, 72));
     }
 
@@ -576,8 +619,15 @@ class ForwardZeroPowerAccelerationTuner extends OpMode {
     private boolean stopping;
     private boolean end;
 
+    Servo flowerLeftServo , flowerRightServo;
+
     @Override
     public void init() {
+
+        flowerLeftServo = hardwareMap.get(Servo.class, "flowerLeftServo");
+        flowerRightServo = hardwareMap.get(Servo.class, "flowerRightServo");
+         flowerLeftServo.setPosition(0.6);
+        flowerRightServo.setPosition(0.35);
         follower.setStartingPose(new Pose(72, 72));
     }
 
@@ -680,8 +730,15 @@ class LateralZeroPowerAccelerationTuner extends OpMode {
     private boolean stopping;
     private boolean end;
 
+    Servo flowerLeftServo , flowerRightServo;
+
     @Override
     public void init() {
+
+        flowerLeftServo = hardwareMap.get(Servo.class, "flowerLeftServo");
+        flowerRightServo = hardwareMap.get(Servo.class, "flowerRightServo");
+         flowerLeftServo.setPosition(0.6);
+        flowerRightServo.setPosition(0.35);
         follower.setStartingPose(new Pose(72, 72));
     }
 
@@ -813,8 +870,15 @@ class PredictiveBrakingTuner extends OpMode {
     private final List<double[]> velocityToBrakingDistance = new ArrayList<>();
     private final List<BrakeRecord> brakeData = new ArrayList<>();
 
+    Servo flowerLeftServo , flowerRightServo;
+
     @Override
-    public void init() {}
+    public void init() {
+
+        flowerLeftServo = hardwareMap.get(Servo.class, "flowerLeftServo");
+        flowerRightServo = hardwareMap.get(Servo.class, "flowerRightServo");
+         flowerLeftServo.setPosition(0.6);
+        flowerRightServo.setPosition(0.35);}
 
     @Override
     public void init_loop() {
@@ -956,9 +1020,15 @@ class TranslationalTuner extends OpMode {
 
     private Path forwards;
     private Path backwards;
+    Servo flowerLeftServo , flowerRightServo;
 
     @Override
     public void init() {
+
+        flowerLeftServo = hardwareMap.get(Servo.class, "flowerLeftServo");
+        flowerRightServo = hardwareMap.get(Servo.class, "flowerRightServo");
+         flowerLeftServo.setPosition(0.6);
+        flowerRightServo.setPosition(0.35);
         follower.setStartingPose(new Pose(72, 72));
     }
 
@@ -1026,8 +1096,15 @@ class HeadingTuner extends OpMode {
     private Path forwards;
     private Path backwards;
 
+    Servo flowerLeftServo , flowerRightServo;
+
     @Override
     public void init() {
+
+        flowerLeftServo = hardwareMap.get(Servo.class, "flowerLeftServo");
+        flowerRightServo = hardwareMap.get(Servo.class, "flowerRightServo");
+         flowerLeftServo.setPosition(0.6);
+        flowerRightServo.setPosition(0.35);
         follower.setStartingPose(new Pose(72, 72));
     }
 
@@ -1098,8 +1175,15 @@ class DriveTuner extends OpMode {
     private PathChain forwards;
     private PathChain backwards;
 
+    Servo flowerLeftServo , flowerRightServo;
+
     @Override
     public void init() {
+
+        flowerLeftServo = hardwareMap.get(Servo.class, "flowerLeftServo");
+        flowerRightServo = hardwareMap.get(Servo.class, "flowerRightServo");
+         flowerLeftServo.setPosition(0.6);
+        flowerRightServo.setPosition(0.35);
         follower.setStartingPose(new Pose(72, 72));
     }
 
@@ -1180,8 +1264,15 @@ class Line extends OpMode {
     private Path forwards;
     private Path backwards;
 
+    Servo flowerLeftServo , flowerRightServo;
+
     @Override
     public void init() {
+
+        flowerLeftServo = hardwareMap.get(Servo.class, "flowerLeftServo");
+        flowerRightServo = hardwareMap.get(Servo.class, "flowerRightServo");
+         flowerLeftServo.setPosition(0.6);
+        flowerRightServo.setPosition(0.35);
         follower.setStartingPose(new Pose(72, 72));
     }
 
@@ -1247,8 +1338,15 @@ class CentripetalTuner extends OpMode {
     private Path forwards;
     private Path backwards;
 
+    Servo flowerLeftServo , flowerRightServo;
+
     @Override
     public void init() {
+
+        flowerLeftServo = hardwareMap.get(Servo.class, "flowerLeftServo");
+        flowerRightServo = hardwareMap.get(Servo.class, "flowerRightServo");
+         flowerLeftServo.setPosition(0.6);
+        flowerRightServo.setPosition(0.35);
         follower.setStartingPose(new Pose(72, 72));
     }
 
@@ -1331,8 +1429,15 @@ class Triangle extends OpMode {
         }
     }
 
+    Servo flowerLeftServo , flowerRightServo;
+
     @Override
     public void init() {
+
+        flowerLeftServo = hardwareMap.get(Servo.class, "flowerLeftServo");
+        flowerRightServo = hardwareMap.get(Servo.class, "flowerRightServo");
+         flowerLeftServo.setPosition(0.6);
+        flowerRightServo.setPosition(0.35);
         follower.setStartingPose(new Pose(72, 72));
     }
 
@@ -1401,9 +1506,15 @@ class Circle extends OpMode {
         follower.update();
         drawCurrent();
     }
+    Servo flowerLeftServo , flowerRightServo;
 
     @Override
     public void init() {
+
+        flowerLeftServo = hardwareMap.get(Servo.class, "flowerLeftServo");
+        flowerRightServo = hardwareMap.get(Servo.class, "flowerRightServo");
+         flowerLeftServo.setPosition(0.6);
+        flowerRightServo.setPosition(0.35);
         follower.setStartingPose(new Pose(72, 72));
     }
 
@@ -1445,8 +1556,15 @@ class AnalogMinMaxTuner extends OpMode {
         telemetryM.update(telemetry);
     }
 
+    Servo flowerLeftServo , flowerRightServo;
+
     @Override
     public void init() {
+
+        flowerLeftServo = hardwareMap.get(Servo.class, "flowerLeftServo");
+        flowerRightServo = hardwareMap.get(Servo.class, "flowerRightServo");
+         flowerLeftServo.setPosition(0.6);
+        flowerRightServo.setPosition(0.35);
         lynxModules = hardwareMap.getAll(LynxModule.class);
         for (LynxModule hub : lynxModules) {
             hub.setBulkCachingMode(LynxModule.BulkCachingMode.MANUAL);
@@ -1493,8 +1611,15 @@ class AnalogMinMaxTuner extends OpMode {
 class SwerveOffsetsTest extends OpMode {
     boolean debugStringEnabled = false;
 
+    Servo flowerLeftServo , flowerRightServo;
+
     @Override
-    public void init() {}
+    public void init() {
+
+        flowerLeftServo = hardwareMap.get(Servo.class, "flowerLeftServo");
+        flowerRightServo = hardwareMap.get(Servo.class, "flowerRightServo");
+         flowerLeftServo.setPosition(0.6);
+        flowerRightServo.setPosition(0.35);}
 
     /** This initializes the PoseUpdater, the drive motors, and the Panels telemetry. */
     @Override
@@ -1551,8 +1676,15 @@ class SwerveOffsetsTest extends OpMode {
 class SwerveTurnTest extends OpMode {
     boolean debugStringEnabled = false;
 
+    Servo flowerLeftServo , flowerRightServo;
+
     @Override
-    public void init() {}
+    public void init() {
+
+        flowerLeftServo = hardwareMap.get(Servo.class, "flowerLeftServo");
+        flowerRightServo = hardwareMap.get(Servo.class, "flowerRightServo");
+         flowerLeftServo.setPosition(0.6);
+        flowerRightServo.setPosition(0.35);}
 
     /** This initializes the PoseUpdater, the drive motors, and the Panels telemetry. */
     @Override
@@ -1609,8 +1741,15 @@ class SwerveTurnTest extends OpMode {
  * @author Baron Henderson
  */
 class OffsetsTuner extends OpMode {
+    Servo flowerLeftServo , flowerRightServo;
+
     @Override
     public void init() {
+
+        flowerLeftServo = hardwareMap.get(Servo.class, "flowerLeftServo");
+        flowerRightServo = hardwareMap.get(Servo.class, "flowerRightServo");
+         flowerLeftServo.setPosition(0.6);
+        flowerRightServo.setPosition(0.35);
         follower.setStartingPose(new Pose(72,72));
         follower.update();
         drawCurrent();

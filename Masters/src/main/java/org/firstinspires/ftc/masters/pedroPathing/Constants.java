@@ -26,7 +26,7 @@ public class Constants {
     public static double headingD = 0.01;
     public static double headingF = 0.0;
     public static FollowerConstants followerConstants = new FollowerConstants()
-            .mass(15.4)
+            .mass(12)
             .lateralZeroPowerAcceleration(-60)
             .forwardZeroPowerAcceleration(-27.6)
             .translationalPIDFCoefficients(new PIDFCoefficients(0.25, 0, 0.01, 0))
@@ -45,21 +45,22 @@ public class Constants {
             .rightFrontMotorDirection(DcMotorSimple.Direction.FORWARD)
             .rightRearMotorDirection(DcMotorSimple.Direction.FORWARD)
             .xVelocity(68)
-            .yVelocity(46);
-
+           .yVelocity(46);
+;
 
     public static PathConstraints pathConstraints = new PathConstraints(0.99, 100, 0.8, 1);
 
     public static PinpointConstants localizerConstants = new PinpointConstants()
 
-            .forwardPodY(7)
-            .strafePodX(3)
-            //todo: MIGHT BE 1.92 DONT TRUST ME PLEASE!!!! THIS IS A WARNING!!!
+//            .forwardPodY(-4.25)
+//            .strafePodX(0.75)
+            .forwardPodY(-3.65)
+            .strafePodX(-0.63)
             .distanceUnit(DistanceUnit.INCH)
             .hardwareMapName("pinpoint")
             .encoderResolution(GoBildaPinpointDriver.GoBildaOdometryPods.goBILDA_4_BAR_POD)
-            .forwardEncoderDirection(GoBildaPinpointDriver.EncoderDirection.REVERSED)
-            .strafeEncoderDirection(GoBildaPinpointDriver.EncoderDirection.FORWARD);
+            .forwardEncoderDirection(GoBildaPinpointDriver.EncoderDirection.FORWARD)
+            .strafeEncoderDirection(GoBildaPinpointDriver.EncoderDirection.REVERSED);
 
 
     public static Follower createFollower(HardwareMap hardwareMap) {
