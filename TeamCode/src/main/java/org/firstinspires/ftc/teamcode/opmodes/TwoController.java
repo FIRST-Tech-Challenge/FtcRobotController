@@ -228,7 +228,7 @@ public class TwoController extends OpMode {
         // Initialize turret + stinger
         CommandScheduler.getInstance().schedule(robot.resetTurret());
         CommandScheduler.getInstance().schedule(robot.setSwitcher(Launcher.SwitcherPosition.POLLEN));
-k
+
         CommandScheduler.getInstance().schedule(robot.downGate());
     }
 
