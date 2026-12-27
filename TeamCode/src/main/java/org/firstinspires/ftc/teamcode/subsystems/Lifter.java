@@ -9,7 +9,6 @@ import org.firstinspires.ftc.teamcode.hardware.LimitSwitch;
 
 public class Lifter extends SubsystemBase {
     private final CRServo lifter;
-    private final ServoEx kicker;
     private final ServoEx gate;
 
     private GatePosition gatePosition = GatePosition.CLOSE;
@@ -28,12 +27,9 @@ public class Lifter extends SubsystemBase {
         }
     }
 
-    public Lifter(HardwareMap hardwareMap, String lifterName, String kickerName, String gateName, String topSensorName, String bottomSensorName) {
+    public Lifter(HardwareMap hardwareMap, String lifterName, String gateName, String topSensorName, String bottomSensorName) {
         this.lifter = new CRServo(hardwareMap, lifterName);
         this.lifter.setInverted(false);
-
-        this.kicker = new ServoEx(hardwareMap, kickerName);
-        this.kicker.setInverted(false);
 
         this.gate = new ServoEx(hardwareMap, gateName);
         this.gate.setInverted(false);
@@ -48,14 +44,6 @@ public class Lifter extends SubsystemBase {
 
     public void lower() {
         this.lifter.set(0);
-    }
-
-    public void lowerStarter() {
-        this.kicker.set(0);
-    }
-
-    public void raiseStarter() {
-        this.kicker.set(0.4);
     }
 
     private void setGate(GatePosition position) {
@@ -77,10 +65,6 @@ public class Lifter extends SubsystemBase {
 
     public GatePosition getGatePosition() {
         return gatePosition;
-    }
-
-    public double getKickerPosition() {
-        return kicker.getRawPosition();
     }
 
     public double getLifterPower() {

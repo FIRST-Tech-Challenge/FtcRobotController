@@ -228,9 +228,8 @@ public class TwoController extends OpMode {
         // Initialize turret + stinger
         CommandScheduler.getInstance().schedule(robot.resetTurret());
         CommandScheduler.getInstance().schedule(robot.setSwitcher(Launcher.SwitcherPosition.POLLEN));
-
+k
         CommandScheduler.getInstance().schedule(robot.downGate());
-        CommandScheduler.getInstance().schedule(robot.lowerStarter());
     }
 
     // Two thresholds, so a half-squeezed trigger can't flicker on and off
