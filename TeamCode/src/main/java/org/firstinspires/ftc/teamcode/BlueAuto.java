@@ -1,162 +1,108 @@
 package org.firstinspires.ftc.teamcode;
 
-import com.qualcomm.hardware.limelightvision.LLResult;
-import com.qualcomm.hardware.limelightvision.Limelight3A;
+import static com.pedropathing.api.Paths.*;
+import com.pedropathing.api.Paths;
+
+import com.pedropathing.api.PoseFactory;
+import com.pedropathing.follower.Follower;
+import com.pedropathing.math.Pose;
+import com.pedropathing.paths.Path;
+import com.pedropathing.ivy.Command;
+import com.pedropathing.ivy.Scheduler;
+import static com.pedropathing.ivy.Scheduler.schedule;
+import static com.pedropathing.ivy.commands.Commands.*;
+import static com.pedropathing.ivy.groups.Groups.sequential;
+import static com.pedropathing.ivy.pedro.PedroCommands.follow;
 import com.qualcomm.robotcore.eventloop.opmode.Autonomous;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
-import com.qualcomm.robotcore.hardware.DcMotor;
-import com.qualcomm.robotcore.hardware.DcMotorEx;
-import com.qualcomm.robotcore.hardware.DcMotorSimple;
-import com.qualcomm.robotcore.hardware.PIDFCoefficients;
-import com.qualcomm.robotcore.util.Range;
-//This is a test comment in the local file
-//Now I am dangerously changing in the remote.
 
-@Autonomous(name = "Blue Auton Code", group = "Autonomous")
+@Autonomous(name = "AutoPath", group = "Autonomous")
 public class BlueAuto extends LinearOpMode {
-    DcMotor frontLeft;
 
-    DcMotor frontRight;
-    DcMotor backLeft;
-    DcMotor backRight;
-    Limelight3A limelight;
+    private Follower follower;
 
-    //ColorSensor colorSensor;
+    private final PoseFactory poseFactory = PoseFactory.degrees();
 
-    DcMotor intake;
-    DcMotorEx flywheel;
-    DcMotor transfer;
-    DcMotor turretMotor;
+    private final Pose start = poseFactory.of(78.8342, 133.4394, 270);
+    private final Pose path1 = poseFactory.of(129.2946, 94.2387, 0);
+    private final Pose path1Control1 = poseFactory.of(83.4254, 103.7753, 0);
+    private final Pose point2Start = poseFactory.of(129.2946, 94.2387, 0);
+    private final Pose point2 = poseFactory.of(79.0229, 8.2091, 90);
+    private final Pose point2Control1 = poseFactory.of(92.9992, 97.5306, 0);
+    private final Pose point2Control2 = poseFactory.of(141.5, 0.468, 0);
+    private final Pose point2Control3 = poseFactory.of(81.4469, 42.4675, 0);
+    private final Pose point3Start = poseFactory.of(79.0229, 8.2091, 90);
+    private final Pose point3 = poseFactory.of(95.0619, 25.335, 270);
+    private final Pose point3Control1 = poseFactory.of(79.9359, 40.1571, 0);
+    private final Pose point4Start = poseFactory.of(95.0619, 25.335, 270);
+    private final Pose point4 = poseFactory.of(95.0092, 11.7283, 270);
+    private final Pose point5Start = poseFactory.of(95.0092, 11.7283, 270);
+    private final Pose point5 = poseFactory.of(79.1072, 8.5885, 90);
+    private final Pose point5Control1 = poseFactory.of(83.0104, 71.4023, 0);
+    private final Pose point6Start = poseFactory.of(79.1072, 8.5885, 90);
+    private final Pose point6 = poseFactory.of(131.1756, 46.0724, 90);
+    private final Pose point6Control1 = poseFactory.of(73.7447, 38.219, 0);
 
-    String color = "";
-
-    double ShootingVelocity = 1260;
-
-    double highVelo = 1250;
-    double lowVelo = 1000;
-
-    double currentTarget = highVelo;
-    double[] stepSizes = {10.0, 1.0, 0.1, 0.001, 0.0001};
-
-    int stepIndex = 1;
-
-    double motorSpeed = 1;
-    double shooterP = 47.32232;
-    //109.772
-    double shooterF = 16.07483334;
-    boolean autoAim = false;
-    double speedModifier = 0.05    ;
-    double degreeOfError = 5.0;
-    double filteredTX = 0;
-    double smoothingFactor = 0.2;
-
-    final double cameraAngle = Math.PI/6;
-    final double hiveHeight = 155; //in centimeters
-    double minTurretPower = 0.2;
-    double maxTurretPower = 0.7;
-
-    double previousTurretPower = 0;
-    double maxPowerChange = 0.025;
-
+    // Autonomous routine
+    public Command autoRoutine() {
+        return sequential(
+                follow(follower, path1()),
+                follow(follower, path2()),
+                follow(follower, path3()),
+                follow(follower, path4()),
+                follow(follower, path5()),
+                follow(follower, path6())
+        );
+    }
 
     @Override
     public void runOpMode() {
-        frontLeft = hardwareMap.get(DcMotor.class, "frontLeft");
-        frontRight = hardwareMap.get(DcMotor.class, "frontRight");
-        frontRight.setDirection(DcMotorSimple.Direction.REVERSE);
-        backLeft = hardwareMap.get(DcMotor.class, "backLeft");
-        backRight = hardwareMap.get(DcMotor.class, "backRight");
-        backRight.setDirection(DcMotorSimple.Direction.REVERSE);
-        //colorSensor = hardwareMap.get(ColorSensor.class, "color");
+        Scheduler.reset();
+        follower = Constants.create(hardwareMap);
+        follower.setPose(start);
+        follower.update();
 
-        intake = hardwareMap.get(DcMotor.class, "intake");
-        flywheel = hardwareMap.get(DcMotorEx.class, "flywheel");
-        flywheel.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
-        turretMotor = hardwareMap.get(DcMotor.class, "turretMotor");
-        transfer = hardwareMap.get(DcMotor.class, "transfer");
-        limelight = hardwareMap.get(Limelight3A.class, "limelight");
-        limelight.pipelineSwitch(1);
-        limelight.start();
-
-        PIDFCoefficients pidfCoefficients = new PIDFCoefficients(shooterP, 0, 0, shooterF);
-        flywheel.setPIDFCoefficients(DcMotor.RunMode.RUN_USING_ENCODER, pidfCoefficients);
         waitForStart();
-        telemetry.addData("Telemetry", "Called");
+        schedule(autoRoutine());
 
-        if (opModeIsActive())
-        {
+        while (opModeIsActive()) {
+            follower.update();
+            Scheduler.execute();
 
-            shootFour(5000);
+            telemetry.addData("x", follower.pose().x());
+            telemetry.addData("y", follower.pose().y());
+            telemetry.addData("heading", follower.pose().heading());
+
+            if (follower.currentPath() != null) {
+                telemetry.addData("Current path distance remaining", follower.distanceToEndpoint());
+                telemetry.addData("Path number", follower.pathIndex());
+            }
+
             telemetry.update();
-            //intake.setPower(1267);
-            sleep(1000);
-            //shooter.setVelocity(0);
-            moveForward(6000);
-
         }
     }
-    public void setMotorsPower(double fLSpeed,double fRSpeed,double rLSpeed,double rRSpeed)//function to set all motors to the same speed
-    {
-        //set the powers to drive the robot
-        frontLeft.setPower(fLSpeed);
-        frontRight.setPower(fRSpeed);
-        backLeft.setPower(rLSpeed);
-        backRight.setPower(rRSpeed);
+
+    public Path path1() {
+        return Paths.curve(start, path1Control1, path1).linear(start, path1);
     }
 
-
-
-    public void turnLeft(int time)
-    {
-        setMotorsPower(0,0.5,0.5,0);
-        sleep(time);
-        setMotorsPower(0,0,0,0);
-    }
-    public void moveForward(int time)
-    {
-        setMotorsPower(0.7,0.7,0.7,0.7);
-        sleep(time);
-        setMotorsPower(0,0,0,0);
+    public Path path2() {
+        return Paths.curve(point2Start, point2Control1, point2Control2, point2Control3, point2).linear(point2Start, point2);
     }
 
-    public void shootFour(int time)
-    {
-        flywheel.setVelocity(ShootingVelocity);
-        telemetry.addData("Shooting Velo", flywheel.getVelocity());
-        sleep(2000);
-        intake.setPower(-1);
-        transfer.setPower(-1);
-        sleep(500);
-        intake.setPower(0);
-        transfer.setPower(0);
-        sleep(200);
-        intake.setPower(-1);
-        transfer.setPower(-1);
-        sleep(500);
-        intake.setPower(0);
-        transfer.setPower(0);
-        sleep(200);
-        intake.setPower(-1);
-        transfer.setPower(-1);
-        sleep(500);
-        intake.setPower(0);
-        transfer.setPower(0);
-        sleep(200);
-        intake.setPower(-1);
-        transfer.setPower(-1);
-        sleep(500);
-        intake.setPower(0);
-        transfer.setPower(0);
-        flywheel.setVelocity(0);
-    }
-    public double getDistanceMeters(double offset)/*Offset should be in Degrees*/
-    {
-        return hiveHeight/Math.sin(cameraAngle+(offset*(Math.PI/180)));
-
-//        return 0.0;
+    public Path path3() {
+        return Paths.curve(point3Start, point3Control1, point3).linear(point3Start, point3);
     }
 
+    public Path path4() {
+        return Paths.line(point4Start, point4).linear(point4Start, point4);
+    }
+
+    public Path path5() {
+        return Paths.curve(point5Start, point5Control1, point5).linear(point5Start, point5);
+    }
+
+    public Path path6() {
+        return Paths.curve(point6Start, point6Control1, point6).linear(point6Start, point6);
+    }
 }
-
-
-
