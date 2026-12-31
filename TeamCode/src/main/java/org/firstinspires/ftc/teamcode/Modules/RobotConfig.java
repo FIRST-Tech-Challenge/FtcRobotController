@@ -17,8 +17,6 @@ public class RobotConfig {
     public static double NECTAR_GATE_SERVO_CLOSED_POSITION = 0.52;
     public static double NECTAR_GATE_SERVO_OPEN_POSITION = 0.33;
     public static double SHOOTER_FULL_POWER_THRESHOLD = 0.96;
-<<<<<<< Updated upstream
-=======
     public static double POLLEN_FLYWHEEL_VELOCITY = 1930;
     public static double NECTAR_FLYWHEEL_VELOCITY = -2100;
    //Turret Related Variables
@@ -37,5 +35,4 @@ public class RobotConfig {
     public static final double POLLEN_D = 0.0;
     public static final double POLLEN_KS = 0.1867;
     public static final double POLLEN_KV = 0.0004029;
->>>>>>> Stashed changes
 }

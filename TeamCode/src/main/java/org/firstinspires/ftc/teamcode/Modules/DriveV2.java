@@ -40,7 +40,9 @@ public class DriveV2 {
         follower.manual(powers);
         follower.update();
     }
-
+    public Pose getPose() {
+        return follower.pose();
+    }
     public void sendTelemetry(Telemetry telemetry) {
         telemetry.addData("Current Heading", Math.toDegrees(follower.pose().heading()));
         telemetry.addData("Start X", OpModeStorage.autonomousEndPose.x());

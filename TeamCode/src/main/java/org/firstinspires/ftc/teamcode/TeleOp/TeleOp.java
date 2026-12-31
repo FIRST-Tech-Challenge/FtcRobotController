@@ -8,7 +8,7 @@ import org.firstinspires.ftc.teamcode.Modules.Drive;
 import org.firstinspires.ftc.teamcode.Modules.Intake;
 import org.firstinspires.ftc.teamcode.Modules.Shooter;
 
-@com.qualcomm.robotcore.eventloop.opmode.TeleOp(name = "Field Qualifier TeleOp")
+@com.qualcomm.robotcore.eventloop.opmode.TeleOp(name = "New TeleOp")
 public class TeleOp extends OpMode {
 
     private Drive drive;
