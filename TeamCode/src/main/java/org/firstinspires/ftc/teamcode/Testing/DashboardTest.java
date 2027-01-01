@@ -33,7 +33,6 @@ public class DashboardTest extends OpMode {
     public void loop() {
         telemetry.addData("Loop count", ++loopCount);
         telemetry.addData("Elapsed seconds", "%.1f", getRuntime());
-        telemetry.addData("TEST_VALUE", RobotConfig.TEST_VALUE);
         telemetry.addData("OP_MODE_TEST_VALUE", OP_MODE_TEST_VALUE);
         telemetry.update();
     }

@@ -18,7 +18,7 @@ import com.acmerobotics.dashboard.FtcDashboard;
 import com.acmerobotics.dashboard.telemetry.MultipleTelemetry;
 
 
-@TeleOp(name = "Field Qualifier TeleOp")
+@TeleOp(name = "Field Qualifier TeleOp0")
 public class QualifierTeleOpFieldCentric extends OpMode {
 
     //  hardware declarations
@@ -126,10 +126,8 @@ public class QualifierTeleOpFieldCentric extends OpMode {
         // 4. INTAKE & ELEVATOR REVERSE
         if (gamepad1.right_bumper) {
             intakeMotor.setPower(-RobotConfig.INTAKE_POWER);
-            elevatorMotor.setPower(-RobotConfig.ELEVATOR_POWER);
         } else if (motorIsSpinning) {
             intakeMotor.setPower(RobotConfig.INTAKE_POWER);
-            elevatorMotor.setPower(RobotConfig.ELEVATOR_POWER);
         } else {
             intakeMotor.setPower(0.0);
             elevatorMotor.setPower(0.0);

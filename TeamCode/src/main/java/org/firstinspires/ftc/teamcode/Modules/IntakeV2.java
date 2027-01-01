@@ -1,6 +1,5 @@
 package org.firstinspires.ftc.teamcode.Modules;
 
-import static org.firstinspires.ftc.teamcode.Modules.RobotConfig.ELEVATOR_POWER;
 import static org.firstinspires.ftc.teamcode.Modules.RobotConfig.FLOWER_SERVO_DOWN_POSITION;
 import static org.firstinspires.ftc.teamcode.Modules.RobotConfig.FLOWER_SERVO_UP_POSITION;
 import static org.firstinspires.ftc.teamcode.Modules.RobotConfig.INTAKE_POWER;
@@ -29,12 +28,10 @@ public class IntakeV2 {
 
     public void startIntake() {
         intakeMotor.setPower(INTAKE_POWER);
-        elevatorMotor.setPower(ELEVATOR_POWER);
     }
 
     public void reverseIntake() {
         intakeMotor.setPower(-INTAKE_POWER);
-        elevatorMotor.setPower(-ELEVATOR_POWER);
     }
 
     public void stopIntake() {

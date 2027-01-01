@@ -87,10 +87,8 @@ public class QualifierTeleOpRobotCentric extends OpMode {
         // 3. INTAKE & ELEVATOR BEHAVIOR WITH REVERSE INTERLOCK (Right Bumper Override)
         if (gamepad1.right_bumper) {
             intakeMotor.setPower(-RobotConfig.INTAKE_POWER);
-            elevatorMotor.setPower(-RobotConfig.ELEVATOR_POWER);
         } else if (motorIsSpinning) {
             intakeMotor.setPower(RobotConfig.INTAKE_POWER);
-            elevatorMotor.setPower(RobotConfig.ELEVATOR_POWER);
         } else {
             intakeMotor.setPower(0.0);
             elevatorMotor.setPower(0.0);

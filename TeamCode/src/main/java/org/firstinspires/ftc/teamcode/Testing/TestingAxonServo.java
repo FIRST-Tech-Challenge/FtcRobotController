@@ -44,7 +44,6 @@ public class TestingAxonServo extends LinearOpMode {
             // --- Telemetry ---
             telemetry.addData("Servo Position", "%.3f", axonServo.getPosition());
             telemetry.addData("Runtime", runtime.toString());
-            telemetry.addData("Elevator Power", RobotConfig.ELEVATOR_POWER);
             telemetry.update();
         }
     }

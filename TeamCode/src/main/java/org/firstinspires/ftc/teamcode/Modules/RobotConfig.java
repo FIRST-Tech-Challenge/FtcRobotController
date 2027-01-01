@@ -4,9 +4,7 @@ import com.acmerobotics.dashboard.config.Config;
 
 @Config
 public class RobotConfig {
-    public static int TEST_VALUE = 42;
    //Intake Related Variables
-    public static double ELEVATOR_POWER = 1;
     public static double INTAKE_POWER = -1;
    //Flower Ramp Related Variables
     public static double FLOWER_SERVO_UP_POSITION = 1.0;
@@ -35,4 +33,9 @@ public class RobotConfig {
     public static final double POLLEN_D = 0.0;
     public static final double POLLEN_KS = 0.1867;
     public static final double POLLEN_KV = 0.0004029;
+    public static final double NECTAR_P = 0.00355;
+    public static final double NECTAR_I = 0.0;
+    public static final double NECTAR_D = 0.0;
+    public static final double NECTAR_KS = 0.1178;
+    public static final double NECTAR_KV = 0.0003969;
 }

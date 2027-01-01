@@ -21,7 +21,6 @@ public class FlywheelPowerTest extends LinearOpMode {
     private static final double TICKS_PER_REV = 28.0;
 
     private DcMotorEx flywheel1;
-    private DcMotorEx flywheel2;
 
     @Override
     public void runOpMode() {
@@ -32,24 +31,15 @@ public class FlywheelPowerTest extends LinearOpMode {
         );
 
         flywheel1 = hardwareMap.get(
-                DcMotorEx.class, "turretShooter"
+                DcMotorEx.class, "nectarMotor1"
         );
 
-        flywheel2 = hardwareMap.get(
-                DcMotorEx.class, "turretShooter2"
-        );
 
         flywheel1.setDirection(DcMotor.Direction.FORWARD);
-        flywheel2.setDirection(DcMotor.Direction.REVERSE);
 
         flywheel1.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
-        flywheel2.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
 
         flywheel1.setZeroPowerBehavior(
-                DcMotor.ZeroPowerBehavior.FLOAT
-        );
-
-        flywheel2.setZeroPowerBehavior(
                 DcMotor.ZeroPowerBehavior.FLOAT
         );
 
@@ -68,13 +58,9 @@ public class FlywheelPowerTest extends LinearOpMode {
 
                 // Apply the same power to both motors
                 flywheel1.setPower(power);
-                flywheel2.setPower(power);
 
                 // Read encoder velocity (ticks per second)
                 double tps1 = Math.abs(flywheel1.getVelocity());
-                double tps2 = Math.abs(flywheel2.getVelocity());
-
-                double averageTPS = (tps1 + tps2) / 2.0;
 
                 // Battery voltage
                 double voltage = getBatteryVoltage();
@@ -86,14 +72,6 @@ public class FlywheelPowerTest extends LinearOpMode {
                 telemetry.addLine("===== MOTOR SPEED =====");
 
                 telemetry.addData("Motor 1 TPS", "%.2f", tps1);
-                telemetry.addData("Motor 2 TPS", "%.2f", tps2);
-                telemetry.addData("Average TPS", "%.2f", averageTPS);
-
-                telemetry.addData(
-                        "Average RPM",
-                        "%.1f",
-                        averageTPS * 60.0 / TICKS_PER_REV
-                );
 
                 telemetry.addLine("===== BATTERY =====");
                 telemetry.addData("Voltage", "%.2f V", voltage);
@@ -106,7 +84,6 @@ public class FlywheelPowerTest extends LinearOpMode {
         } finally {
             motorPower = 0.0;
             flywheel1.setPower(0);
-            flywheel2.setPower(0);
         }
     }
 
