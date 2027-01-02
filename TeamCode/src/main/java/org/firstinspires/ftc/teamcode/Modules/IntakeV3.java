@@ -3,7 +3,9 @@ package org.firstinspires.ftc.teamcode.Modules;
 import static org.firstinspires.ftc.teamcode.Modules.RobotConfig.FLOWER_SERVO_DOWN_POSITION;
 import static org.firstinspires.ftc.teamcode.Modules.RobotConfig.FLOWER_SERVO_UP_POSITION;
 import static org.firstinspires.ftc.teamcode.Modules.RobotConfig.INTAKE_POWER;
+import static org.firstinspires.ftc.teamcode.Modules.RobotConfig.SORTER_SERVO_POWER;
 
+import com.qualcomm.robotcore.hardware.CRServo;
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.Gamepad;
 import com.qualcomm.robotcore.hardware.HardwareMap;
@@ -12,7 +14,7 @@ import com.qualcomm.robotcore.hardware.Servo;
 public class IntakeV3 {
     private DcMotor intakeMotor;
     private Servo flowerServo;
-    private DcMotor elevatorMotor;
+    private CRServo sorterServo;
     private double currentServoPosition = FLOWER_SERVO_UP_POSITION;
     private boolean lastTriggerState = false;
     private boolean motorIsSpinning = false;
@@ -21,24 +23,24 @@ public class IntakeV3 {
     public IntakeV3(HardwareMap hardwareMap) {
         intakeMotor = hardwareMap.get(DcMotor.class, "intakeMotor");
         flowerServo = hardwareMap.get(Servo.class, "flowerServo");
-        elevatorMotor = hardwareMap.get(DcMotor.class, "elevatorMotor");
+        sorterServo = hardwareMap.get(CRServo.class, "sortingServo");
         flowerServo.setDirection(Servo.Direction.REVERSE);
         flowerServo.setPosition(FLOWER_SERVO_UP_POSITION);
     }
 
     public void startIntake() {
         intakeMotor.setPower(INTAKE_POWER);
-        elevatorMotor.setPower(ELEVATOR_POWER);
+        sorterServo.setPower(SORTER_SERVO_POWER);
     }
 
     public void reverseIntake() {
         intakeMotor.setPower(-INTAKE_POWER);
-        elevatorMotor.setPower(-ELEVATOR_POWER);
+        sorterServo.setPower(-SORTER_SERVO_POWER);
     }
 
     public void stopIntake() {
         intakeMotor.setPower(0.0);
-        elevatorMotor.setPower(0.0);
+        sorterServo.setPower(0.0);
     }
 
     public void moveFlowerUp() {

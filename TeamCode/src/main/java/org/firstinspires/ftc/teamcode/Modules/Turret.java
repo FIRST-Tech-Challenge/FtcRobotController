@@ -16,28 +16,40 @@ public class Turret {
     private ServoImplEx turretServo;
 
     public Turret(HardwareMap hardwareMap) {
+
         turretServo = hardwareMap.get(
-                ServoImplEx.class, "turretServo");
+                ServoImplEx.class,
+                "turretServo"
+        );
 
         turretServo.setPwmRange(
-                new PwmControl.PwmRange(500, 2500));
+                new PwmControl.PwmRange(500, 2500)
+        );
     }
 
+    // Convert desired turret angle to servo position
     public void setAngle(double angleDeg) {
-        double position = TURRET_CENTER_POS
-                - (angleDeg * TURRET_GEAR_RATIO)
-                / TURRET_SERVO_RANGE_DEG;
 
-        turretServo.setPosition(Range.clip(
-                position,
-                TURRET_MIN_POS,
-                TURRET_MAX_POS));
+        double servoAngle = angleDeg / TURRET_GEAR_RATIO;
+
+        double position = TURRET_CENTER_POS
+                - (servoAngle / TURRET_SERVO_RANGE_DEG);
+
+        turretServo.setPosition(
+                Range.clip(
+                        position,
+                        TURRET_MIN_POS,
+                        TURRET_MAX_POS
+                )
+        );
     }
 
+    // Automatically aim toward the goal
     public void aimAtGoal(Pose robotPose) {
 
         double heading = robotPose.heading();
 
+        // Calculate physical turret position
         double turretX = robotPose.x()
                 + TURRET_OFFSET_X * Math.cos(heading)
                 - TURRET_OFFSET_Y * Math.sin(heading);
@@ -46,17 +58,32 @@ public class Turret {
                 + TURRET_OFFSET_X * Math.sin(heading)
                 + TURRET_OFFSET_Y * Math.cos(heading);
 
-        double dx = GOAL_X - turretX;
-        double dy = GOAL_Y - turretY;
+        double targetX;
+        double targetY;
+
+        if (robotPose.y() < FIELD_CENTER_Y) {
+            targetX = HIVE_1_X;
+            targetY = HIVE_1_Y;
+        } else {
+            targetX = HIVE_2_X;
+            targetY = HIVE_2_Y;
+        }
+
+        double dx = targetX - turretX;
+        double dy = targetY - turretY;
 
         double targetHeading = Math.atan2(dy, dx);
 
+        // Convert field heading to robot-relative angle
         double relativeAngle = AngleUnit.normalizeRadians(
-                targetHeading - robotPose.heading());
+                targetHeading - robotPose.heading()
+        );
 
+        // Command turret
         setAngle(Math.toDegrees(relativeAngle));
     }
 
+    // Get last commanded servo position
     public double getPosition() {
         return turretServo.getPosition();
     }

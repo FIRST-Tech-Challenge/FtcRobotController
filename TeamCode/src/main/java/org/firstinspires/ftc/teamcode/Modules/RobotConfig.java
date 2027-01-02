@@ -5,7 +5,8 @@ import com.acmerobotics.dashboard.config.Config;
 @Config
 public class RobotConfig {
    //Intake Related Variables
-    public static double INTAKE_POWER = -1;
+    public static double INTAKE_POWER = -1.0;
+    public static double SORTER_SERVO_POWER = 1.0;
    //Flower Ramp Related Variables
     public static double FLOWER_SERVO_UP_POSITION = 1.0;
     public static double FLOWER_SERVO_DOWN_POSITION = 0.25;
@@ -18,12 +19,16 @@ public class RobotConfig {
     public static double POLLEN_FLYWHEEL_VELOCITY = 1930;
     public static double NECTAR_FLYWHEEL_VELOCITY = -2100;
    //Turret Related Variables
-    public static double GOAL_X = 72.0;
-    public static double GOAL_Y = 144.0;
-    public static double TURRET_CENTER_POS = 0.50;
-    public static double TURRET_MIN_POS = 0.15;
-    public static double TURRET_MAX_POS = 0.85;
-    public static double TURRET_GEAR_RATIO = 1.0;
+ public static final double FIELD_CENTER_Y = 72.0;
+ public static final double HIVE_1_X = 57.5;
+ public static final double HIVE_1_Y = 60.5;
+
+ public static final double HIVE_2_X = 57.7;
+ public static final double HIVE_2_Y = 85.5;
+    public static double TURRET_CENTER_POS = 0.48;
+    public static double TURRET_MIN_POS = 0.05;
+    public static double TURRET_MAX_POS = 0.95;
+    public static double TURRET_GEAR_RATIO= 1.46;
     public static double TURRET_SERVO_RANGE_DEG = 350.0;
     public static double TURRET_OFFSET_X = 0.00;
     public static double TURRET_OFFSET_Y = 0.00;
